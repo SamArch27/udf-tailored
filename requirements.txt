@@ -1,0 +1,11 @@
+pytest
+networkx
+jinja2
+numpy==1.26.4
+pandas==2.2.0
+pyarrow
+networkx
+scipy
+pybind11
+jinja2
+scikit-learn
