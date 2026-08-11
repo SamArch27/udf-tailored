@@ -370,6 +370,8 @@ class CPPBackend:
                 return f"{self.generate_result(op.result)} =  builtin::string::rstrip({self.generate_value(op.args[0])});"
             case "scalar.string.split":
                 return f"{self.generate_result(op.result)} =  builtin::string::split({self.generate_value(op.args[0])},{self.generate_value(op.args[1])},{self.generate_value(op.args[2])});"
+            case "json.loads_list_str":
+                return f"{self.generate_result(op.result)} =  builtin::json_loads_list_str({self.generate_value(op.args[0])});"    
             case "scalar.string.lower":
                 return f"{self.generate_result(op.result)} =  builtin::string::lower({self.generate_value(op.args[0])});"
             case "scalar.string.upper":

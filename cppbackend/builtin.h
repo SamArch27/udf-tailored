@@ -1,14 +1,14 @@
 #ifndef BUILTIN_H
 #define BUILTIN_H
-
+#include "json.h"
 #include "builtin_commons.h"
 #include "builtin_date.h"
-#include<iostream>
-#include<iomanip>
+#include <iostream>
+#include <iomanip>
 #include <sstream>
 #include <algorithm>
 #include <fstream>
-#include<unordered_map>
+#include <unordered_map>
 
 #include "datastructures.h"
 
@@ -47,6 +47,22 @@ namespace builtin {
         result.erase(result.find_last_not_of('0') + 1, std::string::npos);
         if (result.back() == '.') {
             result.push_back('0');
+        }
+        return result;
+    }
+
+    inline std::shared_ptr<std::vector<std::string>> json_loads_list_str(const std::string& s) {
+        nlohmann::json parsed = nlohmann::json::parse(s);           // throws on malformed JSON
+        if (!parsed.is_array()) {
+            throw std::runtime_error("json.loads: expected a JSON array, got a different JSON type");
+        }
+        auto result = std::make_shared<std::vector<std::string>>();
+        result->reserve(parsed.size());
+        for (const auto& element : parsed) {
+            if (!element.is_string()) {
+                throw std::runtime_error("json.loads: expected every array element to be a JSON string");
+            }
+            result->push_back(element.get<std::string>());
         }
         return result;
     }
