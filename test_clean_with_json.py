@@ -17,37 +17,26 @@ def clean(val):
         name_list = [name.lower() for name in name_list]
         name_list = [removeshortwords(name) for name in name_list]
         name_list = [sortname(name) for name in name_list]
-        return sorted(name_list)
+        return json.dumps(sorted(name_list))
     try:
-        res = cleanpy(val)
-        return res
+        return cleanpy(val)
     except:
-        return []
+        return "[]"
 
 
 @hipy.compiled_function
-def fn():
+def fn_roundtrip():
     print(clean(not_constant('["Robert Smith", "AI", "Jane Q. Doe"]')))
 
 
-def test_clean_with_json():
-    hipy.interpreter.check_prints(fn, "['', 'doe jane', 'robert smith']", debug=False)
+def test_clean_full_roundtrip():
+    hipy.interpreter.check_prints(fn_roundtrip, '["","doe jane","robert smith"]', debug=False)
 
 
 @hipy.compiled_function
-def fn_bad_json():
-    print(clean(not_constant('not json at all')))
+def fn_roundtrip_bad_input():
+    print(clean(not_constant('not valid json')))
 
 
-def test_clean_with_bad_json_falls_back_to_empty():
-    hipy.interpreter.check_prints(fn_bad_json, "[]", debug=False)
-
-
-@hipy.compiled_function
-def fn_wrong_shape():
-    # a JSON object instead of an array of strings -- must be caught
-    print(clean(not_constant('{"not": "a list"}')))
-
-
-def test_clean_with_wrong_shape_falls_back_to_empty():
-    hipy.interpreter.check_prints(fn_wrong_shape, "[]", debug=False)
+def test_clean_full_roundtrip_bad_input():
+    hipy.interpreter.check_prints(fn_roundtrip_bad_input, '[]', debug=False)

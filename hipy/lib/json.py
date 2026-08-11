@@ -24,3 +24,18 @@ def loads(s):
     or if any element of the array isn't a string.
     """
     return intrinsics.call_builtin("json.loads_list_str", intrinsics.create_type(list, str), [s])
+
+@hipy.compiled_function
+def dumps(obj):
+    """Specialized compiled json.dumps.
+
+    Only supports list[str] input (the counterpart to the list[str]-only
+    loads() above) -- serializes it to a JSON array string with standard
+    JSON string escaping. Any other input type is a compile-time error
+    (NotImplementedError), not a runtime one, since the input's type is
+    already statically known at compile time.
+    """
+    if intrinsics.isoftype(obj, intrinsics.create_type(list, str)):
+        return intrinsics.call_builtin("json.dumps_list_str", str, [obj])
+    else:
+        intrinsics.not_implemented()

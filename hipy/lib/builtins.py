@@ -1206,7 +1206,7 @@ class dict(Value):
 
     @staticmethod
     def __hipy_create_type__(*args) -> Type:
-        return dict.DictType(args)
+        return dict.DictType(*args)
 
     def __hipy_get_type__(self):
         return dict.DictType(self._key_type, self._value_type)

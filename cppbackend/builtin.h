@@ -67,6 +67,17 @@ namespace builtin {
         return result;
     }
 
+    // Specialized json.dumps: takes list[str] and serializes it to a JSON
+    // array string, with standard JSON string escaping (quotes, backslashes,
+    // control characters, etc.) handled by nlohmann::json.
+    inline std::string json_dumps_list_str(const std::shared_ptr<std::vector<std::string>>& list) {
+        nlohmann::json arr = nlohmann::json::array();
+        for (const auto& s : *list) {
+            arr.push_back(s);
+        }
+        return arr.dump();
+    }
+
     namespace string {
         inline std::string strip(const std::string& arg) {
             return std::string(trim(arg));
