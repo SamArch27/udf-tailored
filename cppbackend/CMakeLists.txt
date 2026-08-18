@@ -33,5 +33,25 @@ find_package(pybind11 REQUIRED PATHS ${Pybind11_DIR})
 
 add_executable(standalone standalone.cpp)
 target_include_directories(standalone PRIVATE ${PYARROW_INCLUDE_PATH})
-target_link_libraries(standalone PRIVATE pybind11::embed arrow_python arrow -Wl,--no-as-needed arrow_compute -Wl,--as-needed)
+if(APPLE)
+    # Apple's ld has no --no-as-needed; it does not drop unreferenced libs anyway.
+    target_link_libraries(standalone PRIVATE pybind11::embed arrow_python arrow arrow_compute)
+else()
+    target_link_libraries(standalone PRIVATE pybind11::embed arrow_python arrow -Wl,--no-as-needed arrow_compute -Wl,--as-needed)
+endif()
 target_link_directories(standalone PRIVATE ${PYARROW_LIB_PATH})
+
+# Vendored DuckDB (v1.5.5): the amalgamated duckdb.hpp -- byte-identical across
+# platforms -- plus a prebuilt library per platform, checked directly into
+# cppbackend/ so building UDFBench benchmarks needs no separate DuckDB install.
+# macOS: universal (arm64+x86_64). Linux: x86_64.
+if(APPLE)
+    set(DUCKDB_LIB "${CMAKE_CURRENT_SOURCE_DIR}/libduckdb.dylib")
+else()
+    set(DUCKDB_LIB "${CMAKE_CURRENT_SOURCE_DIR}/libduckdb.so")
+endif()
+
+add_executable(clean_bench ${CMAKE_CURRENT_SOURCE_DIR}/../benchmarking/UDFBench/clean_bench.cpp)
+target_include_directories(clean_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PYARROW_INCLUDE_PATH})
+target_link_libraries(clean_bench PRIVATE ${DUCKDB_LIB})
+set_target_properties(clean_bench PROPERTIES BUILD_RPATH "${CMAKE_CURRENT_SOURCE_DIR}")
