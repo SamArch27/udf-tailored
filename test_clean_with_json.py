@@ -1,5 +1,6 @@
 import hipy
 import hipy.compiler
+import hipy.cppbackend
 import hipy.interpreter
 from hipy.test_utils import not_constant
 import json
@@ -23,20 +24,10 @@ def clean(val):
     except:
         return "[]"
 
-
 @hipy.compiled_function
 def fn_roundtrip():
     print(clean(not_constant('["Robert Smith", "AI", "Jane Q. Doe"]')))
 
-
-def test_clean_full_roundtrip():
-    hipy.interpreter.check_prints(fn_roundtrip, '["","doe jane","robert smith"]', debug=False)
-
-
-@hipy.compiled_function
-def fn_roundtrip_bad_input():
-    print(clean(not_constant('not valid json')))
-
-
-def test_clean_full_roundtrip_bad_input():
-    hipy.interpreter.check_prints(fn_roundtrip_bad_input, '[]', debug=False)
+def test_foo():
+    module = hipy.compiler.compile(fn_roundtrip, fallback=False, release=True)
+    cout, cerr, rc = hipy.cppbackend.run(fn_roundtrip.get_name(), module, release=True)

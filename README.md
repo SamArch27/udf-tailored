@@ -20,14 +20,17 @@ python -c "import pyarrow; pyarrow.create_library_symlinks()"
 # 3. Configure the C++ "standalone" project HiPy compiles generated code into
 cd cppbackend
 touch standalone.cpp                     # placeholder, HiPy overwrites it each run
-cmake -B build-debug -DPYTHON_EXECUTABLE=$(which python) .
+cmake -B build-release -DPYTHON_EXECUTABLE=$(which python) -DCMAKE_BUILD_TYPE=Release .
 cd ..
 
 # 4. Point HiPy at that build dir (compiler.py/interpreter.py read these env vars)
 export HIPY_STANDALONE_SOURCE=$(pwd)/cppbackend
-export HIPY_STANDALONE_BUILD=$(pwd)/cppbackend/build-debug
+export HIPY_STANDALONE_BUILD=$(pwd)/cppbackend/build-release
 export PYTHONPATH=".:$PYTHONPATH"
 
 # 5. Run the test suite (each test end-to-end compiles a HiPy fn to C++ and runs it)
 pytest test
+
+# 6. To run the standalone binary by itself you can run
+cmake --build ./cppbackend/build-release/ --target standalone
 ```
