@@ -32,3 +32,6 @@ program.dbpyir.json
 .idea/
 *.swp
 .DS_Store
+
+# Local symlink/copy of the UDFBench database used by benchmarking/UDFBench
+large.db
