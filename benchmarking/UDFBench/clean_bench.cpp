@@ -73,16 +73,17 @@ static BenchResult bench_duckdb_native(duckdb::Connection &con, const char *name
 
 int main(int argc, char **argv) {
     std::string db_path = argc > 1 ? argv[1] : "../../large.db";
+    std::string mode = argc > 2 ? argv[2] : "both";
 
     duckdb::DBConfig config;
     config.options.access_mode = duckdb::AccessMode::READ_ONLY;
     duckdb::DuckDB db(db_path, &config);
 
-    {
+    if (mode == "unfused" || mode == "both") {
         duckdb::Connection con(db);
         print_result(bench_duckdb_native(con, "duckdb_native_unfused", false));
     }
-    {
+    if (mode == "fused" || mode == "both") {
         duckdb::Connection con(db);
         print_result(bench_duckdb_native(con, "duckdb_native_fused", true));
     }
