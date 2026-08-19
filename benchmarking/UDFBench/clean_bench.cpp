@@ -19,7 +19,7 @@ namespace foo{
 #include "clean_generated.hpp"
 }
 namespace bar{
-#include "clean_fused_generated.hpp"
+#include "clean_fused_v2.hpp"
 }
 
 #include "duckdb.hpp"
