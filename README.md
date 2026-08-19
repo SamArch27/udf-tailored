@@ -108,7 +108,7 @@ perf report
 ```sh
 git clone https://github.com/brendangregg/FlameGraph
 
-perf script -e cpu_core/cycles/ > out.perf
+perf script > out.perf
 ./FlameGraph/stackcollapse-perf.pl out.perf > out.folded
 ./FlameGraph/flamegraph.pl out.folded > unfused.svg
 ```

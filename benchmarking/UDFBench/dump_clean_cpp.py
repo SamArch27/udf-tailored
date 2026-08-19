@@ -23,6 +23,22 @@ def clean(val):
         return cleanpy(val)
     except:
         return "[]"
+    
+@hipy.compiled_function
+def clean_fused(val):
+    def cleanpy(val):
+        name_list = json.loads(val)
+        transformed = [
+            " ".join(sorted([word for word in name.lower().split(' ') if len(word) > 2]))
+            for name in name_list
+        ]
+        transformed.sort()
+        return json.dumps(transformed)
+
+    try:
+        return cleanpy(val)
+    except:
+        return "[]"
 
 
 if __name__ == "__main__":
@@ -30,7 +46,17 @@ if __name__ == "__main__":
     module = hipy.compiler.compile(clean, [str_type], fallback=False, debug=False)
     params = cppbackend.CPPBackend("clean", module, release=True).run()
 
-    out_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "clean_generated.h")
+    out_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "clean_generated.hpp")
+    with open(out_path, "w") as f:
+        f.write("#pragma once\n")
+        f.write(params["global_constants"] + "\n")
+        f.write(params["global_py_decl"] + "\n")
+        f.write(params["method_definitions"])
+
+    module = hipy.compiler.compile(clean_fused, [str_type], fallback=False, debug=False)
+    params = cppbackend.CPPBackend("clean_fused", module, release=True).run()
+
+    out_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "clean_fused_generated.hpp")
     with open(out_path, "w") as f:
         f.write("#pragma once\n")
         f.write(params["global_constants"] + "\n")

@@ -15,8 +15,12 @@
 #include <iostream>
 #include <string>
 
+namespace foo{
 #include "clean_generated.hpp"
-#include "clean_fused.hpp"
+}
+namespace bar{
+#include "clean_fused_generated.hpp"
+}
 
 #include "duckdb.hpp"
 
@@ -29,14 +33,14 @@ using duckdb::Vector;
 static void clean_scalar_fn(DataChunk &args, ExpressionState &state, Vector &result) {
     duckdb::UnaryExecutor::Execute<string_t, string_t>(
         args.data[0], result, args.size(), [&](string_t input) -> string_t {
-            return StringVector::AddString(result, clean(input.GetString()));
+            return StringVector::AddString(result, foo::clean(input.GetString()));
         });
 }
 
 static void clean_fused_scalar_fn(DataChunk &args, ExpressionState &state, Vector &result) {
     duckdb::UnaryExecutor::Execute<string_t, string_t>(
         args.data[0], result, args.size(), [&](string_t input) -> string_t {
-            return StringVector::AddString(result, clean_fused(input.GetString()));
+            return StringVector::AddString(result, bar::clean_fused(input.GetString()));
         });
 }
 
