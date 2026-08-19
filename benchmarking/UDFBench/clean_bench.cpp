@@ -15,8 +15,8 @@
 #include <iostream>
 #include <string>
 
-#include "clean_generated.h"
-#include "clean_fused.h"
+#include "clean_generated.hpp"
+#include "clean_fused.hpp"
 
 #include "duckdb.hpp"
 
@@ -50,35 +50,15 @@ static void print_result(const BenchResult &r) {
     std::cout << r.name << ": rows=" << r.rows << " ns_per_row=" << r.ns_per_row << std::endl;
 }
 
-// Mode A: C++ manually fetches rows from DuckDB and calls the UDF in a loop.
-static BenchResult bench_cpp_library(duckdb::Connection &con, const char *name, bool fused) {
-    auto result = con.Query("SELECT authorlist FROM artifact_authorlists");
-    if (result->HasError()) {
-        std::cerr << "Query failed: " << result->GetError() << std::endl;
-        std::exit(1);
-    }
-
-    uint64_t rows = 0;
-    auto start = std::chrono::steady_clock::now();
-    for (const auto &row : *result) {
-        std::string authorlist = row.GetValue<std::string>(0);
-        std::string cleaned = fused ? clean_fused(authorlist) : clean(authorlist);
-        rows++;
-    }
-    auto end = std::chrono::steady_clock::now();
-
-    double ns = std::chrono::duration<double, std::nano>(end - start).count();
-    return {name, rows, rows ? ns / rows : 0};
-}
-
-// Mode B: the UDF is registered with DuckDB and invoked by its own execution
+// The UDF is registered with DuckDB and invoked by its own execution
 // engine while evaluating the SQL query.
 static BenchResult bench_duckdb_native(duckdb::Connection &con, const char *name, bool fused) {
     std::string fn_name = fused ? "clean_fused_udf" : "clean_udf";
     con.CreateVectorizedFunction<string_t, string_t>(fn_name, fused ? clean_fused_scalar_fn : clean_scalar_fn);
-
+    
+    con.Query("SET threads = 1;");
     auto start = std::chrono::steady_clock::now();
-    auto result = con.Query("SELECT " + fn_name + "(authorlist) FROM artifact_authorlists");
+    auto result = con.Query("SELECT " + fn_name + "(authorlist) FROM cleaned");
     auto end = std::chrono::steady_clock::now();
 
     if (result->HasError()) {
@@ -98,14 +78,6 @@ int main(int argc, char **argv) {
     config.options.access_mode = duckdb::AccessMode::READ_ONLY;
     duckdb::DuckDB db(db_path, &config);
 
-    {
-        duckdb::Connection con(db);
-        print_result(bench_cpp_library(con, "cpp_library_unfused", false));
-    }
-    {
-        duckdb::Connection con(db);
-        print_result(bench_cpp_library(con, "cpp_library_fused", true));
-    }
     {
         duckdb::Connection con(db);
         print_result(bench_duckdb_native(con, "duckdb_native_unfused", false));
