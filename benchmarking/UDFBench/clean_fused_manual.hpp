@@ -357,7 +357,7 @@ inline std::string transform_name(const std::string &name) {
 
 }  // namespace clean_detail
 
-inline std::string clean_fused(const std::string &val) {
+inline std::string clean_manual(const std::string &val) {
   try {
     std::vector<std::string> cleaned;
     // Streamed: each parsed name is transformed immediately in the

@@ -18,8 +18,13 @@
 namespace foo{
 #include "clean_generated.hpp"
 }
-namespace bar{
-#include "clean_fused_v2.hpp"
+
+namespace bar {
+#include "clean_fused_generated.hpp"
+}
+
+namespace baz {
+#include "clean_fused_manual.hpp"
 }
 
 #include "duckdb.hpp"
@@ -44,6 +49,13 @@ static void clean_fused_scalar_fn(DataChunk &args, ExpressionState &state, Vecto
         });
 }
 
+static void clean_manual_scalar_fn(DataChunk &args, ExpressionState &state, Vector &result) {
+    duckdb::UnaryExecutor::Execute<string_t, string_t>(
+        args.data[0], result, args.size(), [&](string_t input) -> string_t {
+            return StringVector::AddString(result, baz::clean_manual(input.GetString()));
+        });
+}
+
 struct BenchResult {
     const char *name;
     uint64_t rows;
@@ -56,13 +68,21 @@ static void print_result(const BenchResult &r) {
 
 // The UDF is registered with DuckDB and invoked by its own execution
 // engine while evaluating the SQL query.
-static BenchResult bench_duckdb_native(duckdb::Connection &con, const char *name, bool fused) {
-    std::string fn_name = fused ? "clean_fused_udf" : "clean_udf";
-    con.CreateVectorizedFunction<string_t, string_t>(fn_name, fused ? clean_fused_scalar_fn : clean_scalar_fn);
+static BenchResult bench_duckdb_native(duckdb::Connection &con, const char *name) {
+
+    auto* fn = clean_scalar_fn;
+    if (name == "duckdb_native_fused") {
+        fn = clean_fused_scalar_fn;
+    }
+    if (name == "duckdb_native_manual") {
+        fn = clean_manual_scalar_fn;
+    }
+
+    con.CreateVectorizedFunction<string_t, string_t>(name, fn);
     
     con.Query("SET threads = 1;");
     auto start = std::chrono::steady_clock::now();
-    auto result = con.Query("SELECT " + fn_name + "(authorlist) FROM cleaned");
+    auto result = con.Query("SELECT " + std::string(name) + "(authorlist) FROM cleaned");
     auto end = std::chrono::steady_clock::now();
 
     if (result->HasError()) {
@@ -77,19 +97,23 @@ static BenchResult bench_duckdb_native(duckdb::Connection &con, const char *name
 
 int main(int argc, char **argv) {
     std::string db_path = argc > 1 ? argv[1] : "../../large.db";
-    std::string mode = argc > 2 ? argv[2] : "both";
+    std::string mode = argc > 2 ? argv[2] : "all";
 
     duckdb::DBConfig config;
     config.options.access_mode = duckdb::AccessMode::READ_ONLY;
     duckdb::DuckDB db(db_path, &config);
 
-    if (mode == "unfused" || mode == "both") {
+    if (mode == "unfused" || mode == "all") {
         duckdb::Connection con(db);
-        print_result(bench_duckdb_native(con, "duckdb_native_unfused", false));
+        print_result(bench_duckdb_native(con, "duckdb_native_unfused"));
     }
-    if (mode == "fused" || mode == "both") {
+    if (mode == "fused" || mode == "all") {
         duckdb::Connection con(db);
-        print_result(bench_duckdb_native(con, "duckdb_native_fused", true));
+        print_result(bench_duckdb_native(con, "duckdb_native_fused"));
+    }
+    if (mode == "manual" || mode == "all") {
+        duckdb::Connection con(db);
+        print_result(bench_duckdb_native(con, "duckdb_native_manual"));
     }
 
     return 0;

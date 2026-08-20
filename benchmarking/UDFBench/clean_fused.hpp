@@ -18,7 +18,7 @@
 // sort + join produces the final per-name string directly -- no second
 // split/join round trip. JSON parse/dump still goes through nlohmann::json,
 // same as the unfused version, so only the list-processing stage differs.
-inline std::string clean_fused(const std::string &val) {
+inline std::string clean_vibed(const std::string &val) {
     std::vector<std::string> names;
     try {
         nlohmann::json parsed = nlohmann::json::parse(val);
