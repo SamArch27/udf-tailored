@@ -1,8 +1,9 @@
 # UDF Pipelining
 
-SQL queries often invoke Python UDFs, which compose functionality through library calls. However, composition involves costly materialization, and data copies,
-as database systems cannot optimize across abstraction boundaries. We aim to explore how database systems can leverage pipelining to optimize across
-abstraction boundaries and pipeline data processing within UDFs to substantially improve the performance of UDF-centric analytical query processing.
+Although UDFs are normally considered to be procedural code, with fewer optimization
+opportunities compared to declarative SQL, we observe that many UDF operations can be
+lifted to a declarative query-plan style IR for additional optimizations. By applying
+database-style optimizations to UDFs, we can significantly improve improve the performance of UDF-centric analytical query processing.
 
 ## Building HiPy 
 
