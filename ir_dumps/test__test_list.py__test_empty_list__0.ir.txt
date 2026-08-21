@@ -1,0 +1,75 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_empty_list() -> void {
+		val_16742 : int =  const 0
+		val_16743 : int =  const 10
+		val_16744 : int =  const 1
+		val_16745 : record[start: int, stop: int, step: int] = make_record start=val_16742 : int, stop=val_16743 : int, step=val_16744 : int
+		val_16746 : int = record_get val_16745 : record[start: int, stop: int, step: int][start]
+		val_16747 : int = record_get val_16745 : record[start: int, stop: int, step: int][stop]
+		val_16748 : int = record_get val_16745 : record[start: int, stop: int, step: int][step]
+		val_16750 : list[int] = builtin  list.create() 
+		val_16759 : record[val0: list[int]] = make_record val0=val_16750 : list[int]
+		val_16760 : record[] = make_record 
+		val_16761 : function_ref(record[val0: list[int]],record[],int)->record[] = function_ref loop_fn0
+		val_16762 : record[] = builtin  range.iter(val_16761 : function_ref(record[val0: list[int]],record[],int)->record[], val_16759 : record[val0: list[int]], val_16760 : record[], val_16746 : int, val_16747 : int, val_16748 : int) 
+		val_16763 : str =  const 'is a list'
+		val_16764 : void = builtin  dbg.print(val_16763 : str) 
+		val_16767 : list[str] = builtin  list.create() 
+		val_16778 : record[val0: list[str]] = make_record val0=val_16767 : list[str]
+		val_16779 : record[] = make_record 
+		val_16780 : function_ref(record[val0: list[str]],record[],int)->record[] = function_ref loop_fn1
+		val_16781 : record[] = builtin  list.iter(val_16780 : function_ref(record[val0: list[str]],record[],int)->record[], val_16778 : record[val0: list[str]], val_16779 : record[], val_16750 : list[int]) 
+		val_16782 : bool =  const True
+		val_16783 : str =  const ''
+		val_16802 : str =  const ', '
+		val_16803 : record[val0: str] = make_record val0=val_16802 : str
+		val_16804 : record[val0: bool, val1: str] = make_record val0=val_16782 : bool, val1=val_16783 : str
+		val_16805 : function_ref(record[val0: str],record[val0: bool, val1: str],str)->record[val0: bool, val1: str] = function_ref loop_fn2
+		val_16806 : record[val0: bool, val1: str] = builtin  list.iter(val_16805 : function_ref(record[val0: str],record[val0: bool, val1: str],str)->record[val0: bool, val1: str], val_16803 : record[val0: str], val_16804 : record[val0: bool, val1: str], val_16767 : list[str]) 
+		val_16807 : bool = record_get val_16806 : record[val0: bool, val1: str][val0]
+		val_16808 : str = record_get val_16806 : record[val0: bool, val1: str][val1]
+		val_16809 : str =  const '['
+		val_16810 : str = builtin  scalar.string.concatenate(val_16809 : str, val_16808 : str) 
+		val_16811 : str =  const ']'
+		val_16812 : str = builtin  scalar.string.concatenate(val_16810 : str, val_16811 : str) 
+		val_16813 : str =  const ''
+		val_16814 : str = builtin  scalar.string.concatenate(val_16813 : str, val_16812 : str) 
+		val_16815 : void = builtin  dbg.print(val_16814 : str) 
+		val_16816 : void =  const None
+		return val_16816 : void
+	}
+	func loop_fn0(val_16753 : record[val0: list[int]],val_16754 : record[],val_16755 : int) -> record[] {
+		val_16756 : list[int] = record_get val_16753 : record[val0: list[int]][val0]
+		val_16757 : void = builtin  list.append(val_16756 : list[int], val_16755 : int) 
+		val_16758 : record[] = make_record 
+		return val_16758 : record[]
+	}
+	func loop_fn1(val_16771 : record[val0: list[str]],val_16772 : record[],val_16773 : int) -> record[] {
+		val_16774 : list[str] = record_get val_16771 : record[val0: list[str]][val0]
+		val_16775 : str = builtin  scalar.int.to_string(val_16773 : int) 
+		val_16776 : void = builtin  list.append(val_16774 : list[str], val_16775 : str) 
+		val_16777 : record[] = make_record 
+		return val_16777 : record[]
+	}
+	func loop_fn2(val_16790 : record[val0: str],val_16791 : record[val0: bool, val1: str],val_16792 : str) -> record[val0: bool, val1: str] {
+		val_16793 : str = record_get val_16790 : record[val0: str][val0]
+		val_16794 : bool = record_get val_16791 : record[val0: bool, val1: str][val0]
+		val_16795 : str = record_get val_16791 : record[val0: bool, val1: str][val1]
+		val_16796 : bool = builtin  scalar.bool.not(val_16794 : bool) 
+		val_16798 : str = if val_16796 : bool  -> str {
+			val_16797 : str = builtin  scalar.string.concatenate(val_16795 : str, val_16793 : str) 
+			yield val_16797 : str
+		} else {
+			yield val_16795 : str
+		}
+		val_16799 : str = builtin  scalar.string.concatenate(val_16798 : str, val_16792 : str) 
+		val_16800 : bool =  const False
+		val_16801 : record[val0: bool, val1: str] = make_record val0=val_16800 : bool, val1=val_16799 : str
+		return val_16801 : record[val0: bool, val1: str]
+	}
+}

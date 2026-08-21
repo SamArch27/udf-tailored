@@ -1,0 +1,457 @@
+{
+  "kind": "module",
+  "imports": {},
+  "py_functions": {},
+  "functions": [
+    {
+      "kind": "function",
+      "name": "fn_if_expr",
+      "args": [],
+      "res_type": {
+        "kind": "type",
+        "name": "void"
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": true,
+          "result": {
+            "kind": "value",
+            "id": 16246,
+            "type": {
+              "kind": "type",
+              "name": "bool"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": false,
+          "result": {
+            "kind": "value",
+            "id": 16247,
+            "type": {
+              "kind": "type",
+              "name": "bool"
+            }
+          }
+        },
+        {
+          "kind": "IfElse",
+          "cond": {
+            "kind": "value",
+            "id": 16246,
+            "type": {
+              "kind": "type",
+              "name": "bool"
+            }
+          },
+          "results": [
+            {
+              "kind": "value",
+              "id": 16250,
+              "type": {
+                "kind": "type",
+                "name": "bool"
+              }
+            }
+          ],
+          "ifBody": [
+            {
+              "kind": "Constant",
+              "value": true,
+              "result": {
+                "kind": "value",
+                "id": 16248,
+                "type": {
+                  "kind": "type",
+                  "name": "bool"
+                }
+              }
+            },
+            {
+              "kind": "Yield",
+              "values": [
+                {
+                  "kind": "value",
+                  "id": 16248,
+                  "type": {
+                    "kind": "type",
+                    "name": "bool"
+                  }
+                }
+              ]
+            }
+          ],
+          "elseBody": [
+            {
+              "kind": "Constant",
+              "value": false,
+              "result": {
+                "kind": "value",
+                "id": 16249,
+                "type": {
+                  "kind": "type",
+                  "name": "bool"
+                }
+              }
+            },
+            {
+              "kind": "Yield",
+              "values": [
+                {
+                  "kind": "value",
+                  "id": 16249,
+                  "type": {
+                    "kind": "type",
+                    "name": "bool"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.bool.to_string",
+          "args": [
+            {
+              "kind": "value",
+              "id": 16250,
+              "type": {
+                "kind": "type",
+                "name": "bool"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 16251,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": "",
+          "result": {
+            "kind": "value",
+            "id": 16252,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.string.concatenate",
+          "args": [
+            {
+              "kind": "value",
+              "id": 16252,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 16251,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 16253,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "dbg.print",
+          "args": [
+            {
+              "kind": "value",
+              "id": 16253,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 16254,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "IfElse",
+          "cond": {
+            "kind": "value",
+            "id": 16247,
+            "type": {
+              "kind": "type",
+              "name": "bool"
+            }
+          },
+          "results": [
+            {
+              "kind": "value",
+              "id": 16257,
+              "type": {
+                "kind": "type",
+                "name": "bool"
+              }
+            }
+          ],
+          "ifBody": [
+            {
+              "kind": "Constant",
+              "value": true,
+              "result": {
+                "kind": "value",
+                "id": 16255,
+                "type": {
+                  "kind": "type",
+                  "name": "bool"
+                }
+              }
+            },
+            {
+              "kind": "Yield",
+              "values": [
+                {
+                  "kind": "value",
+                  "id": 16255,
+                  "type": {
+                    "kind": "type",
+                    "name": "bool"
+                  }
+                }
+              ]
+            }
+          ],
+          "elseBody": [
+            {
+              "kind": "Constant",
+              "value": false,
+              "result": {
+                "kind": "value",
+                "id": 16256,
+                "type": {
+                  "kind": "type",
+                  "name": "bool"
+                }
+              }
+            },
+            {
+              "kind": "Yield",
+              "values": [
+                {
+                  "kind": "value",
+                  "id": 16256,
+                  "type": {
+                    "kind": "type",
+                    "name": "bool"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.bool.to_string",
+          "args": [
+            {
+              "kind": "value",
+              "id": 16257,
+              "type": {
+                "kind": "type",
+                "name": "bool"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 16258,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": "",
+          "result": {
+            "kind": "value",
+            "id": 16259,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.string.concatenate",
+          "args": [
+            {
+              "kind": "value",
+              "id": 16259,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 16258,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 16260,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "dbg.print",
+          "args": [
+            {
+              "kind": "value",
+              "id": 16260,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 16261,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": "True",
+          "result": {
+            "kind": "value",
+            "id": 16262,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "dbg.print",
+          "args": [
+            {
+              "kind": "value",
+              "id": 16262,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 16263,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": "False",
+          "result": {
+            "kind": "value",
+            "id": 16264,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "dbg.print",
+          "args": [
+            {
+              "kind": "value",
+              "id": 16264,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 16265,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": null,
+          "result": {
+            "kind": "value",
+            "id": 16266,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 16266,
+              "type": {
+                "kind": "type",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

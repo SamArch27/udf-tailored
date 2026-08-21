@@ -1,0 +1,77 @@
+module{
+[[IMPORTS]]
+{'@py_builtins': 'builtins', '@pytest_ar': '_pytest.assertion.rewrite', 'pytest': 'pytest'}
+[[PYTHON]]
+{'foo': 'def foo() -> int:\n    raise Exception("foo")\n', 'bar': 'def bar() -> int:\n    return 1\n', 'divide': 'def divide(a, b) -> float:\n    return a / b\n'}
+[[FUNCTIONS]]
+	func fn_try_or_default() -> void {
+		val_19963 : function_ref()->int = function_ref bound_fn292
+		val_19964 : int =  const 0
+		val_19965 : int = builtin  try_or_default(val_19963 : function_ref()->int, val_19964 : int) 
+		val_19966 : str = builtin  scalar.int.to_string(val_19965 : int) 
+		val_19967 : str =  const ''
+		val_19968 : str = builtin  scalar.string.concatenate(val_19967 : str, val_19966 : str) 
+		val_19969 : void = builtin  dbg.print(val_19968 : str) 
+		val_19975 : function_ref()->int = function_ref bound_fn293
+		val_19976 : int =  const 42
+		val_19977 : int = builtin  try_or_default(val_19975 : function_ref()->int, val_19976 : int) 
+		val_19978 : str = builtin  scalar.int.to_string(val_19977 : int) 
+		val_19979 : str =  const ''
+		val_19980 : str = builtin  scalar.string.concatenate(val_19979 : str, val_19978 : str) 
+		val_19981 : void = builtin  dbg.print(val_19980 : str) 
+		val_19990 : f64 =  const 1.0
+		val_19991 : function_ref(f64)->f64 = function_ref bound_fn294[val_19990 : f64]
+		val_19992 : f64 =  const 0.0
+		val_19993 : f64 = builtin  try_or_default(val_19991 : function_ref(f64)->f64, val_19992 : f64) 
+		val_19994 : str = builtin  scalar.float.to_string(val_19993 : f64) 
+		val_19995 : str =  const ''
+		val_19996 : str = builtin  scalar.string.concatenate(val_19995 : str, val_19994 : str) 
+		val_19997 : void = builtin  dbg.print(val_19996 : str) 
+		val_20006 : f64 =  const 1.0
+		val_20007 : function_ref(f64)->f64 = function_ref bound_fn295[val_20006 : f64]
+		val_20008 : f64 =  const 0.0
+		val_20009 : f64 = builtin  try_or_default(val_20007 : function_ref(f64)->f64, val_20008 : f64) 
+		val_20010 : str = builtin  scalar.float.to_string(val_20009 : f64) 
+		val_20011 : str =  const ''
+		val_20012 : str = builtin  scalar.string.concatenate(val_20011 : str, val_20010 : str) 
+		val_20013 : void = builtin  dbg.print(val_20012 : str) 
+		val_20014 : void =  const None
+		return val_20014 : void
+	}
+	func bound_fn292() -> int {
+		val_19958 : void =  const 0
+		val_19959 : py_object = py_import __main__
+		val_19960 : py_object = py_get_attr (val_19959 : py_object).foo
+		val_19961 : py_object = py_call (val_19960 : py_object)()
+		val_19962 : int = builtin  scalar.int.from_python(val_19961 : py_object) 
+		return val_19962 : int
+	}
+	func bound_fn293() -> int {
+		val_19970 : void =  const 0
+		val_19971 : py_object = py_import __main__
+		val_19972 : py_object = py_get_attr (val_19971 : py_object).bar
+		val_19973 : py_object = py_call (val_19972 : py_object)()
+		val_19974 : int = builtin  scalar.int.from_python(val_19973 : py_object) 
+		return val_19974 : int
+	}
+	func bound_fn294(val_19982 : f64) -> f64 {
+		val_19983 : py_object = py_import __main__
+		val_19984 : py_object = py_get_attr (val_19983 : py_object).divide
+		val_19985 : py_object = builtin  scalar.float.to_python(val_19982 : f64) 
+		val_19986 : f64 =  const 0.0
+		val_19987 : py_object = builtin  scalar.float.to_python(val_19986 : f64) 
+		val_19988 : py_object = py_call (val_19984 : py_object)(val_19985 : py_object, val_19987 : py_object,)
+		val_19989 : f64 = builtin  scalar.float.from_python(val_19988 : py_object) 
+		return val_19989 : f64
+	}
+	func bound_fn295(val_19998 : f64) -> f64 {
+		val_19999 : py_object = py_import __main__
+		val_20000 : py_object = py_get_attr (val_19999 : py_object).divide
+		val_20001 : py_object = builtin  scalar.float.to_python(val_19998 : f64) 
+		val_20002 : f64 =  const 2.0
+		val_20003 : py_object = builtin  scalar.float.to_python(val_20002 : f64) 
+		val_20004 : py_object = py_call (val_20000 : py_object)(val_20001 : py_object, val_20003 : py_object,)
+		val_20005 : f64 = builtin  scalar.float.from_python(val_20004 : py_object) 
+		return val_20005 : f64
+	}
+}

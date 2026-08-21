@@ -1,0 +1,189 @@
+{
+  "kind": "module",
+  "imports": {},
+  "py_functions": {},
+  "functions": [
+    {
+      "kind": "function",
+      "name": "fn_numeric_ops",
+      "args": [],
+      "res_type": {
+        "kind": "type",
+        "name": "void"
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 1,
+          "result": {
+            "kind": "value",
+            "id": 10341,
+            "type": {
+              "kind": "type",
+              "name": "int",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 1,
+          "result": {
+            "kind": "value",
+            "id": 10342,
+            "type": {
+              "kind": "type",
+              "name": "int",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.int.add",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10341,
+              "type": {
+                "kind": "type",
+                "name": "int",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10342,
+              "type": {
+                "kind": "type",
+                "name": "int",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10343,
+            "type": {
+              "kind": "type",
+              "name": "int",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.int.to_string",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10343,
+              "type": {
+                "kind": "type",
+                "name": "int",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10344,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": "",
+          "result": {
+            "kind": "value",
+            "id": 10345,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.string.concatenate",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10345,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10344,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10346,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "dbg.print",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10346,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10347,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": null,
+          "result": {
+            "kind": "value",
+            "id": 10348,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 10348,
+              "type": {
+                "kind": "type",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

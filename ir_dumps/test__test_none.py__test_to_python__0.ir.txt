@@ -1,0 +1,19 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func to_python() -> void {
+		val_18029 : py_object = builtin  python.get_none() 
+		val_18030 : py_object = py_import builtins
+		val_18031 : py_object = py_get_attr (val_18030 : py_object).str
+		val_18032 : py_object = py_call (val_18031 : py_object)(val_18029 : py_object,)
+		val_18033 : str = builtin  scalar.string.from_python(val_18032 : py_object) 
+		val_18034 : str =  const ''
+		val_18035 : str = builtin  scalar.string.concatenate(val_18034 : str, val_18033 : str) 
+		val_18036 : void = builtin  dbg.print(val_18035 : str) 
+		val_18037 : void =  const None
+		return val_18037 : void
+	}
+}

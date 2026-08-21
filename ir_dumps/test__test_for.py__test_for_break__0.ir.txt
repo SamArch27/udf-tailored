@@ -1,0 +1,42 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_for_break() -> void {
+		val_16173 : int =  const 10
+		val_16174 : bool =  const True
+		val_16199 : record[] = make_record 
+		val_16200 : record[val0: bool] = make_record val0=val_16174 : bool
+		val_16201 : function_ref(record[],record[val0: bool],int)->record[val0: bool] = function_ref loop_fn0
+		val_16202 : int =  const 0
+		val_16203 : int =  const 1
+		val_16204 : record[val0: bool] = builtin  range.iter(val_16201 : function_ref(record[],record[val0: bool],int)->record[val0: bool], val_16199 : record[], val_16200 : record[val0: bool], val_16202 : int, val_16173 : int, val_16203 : int) 
+		val_16205 : bool = record_get val_16204 : record[val0: bool][val0]
+		val_16206 : void =  const None
+		return val_16206 : void
+	}
+	func loop_fn0(val_16185 : record[],val_16186 : record[val0: bool],val_16187 : int) -> record[val0: bool] {
+		val_16188 : bool = record_get val_16186 : record[val0: bool][val0]
+		val_16197 : bool = if val_16188 : bool  -> bool {
+			val_16189 : int =  const 5
+			val_16190 : bool = builtin  scalar.int.compare.eq(val_16187 : int, val_16189 : int) 
+			val_16196 : bool = if val_16190 : bool  -> bool {
+				val_16195 : bool =  const False
+				yield val_16195 : bool
+			} else {
+				val_16191 : str = builtin  scalar.int.to_string(val_16187 : int) 
+				val_16192 : str =  const ''
+				val_16193 : str = builtin  scalar.string.concatenate(val_16192 : str, val_16191 : str) 
+				val_16194 : void = builtin  dbg.print(val_16193 : str) 
+				yield val_16188 : bool
+			}
+			yield val_16196 : bool
+		} else {
+			yield val_16188 : bool
+		}
+		val_16198 : record[val0: bool] = make_record val0=val_16197 : bool
+		return val_16198 : record[val0: bool]
+	}
+}

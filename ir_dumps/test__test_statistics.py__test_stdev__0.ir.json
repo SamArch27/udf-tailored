@@ -1,0 +1,2083 @@
+{
+  "kind": "module",
+  "imports": {},
+  "py_functions": {},
+  "functions": [
+    {
+      "kind": "function",
+      "name": "fn_stdev",
+      "args": [],
+      "res_type": {
+        "kind": "type",
+        "name": "void"
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 2,
+          "result": {
+            "kind": "value",
+            "id": 18615,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.from_int",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18615,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18616,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": -1.0,
+          "result": {
+            "kind": "value",
+            "id": 18617,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.pow",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18617,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 18616,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18618,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 2,
+          "result": {
+            "kind": "value",
+            "id": 18619,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.from_int",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18619,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18620,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0.0,
+          "result": {
+            "kind": "value",
+            "id": 18621,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.pow",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18621,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 18620,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18622,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 2,
+          "result": {
+            "kind": "value",
+            "id": 18623,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.from_int",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18623,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18624,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 1.0,
+          "result": {
+            "kind": "value",
+            "id": 18625,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.pow",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18625,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 18624,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18626,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0.0,
+          "result": {
+            "kind": "value",
+            "id": 18627,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.add",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18627,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 18618,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18628,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.add",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18628,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 18622,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18629,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.add",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18629,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 18626,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18630,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 2,
+          "result": {
+            "kind": "value",
+            "id": 18631,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.from_int",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18631,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18632,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.div",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18630,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 18632,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18633,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.to_string",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18633,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18634,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": "",
+          "result": {
+            "kind": "value",
+            "id": 18635,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.string.concatenate",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18635,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 18634,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18636,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "dbg.print",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18636,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18637,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 2,
+          "result": {
+            "kind": "value",
+            "id": 18638,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.from_int",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18638,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18639,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": -1.0,
+          "result": {
+            "kind": "value",
+            "id": 18640,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.pow",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18640,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 18639,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18641,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 2,
+          "result": {
+            "kind": "value",
+            "id": 18642,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.from_int",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18642,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18643,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0.0,
+          "result": {
+            "kind": "value",
+            "id": 18644,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.pow",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18644,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 18643,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18645,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 2,
+          "result": {
+            "kind": "value",
+            "id": 18646,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.from_int",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18646,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18647,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 1.0,
+          "result": {
+            "kind": "value",
+            "id": 18648,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.pow",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18648,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 18647,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18649,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0.0,
+          "result": {
+            "kind": "value",
+            "id": 18650,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.add",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18650,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 18641,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18651,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.add",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18651,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 18645,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18652,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.add",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18652,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 18649,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18653,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 2,
+          "result": {
+            "kind": "value",
+            "id": 18654,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.from_int",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18654,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18655,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.div",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18653,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 18655,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18656,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.to_string",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18656,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18657,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": "",
+          "result": {
+            "kind": "value",
+            "id": 18658,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.string.concatenate",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18658,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 18657,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18659,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "dbg.print",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18659,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18660,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 2,
+          "result": {
+            "kind": "value",
+            "id": 18661,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.from_int",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18661,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18662,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": -1.0,
+          "result": {
+            "kind": "value",
+            "id": 18663,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.pow",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18663,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 18662,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18664,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 2,
+          "result": {
+            "kind": "value",
+            "id": 18665,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.from_int",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18665,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18666,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0.0,
+          "result": {
+            "kind": "value",
+            "id": 18667,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.pow",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18667,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 18666,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18668,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 2,
+          "result": {
+            "kind": "value",
+            "id": 18669,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.from_int",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18669,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18670,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 1.0,
+          "result": {
+            "kind": "value",
+            "id": 18671,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.pow",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18671,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 18670,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18672,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0.0,
+          "result": {
+            "kind": "value",
+            "id": 18673,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.add",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18673,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 18664,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18674,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.add",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18674,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 18668,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18675,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.add",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18675,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 18672,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18676,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 2,
+          "result": {
+            "kind": "value",
+            "id": 18677,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.from_int",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18677,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18678,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.div",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18676,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 18678,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18679,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.to_string",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18679,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18680,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": "",
+          "result": {
+            "kind": "value",
+            "id": 18681,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.string.concatenate",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18681,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 18680,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18682,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "dbg.print",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18682,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18683,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 2,
+          "result": {
+            "kind": "value",
+            "id": 18684,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.from_int",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18684,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18685,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": -1.0,
+          "result": {
+            "kind": "value",
+            "id": 18686,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.pow",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18686,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 18685,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18687,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 2,
+          "result": {
+            "kind": "value",
+            "id": 18688,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.from_int",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18688,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18689,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0.0,
+          "result": {
+            "kind": "value",
+            "id": 18690,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.pow",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18690,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 18689,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18691,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 2,
+          "result": {
+            "kind": "value",
+            "id": 18692,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.from_int",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18692,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18693,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 1.0,
+          "result": {
+            "kind": "value",
+            "id": 18694,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.pow",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18694,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 18693,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18695,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0.0,
+          "result": {
+            "kind": "value",
+            "id": 18696,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.add",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18696,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 18687,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18697,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.add",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18697,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 18691,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18698,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.add",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18698,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 18695,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18699,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 2,
+          "result": {
+            "kind": "value",
+            "id": 18700,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.from_int",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18700,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18701,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.div",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18699,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 18701,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18702,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.to_string",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18702,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18703,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": "",
+          "result": {
+            "kind": "value",
+            "id": 18704,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.string.concatenate",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18704,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 18703,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18705,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "dbg.print",
+          "args": [
+            {
+              "kind": "value",
+              "id": 18705,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 18706,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": null,
+          "result": {
+            "kind": "value",
+            "id": 18707,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 18707,
+              "type": {
+                "kind": "type",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_table_creation() -> void {
+		val_19528 : list[int] = builtin  list.create() 
+		val_19529 : int =  const 1
+		val_19530 : void = builtin  list.append(val_19528 : list[int], val_19529 : int) 
+		val_19531 : int =  const 2
+		val_19532 : void = builtin  list.append(val_19528 : list[int], val_19531 : int) 
+		val_19533 : int =  const 3
+		val_19534 : void = builtin  list.append(val_19528 : list[int], val_19533 : int) 
+		val_19535 : column[int] = builtin [noeffect] column.from_list(val_19528 : list[int]) 
+		val_19536 : list[str] = builtin  list.create() 
+		val_19537 : str =  const 'a'
+		val_19538 : void = builtin  list.append(val_19536 : list[str], val_19537 : str) 
+		val_19539 : str =  const 'b'
+		val_19540 : void = builtin  list.append(val_19536 : list[str], val_19539 : str) 
+		val_19541 : str =  const 'c'
+		val_19542 : void = builtin  list.append(val_19536 : list[str], val_19541 : str) 
+		val_19543 : column[str] = builtin [noeffect] column.from_list(val_19536 : list[str]) 
+		val_19544 : record[a: column[int], b: column[str]] = make_record a=val_19535 : column[int], b=val_19543 : column[str]
+		val_19545 : table[a: int,b: str] = builtin [noeffect] table.from_dict(val_19544 : record[a: column[int], b: column[str]]) 
+		val_19546 : py_object = builtin  table.to_python(val_19545 : table[a: int,b: str]) 
+		val_19547 : py_object = py_import builtins
+		val_19548 : py_object = py_get_attr (val_19547 : py_object).str
+		val_19549 : py_object = py_call (val_19548 : py_object)(val_19546 : py_object,)
+		val_19550 : str = builtin  scalar.string.from_python(val_19549 : py_object) 
+		val_19551 : str =  const ''
+		val_19552 : str = builtin  scalar.string.concatenate(val_19551 : str, val_19550 : str) 
+		val_19553 : void = builtin  dbg.print(val_19552 : str) 
+		val_19554 : void =  const None
+		return val_19554 : void
+	}
+}

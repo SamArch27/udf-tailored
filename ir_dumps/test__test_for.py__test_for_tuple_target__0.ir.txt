@@ -1,0 +1,19 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_for_tuple_target() -> void {
+		val_16109 : str =  const '1'
+		val_16110 : void = builtin  dbg.print(val_16109 : str) 
+		val_16111 : str =  const '2'
+		val_16112 : void = builtin  dbg.print(val_16111 : str) 
+		val_16113 : str =  const '3'
+		val_16114 : void = builtin  dbg.print(val_16113 : str) 
+		val_16115 : str =  const '4'
+		val_16116 : void = builtin  dbg.print(val_16115 : str) 
+		val_16117 : void =  const None
+		return val_16117 : void
+	}
+}

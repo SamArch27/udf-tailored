@@ -1,0 +1,29 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_bool_conversions() -> void {
+		val_15171 : list[py_object] = builtin  list.create() 
+		val_15172 : int = builtin  list.length(val_15171 : list[py_object]) 
+		val_15173 : int =  const 0
+		val_15174 : bool = builtin  scalar.int.compare.neq(val_15172 : int, val_15173 : int) 
+		val_15175 : str = builtin  scalar.bool.to_string(val_15174 : bool) 
+		val_15176 : str =  const ''
+		val_15177 : str = builtin  scalar.string.concatenate(val_15176 : str, val_15175 : str) 
+		val_15178 : void = builtin  dbg.print(val_15177 : str) 
+		val_15179 : list[int] = builtin  list.create() 
+		val_15180 : int =  const 1
+		val_15181 : void = builtin  list.append(val_15179 : list[int], val_15180 : int) 
+		val_15182 : int = builtin  list.length(val_15179 : list[int]) 
+		val_15183 : int =  const 0
+		val_15184 : bool = builtin  scalar.int.compare.neq(val_15182 : int, val_15183 : int) 
+		val_15185 : str = builtin  scalar.bool.to_string(val_15184 : bool) 
+		val_15186 : str =  const ''
+		val_15187 : str = builtin  scalar.string.concatenate(val_15186 : str, val_15185 : str) 
+		val_15188 : void = builtin  dbg.print(val_15187 : str) 
+		val_15189 : void =  const None
+		return val_15189 : void
+	}
+}

@@ -1,0 +1,35 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_string_iter() -> void {
+		val_18999 : str =  const 'abcdef'
+		val_19011 : record[] = make_record 
+		val_19012 : record[] = make_record 
+		val_19013 : function_ref(record[],record[],str)->record[] = function_ref loop_fn0
+		val_19014 : record[] = builtin  scalar.string.iter(val_19013 : function_ref(record[],record[],str)->record[], val_19011 : record[], val_19012 : record[], val_18999 : str) 
+		val_19015 : str =  const 'abcdef'
+		val_19027 : record[] = make_record 
+		val_19028 : record[] = make_record 
+		val_19029 : function_ref(record[],record[],str)->record[] = function_ref loop_fn1
+		val_19030 : record[] = builtin  scalar.string.iter(val_19029 : function_ref(record[],record[],str)->record[], val_19027 : record[], val_19028 : record[], val_19015 : str) 
+		val_19031 : void =  const None
+		return val_19031 : void
+	}
+	func loop_fn0(val_19004 : record[],val_19005 : record[],val_19006 : str) -> record[] {
+		val_19007 : str =  const ''
+		val_19008 : str = builtin  scalar.string.concatenate(val_19007 : str, val_19006 : str) 
+		val_19009 : void = builtin  dbg.print(val_19008 : str) 
+		val_19010 : record[] = make_record 
+		return val_19010 : record[]
+	}
+	func loop_fn1(val_19020 : record[],val_19021 : record[],val_19022 : str) -> record[] {
+		val_19023 : str =  const ''
+		val_19024 : str = builtin  scalar.string.concatenate(val_19023 : str, val_19022 : str) 
+		val_19025 : void = builtin  dbg.print(val_19024 : str) 
+		val_19026 : record[] = make_record 
+		return val_19026 : record[]
+	}
+}

@@ -1,0 +1,36 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_list() -> void {
+		val_16570 : list[int] = builtin  list.create() 
+		val_16571 : int =  const 1
+		val_16572 : void = builtin  list.append(val_16570 : list[int], val_16571 : int) 
+		val_16573 : int =  const 2
+		val_16574 : void = builtin  list.append(val_16570 : list[int], val_16573 : int) 
+		val_16575 : int =  const 3
+		val_16576 : void = builtin  list.append(val_16570 : list[int], val_16575 : int) 
+		val_16577 : int =  const 0
+		val_16578 : int = builtin  list.at(val_16570 : list[int], val_16577 : int) 
+		val_16579 : str = builtin  scalar.int.to_string(val_16578 : int) 
+		val_16580 : str =  const ''
+		val_16581 : str = builtin  scalar.string.concatenate(val_16580 : str, val_16579 : str) 
+		val_16582 : void = builtin  dbg.print(val_16581 : str) 
+		val_16583 : int =  const 1
+		val_16584 : int = builtin  list.at(val_16570 : list[int], val_16583 : int) 
+		val_16585 : str = builtin  scalar.int.to_string(val_16584 : int) 
+		val_16586 : str =  const ''
+		val_16587 : str = builtin  scalar.string.concatenate(val_16586 : str, val_16585 : str) 
+		val_16588 : void = builtin  dbg.print(val_16587 : str) 
+		val_16589 : int =  const 2
+		val_16590 : int = builtin  list.at(val_16570 : list[int], val_16589 : int) 
+		val_16591 : str = builtin  scalar.int.to_string(val_16590 : int) 
+		val_16592 : str =  const ''
+		val_16593 : str = builtin  scalar.string.concatenate(val_16592 : str, val_16591 : str) 
+		val_16594 : void = builtin  dbg.print(val_16593 : str) 
+		val_16595 : void =  const None
+		return val_16595 : void
+	}
+}

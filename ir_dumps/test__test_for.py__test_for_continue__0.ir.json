@@ -1,0 +1,452 @@
+{
+  "kind": "module",
+  "imports": {},
+  "py_functions": {},
+  "functions": [
+    {
+      "kind": "function",
+      "name": "fn_for_continue",
+      "args": [],
+      "res_type": {
+        "kind": "type",
+        "name": "void"
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 10,
+          "result": {
+            "kind": "value",
+            "id": 16144,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {},
+          "result": {
+            "kind": "value",
+            "id": 16166,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {},
+          "result": {
+            "kind": "value",
+            "id": 16167,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "loop_fn0",
+          "result": {
+            "kind": "value",
+            "id": 16168,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 16169,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 1,
+          "result": {
+            "kind": "value",
+            "id": 16170,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "range.iter",
+          "args": [
+            {
+              "kind": "value",
+              "id": 16168,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "record",
+                  "members": {}
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 16166,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            },
+            {
+              "kind": "value",
+              "id": 16167,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            },
+            {
+              "kind": "value",
+              "id": 16169,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 16144,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 16170,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 16171,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": null,
+          "result": {
+            "kind": "value",
+            "id": 16172,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 16172,
+              "type": {
+                "kind": "type",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "loop_fn0",
+      "args": [
+        {
+          "kind": "value",
+          "id": 16154,
+          "type": {
+            "kind": "type",
+            "name": "record",
+            "members": {}
+          }
+        },
+        {
+          "kind": "value",
+          "id": 16155,
+          "type": {
+            "kind": "type",
+            "name": "record",
+            "members": {}
+          }
+        },
+        {
+          "kind": "value",
+          "id": 16156,
+          "type": {
+            "kind": "type",
+            "name": "pyint"
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "record",
+        "members": {}
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 2,
+          "result": {
+            "kind": "value",
+            "id": 16157,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.int.mod",
+          "args": [
+            {
+              "kind": "value",
+              "id": 16156,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 16157,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 16158,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 16159,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.int.compare.eq",
+          "args": [
+            {
+              "kind": "value",
+              "id": 16158,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 16159,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 16160,
+            "type": {
+              "kind": "type",
+              "name": "bool"
+            }
+          }
+        },
+        {
+          "kind": "IfElse",
+          "cond": {
+            "kind": "value",
+            "id": 16160,
+            "type": {
+              "kind": "type",
+              "name": "bool"
+            }
+          },
+          "results": [],
+          "ifBody": [
+            {
+              "kind": "Yield",
+              "values": []
+            }
+          ],
+          "elseBody": [
+            {
+              "kind": "CallBuiltin",
+              "name": "scalar.int.to_string",
+              "args": [
+                {
+                  "kind": "value",
+                  "id": 16156,
+                  "type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              ],
+              "result": {
+                "kind": "value",
+                "id": 16161,
+                "type": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            },
+            {
+              "kind": "Constant",
+              "value": "",
+              "result": {
+                "kind": "value",
+                "id": 16162,
+                "type": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            },
+            {
+              "kind": "CallBuiltin",
+              "name": "scalar.string.concatenate",
+              "args": [
+                {
+                  "kind": "value",
+                  "id": 16162,
+                  "type": {
+                    "kind": "type",
+                    "name": "string"
+                  }
+                },
+                {
+                  "kind": "value",
+                  "id": 16161,
+                  "type": {
+                    "kind": "type",
+                    "name": "string"
+                  }
+                }
+              ],
+              "result": {
+                "kind": "value",
+                "id": 16163,
+                "type": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            },
+            {
+              "kind": "CallBuiltin",
+              "name": "dbg.print",
+              "args": [
+                {
+                  "kind": "value",
+                  "id": 16163,
+                  "type": {
+                    "kind": "type",
+                    "name": "string"
+                  }
+                }
+              ],
+              "result": {
+                "kind": "value",
+                "id": 16164,
+                "type": {
+                  "kind": "type",
+                  "name": "void"
+                }
+              }
+            },
+            {
+              "kind": "Yield",
+              "values": []
+            }
+          ]
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {},
+          "result": {
+            "kind": "value",
+            "id": 16165,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 16165,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

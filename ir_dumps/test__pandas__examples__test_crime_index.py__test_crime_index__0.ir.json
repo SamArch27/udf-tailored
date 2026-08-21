@@ -1,0 +1,6183 @@
+{
+  "kind": "module",
+  "imports": {},
+  "py_functions": {},
+  "functions": [
+    {
+      "kind": "function",
+      "name": "fn_crime_index",
+      "args": [],
+      "res_type": {
+        "kind": "type",
+        "name": "void"
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 10,
+          "result": {
+            "kind": "value",
+            "id": 10505,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {
+            "_elt0": {
+              "kind": "value",
+              "id": 10505,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 10506,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 10506,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          },
+          "member": "_elt0",
+          "result": {
+            "kind": "value",
+            "id": 10507,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.create_empty",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10506,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "_elt0": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10508,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn176",
+          "result": {
+            "kind": "value",
+            "id": 10514,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.fill",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10508,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10514,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10515,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": null,
+          "result": {
+            "kind": "value",
+            "id": 10516,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn177",
+          "result": {
+            "kind": "value",
+            "id": 10524,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.apply_scalar",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10508,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10524,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10525,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 10,
+          "result": {
+            "kind": "value",
+            "id": 10526,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {
+            "_elt0": {
+              "kind": "value",
+              "id": 10526,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 10527,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 10527,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          },
+          "member": "_elt0",
+          "result": {
+            "kind": "value",
+            "id": 10528,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.create_empty",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10527,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "_elt0": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10529,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn178",
+          "result": {
+            "kind": "value",
+            "id": 10535,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.fill",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10529,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10535,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10536,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": null,
+          "result": {
+            "kind": "value",
+            "id": 10537,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn179",
+          "result": {
+            "kind": "value",
+            "id": 10545,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.apply_scalar",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10529,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10545,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10546,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 10,
+          "result": {
+            "kind": "value",
+            "id": 10547,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {
+            "_elt0": {
+              "kind": "value",
+              "id": 10547,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 10548,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 10548,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          },
+          "member": "_elt0",
+          "result": {
+            "kind": "value",
+            "id": 10549,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.create_empty",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10548,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "_elt0": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10550,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn180",
+          "result": {
+            "kind": "value",
+            "id": 10556,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.fill",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10550,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10556,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10557,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": null,
+          "result": {
+            "kind": "value",
+            "id": 10558,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn181",
+          "result": {
+            "kind": "value",
+            "id": 10566,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.apply_scalar",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10550,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10566,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10567,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "column.from_array",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10525,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10568,
+            "type": {
+              "kind": "type",
+              "name": "column",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "column.from_array",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10546,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10569,
+            "type": {
+              "kind": "type",
+              "name": "column",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "column.from_array",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10567,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10570,
+            "type": {
+              "kind": "type",
+              "name": "column",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "column.length",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10568,
+              "type": {
+                "kind": "type",
+                "name": "column",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10571,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "column.sequential",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10571,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10572,
+            "type": {
+              "kind": "type",
+              "name": "column",
+              "element_type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {
+            "Total population": {
+              "kind": "value",
+              "id": 10568,
+              "type": {
+                "kind": "type",
+                "name": "column",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            "Total adult population": {
+              "kind": "value",
+              "id": 10569,
+              "type": {
+                "kind": "type",
+                "name": "column",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            "Number of robberies": {
+              "kind": "value",
+              "id": 10570,
+              "type": {
+                "kind": "type",
+                "name": "column",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            "index": {
+              "kind": "value",
+              "id": 10572,
+              "type": {
+                "kind": "type",
+                "name": "column",
+                "element_type": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 10573,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "Total population": {
+                  "kind": "type",
+                  "name": "column",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  }
+                },
+                "Total adult population": {
+                  "kind": "type",
+                  "name": "column",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  }
+                },
+                "Number of robberies": {
+                  "kind": "type",
+                  "name": "column",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  }
+                },
+                "index": {
+                  "kind": "type",
+                  "name": "column",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "table.from_dict",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10573,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "Total population": {
+                    "kind": "type",
+                    "name": "column",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "float",
+                      "width": 64
+                    }
+                  },
+                  "Total adult population": {
+                    "kind": "type",
+                    "name": "column",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "float",
+                      "width": 64
+                    }
+                  },
+                  "Number of robberies": {
+                    "kind": "type",
+                    "name": "column",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "float",
+                      "width": 64
+                    }
+                  },
+                  "index": {
+                    "kind": "type",
+                    "name": "column",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "pyint"
+                    }
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10574,
+            "type": {
+              "kind": "type",
+              "name": "table",
+              "members": {
+                "Total population": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                },
+                "Total adult population": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                },
+                "Number of robberies": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                },
+                "index": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "table.get_column",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10574,
+              "type": {
+                "kind": "type",
+                "name": "table",
+                "members": {
+                  "Total population": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  },
+                  "Total adult population": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  },
+                  "Number of robberies": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  },
+                  "index": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10575,
+            "type": {
+              "kind": "type",
+              "name": "column",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "table.get_column",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10574,
+              "type": {
+                "kind": "type",
+                "name": "table",
+                "members": {
+                  "Total population": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  },
+                  "Total adult population": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  },
+                  "Number of robberies": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  },
+                  "index": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10576,
+            "type": {
+              "kind": "type",
+              "name": "column",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "table.get_column",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10574,
+              "type": {
+                "kind": "type",
+                "name": "table",
+                "members": {
+                  "Total population": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  },
+                  "Total adult population": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  },
+                  "Number of robberies": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  },
+                  "index": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10577,
+            "type": {
+              "kind": "type",
+              "name": "column",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "table.get_column",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10574,
+              "type": {
+                "kind": "type",
+                "name": "table",
+                "members": {
+                  "Total population": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  },
+                  "Total adult population": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  },
+                  "Number of robberies": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  },
+                  "index": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10578,
+            "type": {
+              "kind": "type",
+              "name": "column",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": null,
+          "result": {
+            "kind": "value",
+            "id": 10579,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn182",
+          "result": {
+            "kind": "value",
+            "id": 10587,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "bool"
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "column.apply_scalar",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10578,
+              "type": {
+                "kind": "type",
+                "name": "column",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10587,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "bool"
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10588,
+            "type": {
+              "kind": "type",
+              "name": "column",
+              "element_type": {
+                "kind": "type",
+                "name": "bool"
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "table.get_column",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10574,
+              "type": {
+                "kind": "type",
+                "name": "table",
+                "members": {
+                  "Total population": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  },
+                  "Total adult population": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  },
+                  "Number of robberies": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  },
+                  "index": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10589,
+            "type": {
+              "kind": "type",
+              "name": "column",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "table.get_column",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10574,
+              "type": {
+                "kind": "type",
+                "name": "table",
+                "members": {
+                  "Total population": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  },
+                  "Total adult population": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  },
+                  "Number of robberies": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  },
+                  "index": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10590,
+            "type": {
+              "kind": "type",
+              "name": "column",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "table.get_column",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10574,
+              "type": {
+                "kind": "type",
+                "name": "table",
+                "members": {
+                  "Total population": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  },
+                  "Total adult population": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  },
+                  "Number of robberies": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  },
+                  "index": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10591,
+            "type": {
+              "kind": "type",
+              "name": "column",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10592,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn183",
+          "result": {
+            "kind": "value",
+            "id": 10600,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "column.binary_op",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10591,
+              "type": {
+                "kind": "type",
+                "name": "column",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10588,
+              "type": {
+                "kind": "type",
+                "name": "column",
+                "element_type": {
+                  "kind": "type",
+                  "name": "bool"
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10600,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10601,
+            "type": {
+              "kind": "type",
+              "name": "column",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "table.get_column",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10574,
+              "type": {
+                "kind": "type",
+                "name": "table",
+                "members": {
+                  "Total population": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  },
+                  "Total adult population": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  },
+                  "Number of robberies": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  },
+                  "index": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10602,
+            "type": {
+              "kind": "type",
+              "name": "column",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": null,
+          "result": {
+            "kind": "value",
+            "id": 10603,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 2.0,
+          "result": {
+            "kind": "value",
+            "id": 10608,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn184",
+          "result": {
+            "kind": "value",
+            "id": 10609,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          },
+          "closure": {
+            "kind": "value",
+            "id": 10608,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "column.apply_scalar",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10602,
+              "type": {
+                "kind": "type",
+                "name": "column",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10609,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10610,
+            "type": {
+              "kind": "type",
+              "name": "column",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": null,
+          "result": {
+            "kind": "value",
+            "id": 10611,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn185",
+          "result": {
+            "kind": "value",
+            "id": 10617,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "column.binary_op",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10610,
+              "type": {
+                "kind": "type",
+                "name": "column",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10601,
+              "type": {
+                "kind": "type",
+                "name": "column",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10617,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10618,
+            "type": {
+              "kind": "type",
+              "name": "column",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "table.get_column",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10574,
+              "type": {
+                "kind": "type",
+                "name": "table",
+                "members": {
+                  "Total population": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  },
+                  "Total adult population": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  },
+                  "Number of robberies": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  },
+                  "index": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10619,
+            "type": {
+              "kind": "type",
+              "name": "column",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": null,
+          "result": {
+            "kind": "value",
+            "id": 10620,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 2000.0,
+          "result": {
+            "kind": "value",
+            "id": 10625,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn186",
+          "result": {
+            "kind": "value",
+            "id": 10626,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          },
+          "closure": {
+            "kind": "value",
+            "id": 10625,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "column.apply_scalar",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10619,
+              "type": {
+                "kind": "type",
+                "name": "column",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10626,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10627,
+            "type": {
+              "kind": "type",
+              "name": "column",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": null,
+          "result": {
+            "kind": "value",
+            "id": 10628,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn187",
+          "result": {
+            "kind": "value",
+            "id": 10634,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "column.binary_op",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10618,
+              "type": {
+                "kind": "type",
+                "name": "column",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10627,
+              "type": {
+                "kind": "type",
+                "name": "column",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10634,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10635,
+            "type": {
+              "kind": "type",
+              "name": "column",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": null,
+          "result": {
+            "kind": "value",
+            "id": 10636,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 100000.0,
+          "result": {
+            "kind": "value",
+            "id": 10641,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn188",
+          "result": {
+            "kind": "value",
+            "id": 10642,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          },
+          "closure": {
+            "kind": "value",
+            "id": 10641,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "column.apply_scalar",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10635,
+              "type": {
+                "kind": "type",
+                "name": "column",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10642,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10643,
+            "type": {
+              "kind": "type",
+              "name": "column",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": null,
+          "result": {
+            "kind": "value",
+            "id": 10644,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0.02,
+          "result": {
+            "kind": "value",
+            "id": 10649,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn189",
+          "result": {
+            "kind": "value",
+            "id": 10650,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "bool"
+              }
+            }
+          },
+          "closure": {
+            "kind": "value",
+            "id": 10649,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "column.apply_scalar",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10643,
+              "type": {
+                "kind": "type",
+                "name": "column",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10650,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "bool"
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10651,
+            "type": {
+              "kind": "type",
+              "name": "column",
+              "element_type": {
+                "kind": "type",
+                "name": "bool"
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10652,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn190",
+          "result": {
+            "kind": "value",
+            "id": 10660,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "column.binary_op",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10643,
+              "type": {
+                "kind": "type",
+                "name": "column",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10651,
+              "type": {
+                "kind": "type",
+                "name": "column",
+                "element_type": {
+                  "kind": "type",
+                  "name": "bool"
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10660,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10661,
+            "type": {
+              "kind": "type",
+              "name": "column",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": null,
+          "result": {
+            "kind": "value",
+            "id": 10662,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0.01,
+          "result": {
+            "kind": "value",
+            "id": 10667,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn191",
+          "result": {
+            "kind": "value",
+            "id": 10668,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "bool"
+              }
+            }
+          },
+          "closure": {
+            "kind": "value",
+            "id": 10667,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "column.apply_scalar",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10661,
+              "type": {
+                "kind": "type",
+                "name": "column",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10668,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "bool"
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10669,
+            "type": {
+              "kind": "type",
+              "name": "column",
+              "element_type": {
+                "kind": "type",
+                "name": "bool"
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10670,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn192",
+          "result": {
+            "kind": "value",
+            "id": 10678,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "column.binary_op",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10661,
+              "type": {
+                "kind": "type",
+                "name": "column",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10669,
+              "type": {
+                "kind": "type",
+                "name": "column",
+                "element_type": {
+                  "kind": "type",
+                  "name": "bool"
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10678,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10679,
+            "type": {
+              "kind": "type",
+              "name": "column",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "Undef",
+          "result": {
+            "kind": "value",
+            "id": 10680,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn193",
+          "result": {
+            "kind": "value",
+            "id": 10698,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "_elt0": {
+                    "kind": "type",
+                    "name": "bool"
+                  },
+                  "_elt1": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn194",
+          "result": {
+            "kind": "value",
+            "id": 10717,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "_elt0": {
+                    "kind": "type",
+                    "name": "bool"
+                  },
+                  "_elt1": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": false,
+          "result": {
+            "kind": "value",
+            "id": 10718,
+            "type": {
+              "kind": "type",
+              "name": "bool"
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {
+            "_elt0": {
+              "kind": "value",
+              "id": 10718,
+              "type": {
+                "kind": "type",
+                "name": "bool"
+              }
+            },
+            "_elt1": {
+              "kind": "value",
+              "id": 10680,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 10719,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "bool"
+                },
+                "_elt1": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 10719,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "bool"
+                },
+                "_elt1": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          },
+          "member": "_elt0",
+          "result": {
+            "kind": "value",
+            "id": 10720,
+            "type": {
+              "kind": "type",
+              "name": "bool"
+            }
+          }
+        },
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 10719,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "bool"
+                },
+                "_elt1": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          },
+          "member": "_elt1",
+          "result": {
+            "kind": "value",
+            "id": 10721,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "column.aggregate",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10679,
+              "type": {
+                "kind": "type",
+                "name": "column",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10719,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "_elt0": {
+                    "kind": "type",
+                    "name": "bool"
+                  },
+                  "_elt1": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  }
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10698,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "record",
+                  "members": {
+                    "_elt0": {
+                      "kind": "type",
+                      "name": "bool"
+                    },
+                    "_elt1": {
+                      "kind": "type",
+                      "name": "float",
+                      "width": 64
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10717,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "record",
+                  "members": {
+                    "_elt0": {
+                      "kind": "type",
+                      "name": "bool"
+                    },
+                    "_elt1": {
+                      "kind": "type",
+                      "name": "float",
+                      "width": 64
+                    }
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10722,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "bool"
+                },
+                "_elt1": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 10722,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "bool"
+                },
+                "_elt1": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          },
+          "member": "_elt0",
+          "result": {
+            "kind": "value",
+            "id": 10723,
+            "type": {
+              "kind": "type",
+              "name": "bool"
+            }
+          }
+        },
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 10722,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "bool"
+                },
+                "_elt1": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          },
+          "member": "_elt1",
+          "result": {
+            "kind": "value",
+            "id": 10724,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "IfElse",
+          "cond": {
+            "kind": "value",
+            "id": 10723,
+            "type": {
+              "kind": "type",
+              "name": "bool"
+            }
+          },
+          "results": [
+            {
+              "kind": "value",
+              "id": 10726,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "ifBody": [
+            {
+              "kind": "Yield",
+              "values": [
+                {
+                  "kind": "value",
+                  "id": 10724,
+                  "type": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  }
+                }
+              ]
+            }
+          ],
+          "elseBody": [
+            {
+              "kind": "Constant",
+              "value": 0.0,
+              "result": {
+                "kind": "value",
+                "id": 10725,
+                "type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "Yield",
+              "values": [
+                {
+                  "kind": "value",
+                  "id": 10725,
+                  "type": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.to_string",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10726,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10727,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": "",
+          "result": {
+            "kind": "value",
+            "id": 10728,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.string.concatenate",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10728,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10727,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10729,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "dbg.print",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10729,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10730,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": null,
+          "result": {
+            "kind": "value",
+            "id": 10731,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 10731,
+              "type": {
+                "kind": "type",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn176",
+      "args": [
+        {
+          "kind": "value",
+          "id": 10509,
+          "type": {
+            "kind": "type",
+            "name": "record",
+            "members": {
+              "_elt0": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 10509,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          },
+          "member": "_elt0",
+          "result": {
+            "kind": "value",
+            "id": 10510,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10511,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10512,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 1.0,
+          "result": {
+            "kind": "value",
+            "id": 10513,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 10513,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn177",
+      "args": [
+        {
+          "kind": "value",
+          "id": 10517,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10518,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10519,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10520,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 500000,
+          "result": {
+            "kind": "value",
+            "id": 10521,
+            "type": {
+              "kind": "type",
+              "name": "int",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.from_int",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10521,
+              "type": {
+                "kind": "type",
+                "name": "int",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10522,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.mul",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10517,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10522,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10523,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 10523,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn178",
+      "args": [
+        {
+          "kind": "value",
+          "id": 10530,
+          "type": {
+            "kind": "type",
+            "name": "record",
+            "members": {
+              "_elt0": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 10530,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          },
+          "member": "_elt0",
+          "result": {
+            "kind": "value",
+            "id": 10531,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10532,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10533,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 1.0,
+          "result": {
+            "kind": "value",
+            "id": 10534,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 10534,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn179",
+      "args": [
+        {
+          "kind": "value",
+          "id": 10538,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10539,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10540,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10541,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 250000,
+          "result": {
+            "kind": "value",
+            "id": 10542,
+            "type": {
+              "kind": "type",
+              "name": "int",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.from_int",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10542,
+              "type": {
+                "kind": "type",
+                "name": "int",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10543,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.mul",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10538,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10543,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10544,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 10544,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn180",
+      "args": [
+        {
+          "kind": "value",
+          "id": 10551,
+          "type": {
+            "kind": "type",
+            "name": "record",
+            "members": {
+              "_elt0": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 10551,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          },
+          "member": "_elt0",
+          "result": {
+            "kind": "value",
+            "id": 10552,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10553,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10554,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 1.0,
+          "result": {
+            "kind": "value",
+            "id": 10555,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 10555,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn181",
+      "args": [
+        {
+          "kind": "value",
+          "id": 10559,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10560,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10561,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10562,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 1000,
+          "result": {
+            "kind": "value",
+            "id": 10563,
+            "type": {
+              "kind": "type",
+              "name": "int",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.from_int",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10563,
+              "type": {
+                "kind": "type",
+                "name": "int",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10564,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.mul",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10559,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10564,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10565,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 10565,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn182",
+      "args": [
+        {
+          "kind": "value",
+          "id": 10580,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "bool"
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10581,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10582,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10583,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 500000,
+          "result": {
+            "kind": "value",
+            "id": 10584,
+            "type": {
+              "kind": "type",
+              "name": "int",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.from_int",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10584,
+              "type": {
+                "kind": "type",
+                "name": "int",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10585,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.compare.gt",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10580,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10585,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10586,
+            "type": {
+              "kind": "type",
+              "name": "bool"
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 10586,
+              "type": {
+                "kind": "type",
+                "name": "bool"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn183",
+      "args": [
+        {
+          "kind": "value",
+          "id": 10593,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        },
+        {
+          "kind": "value",
+          "id": 10594,
+          "type": {
+            "kind": "type",
+            "name": "bool"
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10595,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10596,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "IfElse",
+          "cond": {
+            "kind": "value",
+            "id": 10594,
+            "type": {
+              "kind": "type",
+              "name": "bool"
+            }
+          },
+          "results": [
+            {
+              "kind": "value",
+              "id": 10599,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "ifBody": [
+            {
+              "kind": "Constant",
+              "value": 0,
+              "result": {
+                "kind": "value",
+                "id": 10597,
+                "type": {
+                  "kind": "type",
+                  "name": "void"
+                }
+              }
+            },
+            {
+              "kind": "Constant",
+              "value": 0.0,
+              "result": {
+                "kind": "value",
+                "id": 10598,
+                "type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "Yield",
+              "values": [
+                {
+                  "kind": "value",
+                  "id": 10598,
+                  "type": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  }
+                }
+              ]
+            }
+          ],
+          "elseBody": [
+            {
+              "kind": "Yield",
+              "values": [
+                {
+                  "kind": "value",
+                  "id": 10593,
+                  "type": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 10599,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn184",
+      "args": [
+        {
+          "kind": "value",
+          "id": 10604,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        },
+        {
+          "kind": "value",
+          "id": 10605,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10606,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.mul",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10604,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10605,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10607,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 10607,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn185",
+      "args": [
+        {
+          "kind": "value",
+          "id": 10612,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        },
+        {
+          "kind": "value",
+          "id": 10613,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10614,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10615,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.add",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10612,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10613,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10616,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 10616,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn186",
+      "args": [
+        {
+          "kind": "value",
+          "id": 10621,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        },
+        {
+          "kind": "value",
+          "id": 10622,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10623,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.mul",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10621,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10622,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10624,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 10624,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn187",
+      "args": [
+        {
+          "kind": "value",
+          "id": 10629,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        },
+        {
+          "kind": "value",
+          "id": 10630,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10631,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10632,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.sub",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10629,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10630,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10633,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 10633,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn188",
+      "args": [
+        {
+          "kind": "value",
+          "id": 10637,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        },
+        {
+          "kind": "value",
+          "id": 10638,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10639,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.div",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10637,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10638,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10640,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 10640,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn189",
+      "args": [
+        {
+          "kind": "value",
+          "id": 10645,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        },
+        {
+          "kind": "value",
+          "id": 10646,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "bool"
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10647,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.compare.gt",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10645,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10646,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10648,
+            "type": {
+              "kind": "type",
+              "name": "bool"
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 10648,
+              "type": {
+                "kind": "type",
+                "name": "bool"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn190",
+      "args": [
+        {
+          "kind": "value",
+          "id": 10653,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        },
+        {
+          "kind": "value",
+          "id": 10654,
+          "type": {
+            "kind": "type",
+            "name": "bool"
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10655,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10656,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "IfElse",
+          "cond": {
+            "kind": "value",
+            "id": 10654,
+            "type": {
+              "kind": "type",
+              "name": "bool"
+            }
+          },
+          "results": [
+            {
+              "kind": "value",
+              "id": 10659,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "ifBody": [
+            {
+              "kind": "Constant",
+              "value": 0,
+              "result": {
+                "kind": "value",
+                "id": 10657,
+                "type": {
+                  "kind": "type",
+                  "name": "void"
+                }
+              }
+            },
+            {
+              "kind": "Constant",
+              "value": 0.032,
+              "result": {
+                "kind": "value",
+                "id": 10658,
+                "type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "Yield",
+              "values": [
+                {
+                  "kind": "value",
+                  "id": 10658,
+                  "type": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  }
+                }
+              ]
+            }
+          ],
+          "elseBody": [
+            {
+              "kind": "Yield",
+              "values": [
+                {
+                  "kind": "value",
+                  "id": 10653,
+                  "type": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 10659,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn191",
+      "args": [
+        {
+          "kind": "value",
+          "id": 10663,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        },
+        {
+          "kind": "value",
+          "id": 10664,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "bool"
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10665,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.compare.lt",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10663,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10664,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10666,
+            "type": {
+              "kind": "type",
+              "name": "bool"
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 10666,
+              "type": {
+                "kind": "type",
+                "name": "bool"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn192",
+      "args": [
+        {
+          "kind": "value",
+          "id": 10671,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        },
+        {
+          "kind": "value",
+          "id": 10672,
+          "type": {
+            "kind": "type",
+            "name": "bool"
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10673,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10674,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "IfElse",
+          "cond": {
+            "kind": "value",
+            "id": 10672,
+            "type": {
+              "kind": "type",
+              "name": "bool"
+            }
+          },
+          "results": [
+            {
+              "kind": "value",
+              "id": 10677,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "ifBody": [
+            {
+              "kind": "Constant",
+              "value": 0,
+              "result": {
+                "kind": "value",
+                "id": 10675,
+                "type": {
+                  "kind": "type",
+                  "name": "void"
+                }
+              }
+            },
+            {
+              "kind": "Constant",
+              "value": 0.005,
+              "result": {
+                "kind": "value",
+                "id": 10676,
+                "type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "Yield",
+              "values": [
+                {
+                  "kind": "value",
+                  "id": 10676,
+                  "type": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  }
+                }
+              ]
+            }
+          ],
+          "elseBody": [
+            {
+              "kind": "Yield",
+              "values": [
+                {
+                  "kind": "value",
+                  "id": 10671,
+                  "type": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 10677,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn193",
+      "args": [
+        {
+          "kind": "value",
+          "id": 10681,
+          "type": {
+            "kind": "type",
+            "name": "record",
+            "members": {
+              "_elt0": {
+                "kind": "type",
+                "name": "bool"
+              },
+              "_elt1": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "value",
+          "id": 10682,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "record",
+        "members": {
+          "_elt0": {
+            "kind": "type",
+            "name": "bool"
+          },
+          "_elt1": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      },
+      "body": [
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 10681,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "bool"
+                },
+                "_elt1": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          },
+          "member": "_elt0",
+          "result": {
+            "kind": "value",
+            "id": 10683,
+            "type": {
+              "kind": "type",
+              "name": "bool"
+            }
+          }
+        },
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 10681,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "bool"
+                },
+                "_elt1": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          },
+          "member": "_elt1",
+          "result": {
+            "kind": "value",
+            "id": 10684,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 10685,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "IfElse",
+          "cond": {
+            "kind": "value",
+            "id": 10683,
+            "type": {
+              "kind": "type",
+              "name": "bool"
+            }
+          },
+          "results": [
+            {
+              "kind": "value",
+              "id": 10695,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "_elt0": {
+                    "kind": "type",
+                    "name": "bool"
+                  },
+                  "_elt1": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  }
+                }
+              }
+            }
+          ],
+          "ifBody": [
+            {
+              "kind": "CallBuiltin",
+              "name": "scalar.float.add",
+              "args": [
+                {
+                  "kind": "value",
+                  "id": 10684,
+                  "type": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  }
+                },
+                {
+                  "kind": "value",
+                  "id": 10682,
+                  "type": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  }
+                }
+              ],
+              "result": {
+                "kind": "value",
+                "id": 10686,
+                "type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "Constant",
+              "value": true,
+              "result": {
+                "kind": "value",
+                "id": 10687,
+                "type": {
+                  "kind": "type",
+                  "name": "bool"
+                }
+              }
+            },
+            {
+              "kind": "MakeRecord",
+              "values": {
+                "_elt0": {
+                  "kind": "value",
+                  "id": 10687,
+                  "type": {
+                    "kind": "type",
+                    "name": "bool"
+                  }
+                },
+                "_elt1": {
+                  "kind": "value",
+                  "id": 10686,
+                  "type": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  }
+                }
+              },
+              "result": {
+                "kind": "value",
+                "id": 10688,
+                "type": {
+                  "kind": "type",
+                  "name": "record",
+                  "members": {
+                    "_elt0": {
+                      "kind": "type",
+                      "name": "bool"
+                    },
+                    "_elt1": {
+                      "kind": "type",
+                      "name": "float",
+                      "width": 64
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kind": "RecordGet",
+              "record": {
+                "kind": "value",
+                "id": 10688,
+                "type": {
+                  "kind": "type",
+                  "name": "record",
+                  "members": {
+                    "_elt0": {
+                      "kind": "type",
+                      "name": "bool"
+                    },
+                    "_elt1": {
+                      "kind": "type",
+                      "name": "float",
+                      "width": 64
+                    }
+                  }
+                }
+              },
+              "member": "_elt0",
+              "result": {
+                "kind": "value",
+                "id": 10689,
+                "type": {
+                  "kind": "type",
+                  "name": "bool"
+                }
+              }
+            },
+            {
+              "kind": "RecordGet",
+              "record": {
+                "kind": "value",
+                "id": 10688,
+                "type": {
+                  "kind": "type",
+                  "name": "record",
+                  "members": {
+                    "_elt0": {
+                      "kind": "type",
+                      "name": "bool"
+                    },
+                    "_elt1": {
+                      "kind": "type",
+                      "name": "float",
+                      "width": 64
+                    }
+                  }
+                }
+              },
+              "member": "_elt1",
+              "result": {
+                "kind": "value",
+                "id": 10690,
+                "type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "Yield",
+              "values": [
+                {
+                  "kind": "value",
+                  "id": 10688,
+                  "type": {
+                    "kind": "type",
+                    "name": "record",
+                    "members": {
+                      "_elt0": {
+                        "kind": "type",
+                        "name": "bool"
+                      },
+                      "_elt1": {
+                        "kind": "type",
+                        "name": "float",
+                        "width": 64
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "elseBody": [
+            {
+              "kind": "Constant",
+              "value": true,
+              "result": {
+                "kind": "value",
+                "id": 10691,
+                "type": {
+                  "kind": "type",
+                  "name": "bool"
+                }
+              }
+            },
+            {
+              "kind": "MakeRecord",
+              "values": {
+                "_elt0": {
+                  "kind": "value",
+                  "id": 10691,
+                  "type": {
+                    "kind": "type",
+                    "name": "bool"
+                  }
+                },
+                "_elt1": {
+                  "kind": "value",
+                  "id": 10682,
+                  "type": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  }
+                }
+              },
+              "result": {
+                "kind": "value",
+                "id": 10692,
+                "type": {
+                  "kind": "type",
+                  "name": "record",
+                  "members": {
+                    "_elt0": {
+                      "kind": "type",
+                      "name": "bool"
+                    },
+                    "_elt1": {
+                      "kind": "type",
+                      "name": "float",
+                      "width": 64
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kind": "RecordGet",
+              "record": {
+                "kind": "value",
+                "id": 10692,
+                "type": {
+                  "kind": "type",
+                  "name": "record",
+                  "members": {
+                    "_elt0": {
+                      "kind": "type",
+                      "name": "bool"
+                    },
+                    "_elt1": {
+                      "kind": "type",
+                      "name": "float",
+                      "width": 64
+                    }
+                  }
+                }
+              },
+              "member": "_elt0",
+              "result": {
+                "kind": "value",
+                "id": 10693,
+                "type": {
+                  "kind": "type",
+                  "name": "bool"
+                }
+              }
+            },
+            {
+              "kind": "RecordGet",
+              "record": {
+                "kind": "value",
+                "id": 10692,
+                "type": {
+                  "kind": "type",
+                  "name": "record",
+                  "members": {
+                    "_elt0": {
+                      "kind": "type",
+                      "name": "bool"
+                    },
+                    "_elt1": {
+                      "kind": "type",
+                      "name": "float",
+                      "width": 64
+                    }
+                  }
+                }
+              },
+              "member": "_elt1",
+              "result": {
+                "kind": "value",
+                "id": 10694,
+                "type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "Yield",
+              "values": [
+                {
+                  "kind": "value",
+                  "id": 10692,
+                  "type": {
+                    "kind": "type",
+                    "name": "record",
+                    "members": {
+                      "_elt0": {
+                        "kind": "type",
+                        "name": "bool"
+                      },
+                      "_elt1": {
+                        "kind": "type",
+                        "name": "float",
+                        "width": 64
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 10695,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "bool"
+                },
+                "_elt1": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          },
+          "member": "_elt0",
+          "result": {
+            "kind": "value",
+            "id": 10696,
+            "type": {
+              "kind": "type",
+              "name": "bool"
+            }
+          }
+        },
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 10695,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "bool"
+                },
+                "_elt1": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          },
+          "member": "_elt1",
+          "result": {
+            "kind": "value",
+            "id": 10697,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 10695,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "_elt0": {
+                    "kind": "type",
+                    "name": "bool"
+                  },
+                  "_elt1": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn194",
+      "args": [
+        {
+          "kind": "value",
+          "id": 10699,
+          "type": {
+            "kind": "type",
+            "name": "record",
+            "members": {
+              "_elt0": {
+                "kind": "type",
+                "name": "bool"
+              },
+              "_elt1": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "value",
+          "id": 10700,
+          "type": {
+            "kind": "type",
+            "name": "record",
+            "members": {
+              "_elt0": {
+                "kind": "type",
+                "name": "bool"
+              },
+              "_elt1": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "record",
+        "members": {
+          "_elt0": {
+            "kind": "type",
+            "name": "bool"
+          },
+          "_elt1": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      },
+      "body": [
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 10699,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "bool"
+                },
+                "_elt1": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          },
+          "member": "_elt0",
+          "result": {
+            "kind": "value",
+            "id": 10701,
+            "type": {
+              "kind": "type",
+              "name": "bool"
+            }
+          }
+        },
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 10699,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "bool"
+                },
+                "_elt1": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          },
+          "member": "_elt1",
+          "result": {
+            "kind": "value",
+            "id": 10702,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 10700,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "bool"
+                },
+                "_elt1": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          },
+          "member": "_elt0",
+          "result": {
+            "kind": "value",
+            "id": 10703,
+            "type": {
+              "kind": "type",
+              "name": "bool"
+            }
+          }
+        },
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 10700,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "bool"
+                },
+                "_elt1": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          },
+          "member": "_elt1",
+          "result": {
+            "kind": "value",
+            "id": 10704,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.bool.and",
+          "args": [
+            {
+              "kind": "value",
+              "id": 10701,
+              "type": {
+                "kind": "type",
+                "name": "bool"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 10703,
+              "type": {
+                "kind": "type",
+                "name": "bool"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 10705,
+            "type": {
+              "kind": "type",
+              "name": "bool"
+            }
+          }
+        },
+        {
+          "kind": "IfElse",
+          "cond": {
+            "kind": "value",
+            "id": 10705,
+            "type": {
+              "kind": "type",
+              "name": "bool"
+            }
+          },
+          "results": [
+            {
+              "kind": "value",
+              "id": 10714,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "_elt0": {
+                    "kind": "type",
+                    "name": "bool"
+                  },
+                  "_elt1": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  }
+                }
+              }
+            }
+          ],
+          "ifBody": [
+            {
+              "kind": "CallBuiltin",
+              "name": "scalar.float.add",
+              "args": [
+                {
+                  "kind": "value",
+                  "id": 10702,
+                  "type": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  }
+                },
+                {
+                  "kind": "value",
+                  "id": 10704,
+                  "type": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  }
+                }
+              ],
+              "result": {
+                "kind": "value",
+                "id": 10706,
+                "type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "Constant",
+              "value": true,
+              "result": {
+                "kind": "value",
+                "id": 10710,
+                "type": {
+                  "kind": "type",
+                  "name": "bool"
+                }
+              }
+            },
+            {
+              "kind": "MakeRecord",
+              "values": {
+                "_elt0": {
+                  "kind": "value",
+                  "id": 10710,
+                  "type": {
+                    "kind": "type",
+                    "name": "bool"
+                  }
+                },
+                "_elt1": {
+                  "kind": "value",
+                  "id": 10706,
+                  "type": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  }
+                }
+              },
+              "result": {
+                "kind": "value",
+                "id": 10711,
+                "type": {
+                  "kind": "type",
+                  "name": "record",
+                  "members": {
+                    "_elt0": {
+                      "kind": "type",
+                      "name": "bool"
+                    },
+                    "_elt1": {
+                      "kind": "type",
+                      "name": "float",
+                      "width": 64
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kind": "RecordGet",
+              "record": {
+                "kind": "value",
+                "id": 10711,
+                "type": {
+                  "kind": "type",
+                  "name": "record",
+                  "members": {
+                    "_elt0": {
+                      "kind": "type",
+                      "name": "bool"
+                    },
+                    "_elt1": {
+                      "kind": "type",
+                      "name": "float",
+                      "width": 64
+                    }
+                  }
+                }
+              },
+              "member": "_elt0",
+              "result": {
+                "kind": "value",
+                "id": 10712,
+                "type": {
+                  "kind": "type",
+                  "name": "bool"
+                }
+              }
+            },
+            {
+              "kind": "RecordGet",
+              "record": {
+                "kind": "value",
+                "id": 10711,
+                "type": {
+                  "kind": "type",
+                  "name": "record",
+                  "members": {
+                    "_elt0": {
+                      "kind": "type",
+                      "name": "bool"
+                    },
+                    "_elt1": {
+                      "kind": "type",
+                      "name": "float",
+                      "width": 64
+                    }
+                  }
+                }
+              },
+              "member": "_elt1",
+              "result": {
+                "kind": "value",
+                "id": 10713,
+                "type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "Yield",
+              "values": [
+                {
+                  "kind": "value",
+                  "id": 10711,
+                  "type": {
+                    "kind": "type",
+                    "name": "record",
+                    "members": {
+                      "_elt0": {
+                        "kind": "type",
+                        "name": "bool"
+                      },
+                      "_elt1": {
+                        "kind": "type",
+                        "name": "float",
+                        "width": 64
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "elseBody": [
+            {
+              "kind": "IfElse",
+              "cond": {
+                "kind": "value",
+                "id": 10701,
+                "type": {
+                  "kind": "type",
+                  "name": "bool"
+                }
+              },
+              "results": [
+                {
+                  "kind": "value",
+                  "id": 10707,
+                  "type": {
+                    "kind": "type",
+                    "name": "record",
+                    "members": {
+                      "_elt0": {
+                        "kind": "type",
+                        "name": "bool"
+                      },
+                      "_elt1": {
+                        "kind": "type",
+                        "name": "float",
+                        "width": 64
+                      }
+                    }
+                  }
+                }
+              ],
+              "ifBody": [
+                {
+                  "kind": "Yield",
+                  "values": [
+                    {
+                      "kind": "value",
+                      "id": 10699,
+                      "type": {
+                        "kind": "type",
+                        "name": "record",
+                        "members": {
+                          "_elt0": {
+                            "kind": "type",
+                            "name": "bool"
+                          },
+                          "_elt1": {
+                            "kind": "type",
+                            "name": "float",
+                            "width": 64
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ],
+              "elseBody": [
+                {
+                  "kind": "Yield",
+                  "values": [
+                    {
+                      "kind": "value",
+                      "id": 10700,
+                      "type": {
+                        "kind": "type",
+                        "name": "record",
+                        "members": {
+                          "_elt0": {
+                            "kind": "type",
+                            "name": "bool"
+                          },
+                          "_elt1": {
+                            "kind": "type",
+                            "name": "float",
+                            "width": 64
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "RecordGet",
+              "record": {
+                "kind": "value",
+                "id": 10707,
+                "type": {
+                  "kind": "type",
+                  "name": "record",
+                  "members": {
+                    "_elt0": {
+                      "kind": "type",
+                      "name": "bool"
+                    },
+                    "_elt1": {
+                      "kind": "type",
+                      "name": "float",
+                      "width": 64
+                    }
+                  }
+                }
+              },
+              "member": "_elt0",
+              "result": {
+                "kind": "value",
+                "id": 10708,
+                "type": {
+                  "kind": "type",
+                  "name": "bool"
+                }
+              }
+            },
+            {
+              "kind": "RecordGet",
+              "record": {
+                "kind": "value",
+                "id": 10707,
+                "type": {
+                  "kind": "type",
+                  "name": "record",
+                  "members": {
+                    "_elt0": {
+                      "kind": "type",
+                      "name": "bool"
+                    },
+                    "_elt1": {
+                      "kind": "type",
+                      "name": "float",
+                      "width": 64
+                    }
+                  }
+                }
+              },
+              "member": "_elt1",
+              "result": {
+                "kind": "value",
+                "id": 10709,
+                "type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "Yield",
+              "values": [
+                {
+                  "kind": "value",
+                  "id": 10707,
+                  "type": {
+                    "kind": "type",
+                    "name": "record",
+                    "members": {
+                      "_elt0": {
+                        "kind": "type",
+                        "name": "bool"
+                      },
+                      "_elt1": {
+                        "kind": "type",
+                        "name": "float",
+                        "width": 64
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 10714,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "bool"
+                },
+                "_elt1": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          },
+          "member": "_elt0",
+          "result": {
+            "kind": "value",
+            "id": 10715,
+            "type": {
+              "kind": "type",
+              "name": "bool"
+            }
+          }
+        },
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 10714,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "bool"
+                },
+                "_elt1": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          },
+          "member": "_elt1",
+          "result": {
+            "kind": "value",
+            "id": 10716,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 10714,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "_elt0": {
+                    "kind": "type",
+                    "name": "bool"
+                  },
+                  "_elt1": {
+                    "kind": "type",
+                    "name": "float",
+                    "width": 64
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

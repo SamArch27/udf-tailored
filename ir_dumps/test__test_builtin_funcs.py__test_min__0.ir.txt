@@ -1,0 +1,69 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_min() -> void {
+		val_15190 : str =  const '1'
+		val_15191 : void = builtin  dbg.print(val_15190 : str) 
+		val_15192 : str =  const '1'
+		val_15193 : void = builtin  dbg.print(val_15192 : str) 
+		val_15194 : list[int] = builtin  list.create() 
+		val_15195 : int =  const 1
+		val_15196 : void = builtin  list.append(val_15194 : list[int], val_15195 : int) 
+		val_15197 : int =  const 2
+		val_15198 : void = builtin  list.append(val_15194 : list[int], val_15197 : int) 
+		val_15199 : int =  const 3
+		val_15200 : void = builtin  list.append(val_15194 : list[int], val_15199 : int) 
+		val_15201 : int =  const 0
+		val_15202 : int = builtin  list.at(val_15194 : list[int], val_15201 : int) 
+		val_15213 : record[] = make_record 
+		val_15214 : record[val0: int] = make_record val0=val_15202 : int
+		val_15215 : function_ref(record[],record[val0: int],int)->record[val0: int] = function_ref loop_fn0
+		val_15216 : record[val0: int] = builtin  list.iter(val_15215 : function_ref(record[],record[val0: int],int)->record[val0: int], val_15213 : record[], val_15214 : record[val0: int], val_15194 : list[int]) 
+		val_15217 : int = record_get val_15216 : record[val0: int][val0]
+		val_15218 : str = builtin  scalar.int.to_string(val_15217 : int) 
+		val_15219 : str =  const ''
+		val_15220 : str = builtin  scalar.string.concatenate(val_15219 : str, val_15218 : str) 
+		val_15221 : void = builtin  dbg.print(val_15220 : str) 
+		val_15222 : int =  const 1
+		val_15223 : int =  const 2
+		val_15224 : int =  const 3
+		val_15225 : bool = builtin  scalar.int.compare.lt(val_15222 : int, val_15222 : int) 
+		val_15226 : int = if val_15225 : bool  -> int {
+			yield val_15222 : int
+		} else {
+			yield val_15222 : int
+		}
+		val_15227 : bool = builtin  scalar.int.compare.lt(val_15226 : int, val_15223 : int) 
+		val_15228 : int = if val_15227 : bool  -> int {
+			yield val_15226 : int
+		} else {
+			yield val_15223 : int
+		}
+		val_15229 : bool = builtin  scalar.int.compare.lt(val_15228 : int, val_15224 : int) 
+		val_15230 : int = if val_15229 : bool  -> int {
+			yield val_15228 : int
+		} else {
+			yield val_15224 : int
+		}
+		val_15231 : str = builtin  scalar.int.to_string(val_15230 : int) 
+		val_15232 : str =  const ''
+		val_15233 : str = builtin  scalar.string.concatenate(val_15232 : str, val_15231 : str) 
+		val_15234 : void = builtin  dbg.print(val_15233 : str) 
+		val_15235 : void =  const None
+		return val_15235 : void
+	}
+	func loop_fn0(val_15206 : record[],val_15207 : record[val0: int],val_15208 : int) -> record[val0: int] {
+		val_15209 : int = record_get val_15207 : record[val0: int][val0]
+		val_15210 : bool = builtin  scalar.int.compare.lt(val_15209 : int, val_15208 : int) 
+		val_15211 : int = if val_15210 : bool  -> int {
+			yield val_15209 : int
+		} else {
+			yield val_15208 : int
+		}
+		val_15212 : record[val0: int] = make_record val0=val_15211 : int
+		return val_15212 : record[val0: int]
+	}
+}

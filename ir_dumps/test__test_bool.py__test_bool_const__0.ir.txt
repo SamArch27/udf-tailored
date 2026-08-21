@@ -1,0 +1,31 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_bool_const() -> void {
+		val_15077 : str =  const 'True'
+		val_15078 : void = builtin  dbg.print(val_15077 : str) 
+		val_15079 : str =  const 'False'
+		val_15080 : void = builtin  dbg.print(val_15079 : str) 
+		val_15081 : str =  const 'False'
+		val_15082 : void = builtin  dbg.print(val_15081 : str) 
+		val_15083 : str =  const 'False'
+		val_15084 : void = builtin  dbg.print(val_15083 : str) 
+		val_15085 : str =  const 'True'
+		val_15086 : void = builtin  dbg.print(val_15085 : str) 
+		val_15087 : str =  const 'True'
+		val_15088 : void = builtin  dbg.print(val_15087 : str) 
+		val_15089 : str =  const 'True'
+		val_15090 : void = builtin  dbg.print(val_15089 : str) 
+		val_15091 : str =  const 'False'
+		val_15092 : void = builtin  dbg.print(val_15091 : str) 
+		val_15093 : str =  const 'False'
+		val_15094 : void = builtin  dbg.print(val_15093 : str) 
+		val_15095 : str =  const 'True'
+		val_15096 : void = builtin  dbg.print(val_15095 : str) 
+		val_15097 : void =  const None
+		return val_15097 : void
+	}
+}

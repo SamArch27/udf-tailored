@@ -1,0 +1,17 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_unpack() -> void {
+		val_20262 : str =  const '1'
+		val_20263 : void = builtin  dbg.print(val_20262 : str) 
+		val_20264 : str =  const '2'
+		val_20265 : void = builtin  dbg.print(val_20264 : str) 
+		val_20266 : str =  const '3'
+		val_20267 : void = builtin  dbg.print(val_20266 : str) 
+		val_20268 : void =  const None
+		return val_20268 : void
+	}
+}

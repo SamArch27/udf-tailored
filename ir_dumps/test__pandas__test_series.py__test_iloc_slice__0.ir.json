@@ -1,0 +1,2685 @@
+{
+  "kind": "module",
+  "imports": {},
+  "py_functions": {},
+  "functions": [
+    {
+      "kind": "function",
+      "name": "fn_iloc_slice",
+      "args": [],
+      "res_type": {
+        "kind": "type",
+        "name": "void"
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 3,
+          "result": {
+            "kind": "value",
+            "id": 13495,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "column.sequential",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13495,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13496,
+            "type": {
+              "kind": "type",
+              "name": "column",
+              "element_type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.create",
+          "args": [],
+          "result": {
+            "kind": "value",
+            "id": 13497,
+            "type": {
+              "kind": "type",
+              "name": "list",
+              "element_type": {
+                "kind": "type",
+                "name": "int",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 1,
+          "result": {
+            "kind": "value",
+            "id": 13498,
+            "type": {
+              "kind": "type",
+              "name": "int",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.append",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13497,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "int",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 13498,
+              "type": {
+                "kind": "type",
+                "name": "int",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13499,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 2,
+          "result": {
+            "kind": "value",
+            "id": 13500,
+            "type": {
+              "kind": "type",
+              "name": "int",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.append",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13497,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "int",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 13500,
+              "type": {
+                "kind": "type",
+                "name": "int",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13501,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 3,
+          "result": {
+            "kind": "value",
+            "id": 13502,
+            "type": {
+              "kind": "type",
+              "name": "int",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.append",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13497,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "int",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 13502,
+              "type": {
+                "kind": "type",
+                "name": "int",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13503,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "column.from_list",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13497,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "int",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13504,
+            "type": {
+              "kind": "type",
+              "name": "column",
+              "element_type": {
+                "kind": "type",
+                "name": "int",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {
+            "__col__": {
+              "kind": "value",
+              "id": 13504,
+              "type": {
+                "kind": "type",
+                "name": "column",
+                "element_type": {
+                  "kind": "type",
+                  "name": "int",
+                  "width": 64
+                }
+              }
+            },
+            "index": {
+              "kind": "value",
+              "id": 13496,
+              "type": {
+                "kind": "type",
+                "name": "column",
+                "element_type": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 13505,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "__col__": {
+                  "kind": "type",
+                  "name": "column",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "int",
+                    "width": 64
+                  }
+                },
+                "index": {
+                  "kind": "type",
+                  "name": "column",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "table.from_dict",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13505,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "__col__": {
+                    "kind": "type",
+                    "name": "column",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "int",
+                      "width": 64
+                    }
+                  },
+                  "index": {
+                    "kind": "type",
+                    "name": "column",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "pyint"
+                    }
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13506,
+            "type": {
+              "kind": "type",
+              "name": "table",
+              "members": {
+                "__col__": {
+                  "kind": "type",
+                  "name": "int",
+                  "width": 64
+                },
+                "index": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "table.length",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13506,
+              "type": {
+                "kind": "type",
+                "name": "table",
+                "members": {
+                  "__col__": {
+                    "kind": "type",
+                    "name": "int",
+                    "width": 64
+                  },
+                  "index": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13507,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 13508,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 2,
+          "result": {
+            "kind": "value",
+            "id": 13509,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "table.slice",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13506,
+              "type": {
+                "kind": "type",
+                "name": "table",
+                "members": {
+                  "__col__": {
+                    "kind": "type",
+                    "name": "int",
+                    "width": 64
+                  },
+                  "index": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 13508,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 13509,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13510,
+            "type": {
+              "kind": "type",
+              "name": "table",
+              "members": {
+                "__col__": {
+                  "kind": "type",
+                  "name": "int",
+                  "width": 64
+                },
+                "index": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "table.get_column",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13510,
+              "type": {
+                "kind": "type",
+                "name": "table",
+                "members": {
+                  "__col__": {
+                    "kind": "type",
+                    "name": "int",
+                    "width": 64
+                  },
+                  "index": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13511,
+            "type": {
+              "kind": "type",
+              "name": "column",
+              "element_type": {
+                "kind": "type",
+                "name": "int",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "table.get_column",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13510,
+              "type": {
+                "kind": "type",
+                "name": "table",
+                "members": {
+                  "__col__": {
+                    "kind": "type",
+                    "name": "int",
+                    "width": 64
+                  },
+                  "index": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13512,
+            "type": {
+              "kind": "type",
+              "name": "column",
+              "element_type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          }
+        },
+        {
+          "kind": "PyImport",
+          "name": "pandas",
+          "result": {
+            "kind": "value",
+            "id": 13513,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "PyGetAttr",
+          "name": "Index",
+          "on": {
+            "kind": "value",
+            "id": 13513,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 13514,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "column.to_python",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13512,
+              "type": {
+                "kind": "type",
+                "name": "column",
+                "element_type": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13515,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "python.get_none",
+          "args": [],
+          "result": {
+            "kind": "value",
+            "id": 13516,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": "int64",
+          "result": {
+            "kind": "value",
+            "id": 13517,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.string.to_python",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13517,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13518,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "PyCall2",
+          "callable": {
+            "kind": "value",
+            "id": 13514,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          },
+          "args": [
+            {
+              "kind": "value",
+              "id": 13515,
+              "type": {
+                "kind": "type",
+                "name": "py_object"
+              }
+            }
+          ],
+          "kw_args": [
+            {
+              "name": "name",
+              "value": {
+                "kind": "value",
+                "id": 13516,
+                "type": {
+                  "kind": "type",
+                  "name": "py_object"
+                }
+              }
+            },
+            {
+              "name": "dtype",
+              "value": {
+                "kind": "value",
+                "id": 13518,
+                "type": {
+                  "kind": "type",
+                  "name": "py_object"
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13519,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "column.to_python",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13511,
+              "type": {
+                "kind": "type",
+                "name": "column",
+                "element_type": {
+                  "kind": "type",
+                  "name": "int",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13520,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "PyGetAttr",
+          "name": "to_pandas",
+          "on": {
+            "kind": "value",
+            "id": 13520,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 13521,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "PyCall2",
+          "callable": {
+            "kind": "value",
+            "id": 13521,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          },
+          "args": [],
+          "kw_args": [],
+          "result": {
+            "kind": "value",
+            "id": 13522,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "PySetAttr",
+          "name": "index",
+          "on": {
+            "kind": "value",
+            "id": 13522,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          },
+          "value": {
+            "kind": "value",
+            "id": 13519,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 13523,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "python.get_none",
+          "args": [],
+          "result": {
+            "kind": "value",
+            "id": 13524,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "PySetAttr",
+          "name": "name",
+          "on": {
+            "kind": "value",
+            "id": 13522,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          },
+          "value": {
+            "kind": "value",
+            "id": 13524,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 13525,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "PyImport",
+          "name": "builtins",
+          "result": {
+            "kind": "value",
+            "id": 13526,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "PyGetAttr",
+          "name": "str",
+          "on": {
+            "kind": "value",
+            "id": 13526,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 13527,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "PyCall2",
+          "callable": {
+            "kind": "value",
+            "id": 13527,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          },
+          "args": [
+            {
+              "kind": "value",
+              "id": 13522,
+              "type": {
+                "kind": "type",
+                "name": "py_object"
+              }
+            }
+          ],
+          "kw_args": [],
+          "result": {
+            "kind": "value",
+            "id": 13528,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.string.from_python",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13528,
+              "type": {
+                "kind": "type",
+                "name": "py_object"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13529,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": "",
+          "result": {
+            "kind": "value",
+            "id": 13530,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.string.concatenate",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13530,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 13529,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13531,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "dbg.print",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13531,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13532,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "column.from_list",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13497,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "int",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13533,
+            "type": {
+              "kind": "type",
+              "name": "column",
+              "element_type": {
+                "kind": "type",
+                "name": "int",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {
+            "__col__": {
+              "kind": "value",
+              "id": 13533,
+              "type": {
+                "kind": "type",
+                "name": "column",
+                "element_type": {
+                  "kind": "type",
+                  "name": "int",
+                  "width": 64
+                }
+              }
+            },
+            "index": {
+              "kind": "value",
+              "id": 13496,
+              "type": {
+                "kind": "type",
+                "name": "column",
+                "element_type": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 13534,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "__col__": {
+                  "kind": "type",
+                  "name": "column",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "int",
+                    "width": 64
+                  }
+                },
+                "index": {
+                  "kind": "type",
+                  "name": "column",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "table.from_dict",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13534,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "__col__": {
+                    "kind": "type",
+                    "name": "column",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "int",
+                      "width": 64
+                    }
+                  },
+                  "index": {
+                    "kind": "type",
+                    "name": "column",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "pyint"
+                    }
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13535,
+            "type": {
+              "kind": "type",
+              "name": "table",
+              "members": {
+                "__col__": {
+                  "kind": "type",
+                  "name": "int",
+                  "width": 64
+                },
+                "index": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "table.length",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13535,
+              "type": {
+                "kind": "type",
+                "name": "table",
+                "members": {
+                  "__col__": {
+                    "kind": "type",
+                    "name": "int",
+                    "width": 64
+                  },
+                  "index": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13536,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 13537,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.int.compare.gte",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13536,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 13537,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13538,
+            "type": {
+              "kind": "type",
+              "name": "bool"
+            }
+          }
+        },
+        {
+          "kind": "IfElse",
+          "cond": {
+            "kind": "value",
+            "id": 13538,
+            "type": {
+              "kind": "type",
+              "name": "bool"
+            }
+          },
+          "results": [
+            {
+              "kind": "value",
+              "id": 13540,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "ifBody": [
+            {
+              "kind": "Yield",
+              "values": [
+                {
+                  "kind": "value",
+                  "id": 13536,
+                  "type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              ]
+            }
+          ],
+          "elseBody": [
+            {
+              "kind": "CallBuiltin",
+              "name": "scalar.int.add",
+              "args": [
+                {
+                  "kind": "value",
+                  "id": 13536,
+                  "type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                },
+                {
+                  "kind": "value",
+                  "id": 13536,
+                  "type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              ],
+              "result": {
+                "kind": "value",
+                "id": 13539,
+                "type": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            },
+            {
+              "kind": "Yield",
+              "values": [
+                {
+                  "kind": "value",
+                  "id": 13539,
+                  "type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "Constant",
+          "value": 1,
+          "result": {
+            "kind": "value",
+            "id": 13541,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "table.slice",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13535,
+              "type": {
+                "kind": "type",
+                "name": "table",
+                "members": {
+                  "__col__": {
+                    "kind": "type",
+                    "name": "int",
+                    "width": 64
+                  },
+                  "index": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 13541,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 13540,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13542,
+            "type": {
+              "kind": "type",
+              "name": "table",
+              "members": {
+                "__col__": {
+                  "kind": "type",
+                  "name": "int",
+                  "width": 64
+                },
+                "index": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "table.get_column",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13542,
+              "type": {
+                "kind": "type",
+                "name": "table",
+                "members": {
+                  "__col__": {
+                    "kind": "type",
+                    "name": "int",
+                    "width": 64
+                  },
+                  "index": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13543,
+            "type": {
+              "kind": "type",
+              "name": "column",
+              "element_type": {
+                "kind": "type",
+                "name": "int",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "table.get_column",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13542,
+              "type": {
+                "kind": "type",
+                "name": "table",
+                "members": {
+                  "__col__": {
+                    "kind": "type",
+                    "name": "int",
+                    "width": 64
+                  },
+                  "index": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13544,
+            "type": {
+              "kind": "type",
+              "name": "column",
+              "element_type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          }
+        },
+        {
+          "kind": "PyImport",
+          "name": "pandas",
+          "result": {
+            "kind": "value",
+            "id": 13545,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "PyGetAttr",
+          "name": "Index",
+          "on": {
+            "kind": "value",
+            "id": 13545,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 13546,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "column.to_python",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13544,
+              "type": {
+                "kind": "type",
+                "name": "column",
+                "element_type": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13547,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "python.get_none",
+          "args": [],
+          "result": {
+            "kind": "value",
+            "id": 13548,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": "int64",
+          "result": {
+            "kind": "value",
+            "id": 13549,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.string.to_python",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13549,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13550,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "PyCall2",
+          "callable": {
+            "kind": "value",
+            "id": 13546,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          },
+          "args": [
+            {
+              "kind": "value",
+              "id": 13547,
+              "type": {
+                "kind": "type",
+                "name": "py_object"
+              }
+            }
+          ],
+          "kw_args": [
+            {
+              "name": "name",
+              "value": {
+                "kind": "value",
+                "id": 13548,
+                "type": {
+                  "kind": "type",
+                  "name": "py_object"
+                }
+              }
+            },
+            {
+              "name": "dtype",
+              "value": {
+                "kind": "value",
+                "id": 13550,
+                "type": {
+                  "kind": "type",
+                  "name": "py_object"
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13551,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "column.to_python",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13543,
+              "type": {
+                "kind": "type",
+                "name": "column",
+                "element_type": {
+                  "kind": "type",
+                  "name": "int",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13552,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "PyGetAttr",
+          "name": "to_pandas",
+          "on": {
+            "kind": "value",
+            "id": 13552,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 13553,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "PyCall2",
+          "callable": {
+            "kind": "value",
+            "id": 13553,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          },
+          "args": [],
+          "kw_args": [],
+          "result": {
+            "kind": "value",
+            "id": 13554,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "PySetAttr",
+          "name": "index",
+          "on": {
+            "kind": "value",
+            "id": 13554,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          },
+          "value": {
+            "kind": "value",
+            "id": 13551,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 13555,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "python.get_none",
+          "args": [],
+          "result": {
+            "kind": "value",
+            "id": 13556,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "PySetAttr",
+          "name": "name",
+          "on": {
+            "kind": "value",
+            "id": 13554,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          },
+          "value": {
+            "kind": "value",
+            "id": 13556,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 13557,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "PyImport",
+          "name": "builtins",
+          "result": {
+            "kind": "value",
+            "id": 13558,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "PyGetAttr",
+          "name": "str",
+          "on": {
+            "kind": "value",
+            "id": 13558,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 13559,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "PyCall2",
+          "callable": {
+            "kind": "value",
+            "id": 13559,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          },
+          "args": [
+            {
+              "kind": "value",
+              "id": 13554,
+              "type": {
+                "kind": "type",
+                "name": "py_object"
+              }
+            }
+          ],
+          "kw_args": [],
+          "result": {
+            "kind": "value",
+            "id": 13560,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.string.from_python",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13560,
+              "type": {
+                "kind": "type",
+                "name": "py_object"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13561,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": "",
+          "result": {
+            "kind": "value",
+            "id": 13562,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.string.concatenate",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13562,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 13561,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13563,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "dbg.print",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13563,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13564,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "column.from_list",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13497,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "int",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13565,
+            "type": {
+              "kind": "type",
+              "name": "column",
+              "element_type": {
+                "kind": "type",
+                "name": "int",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {
+            "__col__": {
+              "kind": "value",
+              "id": 13565,
+              "type": {
+                "kind": "type",
+                "name": "column",
+                "element_type": {
+                  "kind": "type",
+                  "name": "int",
+                  "width": 64
+                }
+              }
+            },
+            "index": {
+              "kind": "value",
+              "id": 13496,
+              "type": {
+                "kind": "type",
+                "name": "column",
+                "element_type": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 13566,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "__col__": {
+                  "kind": "type",
+                  "name": "column",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "int",
+                    "width": 64
+                  }
+                },
+                "index": {
+                  "kind": "type",
+                  "name": "column",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "table.from_dict",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13566,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "__col__": {
+                    "kind": "type",
+                    "name": "column",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "int",
+                      "width": 64
+                    }
+                  },
+                  "index": {
+                    "kind": "type",
+                    "name": "column",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "pyint"
+                    }
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13567,
+            "type": {
+              "kind": "type",
+              "name": "table",
+              "members": {
+                "__col__": {
+                  "kind": "type",
+                  "name": "int",
+                  "width": 64
+                },
+                "index": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "table.length",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13567,
+              "type": {
+                "kind": "type",
+                "name": "table",
+                "members": {
+                  "__col__": {
+                    "kind": "type",
+                    "name": "int",
+                    "width": 64
+                  },
+                  "index": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13568,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 13569,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 2,
+          "result": {
+            "kind": "value",
+            "id": 13570,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "table.slice",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13567,
+              "type": {
+                "kind": "type",
+                "name": "table",
+                "members": {
+                  "__col__": {
+                    "kind": "type",
+                    "name": "int",
+                    "width": 64
+                  },
+                  "index": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 13569,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 13570,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13571,
+            "type": {
+              "kind": "type",
+              "name": "table",
+              "members": {
+                "__col__": {
+                  "kind": "type",
+                  "name": "int",
+                  "width": 64
+                },
+                "index": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "table.get_column",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13571,
+              "type": {
+                "kind": "type",
+                "name": "table",
+                "members": {
+                  "__col__": {
+                    "kind": "type",
+                    "name": "int",
+                    "width": 64
+                  },
+                  "index": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13572,
+            "type": {
+              "kind": "type",
+              "name": "column",
+              "element_type": {
+                "kind": "type",
+                "name": "int",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "table.get_column",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13571,
+              "type": {
+                "kind": "type",
+                "name": "table",
+                "members": {
+                  "__col__": {
+                    "kind": "type",
+                    "name": "int",
+                    "width": 64
+                  },
+                  "index": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13573,
+            "type": {
+              "kind": "type",
+              "name": "column",
+              "element_type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          }
+        },
+        {
+          "kind": "PyImport",
+          "name": "pandas",
+          "result": {
+            "kind": "value",
+            "id": 13574,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "PyGetAttr",
+          "name": "Index",
+          "on": {
+            "kind": "value",
+            "id": 13574,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 13575,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "column.to_python",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13573,
+              "type": {
+                "kind": "type",
+                "name": "column",
+                "element_type": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13576,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "python.get_none",
+          "args": [],
+          "result": {
+            "kind": "value",
+            "id": 13577,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": "int64",
+          "result": {
+            "kind": "value",
+            "id": 13578,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.string.to_python",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13578,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13579,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "PyCall2",
+          "callable": {
+            "kind": "value",
+            "id": 13575,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          },
+          "args": [
+            {
+              "kind": "value",
+              "id": 13576,
+              "type": {
+                "kind": "type",
+                "name": "py_object"
+              }
+            }
+          ],
+          "kw_args": [
+            {
+              "name": "name",
+              "value": {
+                "kind": "value",
+                "id": 13577,
+                "type": {
+                  "kind": "type",
+                  "name": "py_object"
+                }
+              }
+            },
+            {
+              "name": "dtype",
+              "value": {
+                "kind": "value",
+                "id": 13579,
+                "type": {
+                  "kind": "type",
+                  "name": "py_object"
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13580,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "column.to_python",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13572,
+              "type": {
+                "kind": "type",
+                "name": "column",
+                "element_type": {
+                  "kind": "type",
+                  "name": "int",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13581,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "PyGetAttr",
+          "name": "to_pandas",
+          "on": {
+            "kind": "value",
+            "id": 13581,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 13582,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "PyCall2",
+          "callable": {
+            "kind": "value",
+            "id": 13582,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          },
+          "args": [],
+          "kw_args": [],
+          "result": {
+            "kind": "value",
+            "id": 13583,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "PySetAttr",
+          "name": "index",
+          "on": {
+            "kind": "value",
+            "id": 13583,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          },
+          "value": {
+            "kind": "value",
+            "id": 13580,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 13584,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "python.get_none",
+          "args": [],
+          "result": {
+            "kind": "value",
+            "id": 13585,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "PySetAttr",
+          "name": "name",
+          "on": {
+            "kind": "value",
+            "id": 13583,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          },
+          "value": {
+            "kind": "value",
+            "id": 13585,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 13586,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "PyImport",
+          "name": "builtins",
+          "result": {
+            "kind": "value",
+            "id": 13587,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "PyGetAttr",
+          "name": "str",
+          "on": {
+            "kind": "value",
+            "id": 13587,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 13588,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "PyCall2",
+          "callable": {
+            "kind": "value",
+            "id": 13588,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          },
+          "args": [
+            {
+              "kind": "value",
+              "id": 13583,
+              "type": {
+                "kind": "type",
+                "name": "py_object"
+              }
+            }
+          ],
+          "kw_args": [],
+          "result": {
+            "kind": "value",
+            "id": 13589,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.string.from_python",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13589,
+              "type": {
+                "kind": "type",
+                "name": "py_object"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13590,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": "",
+          "result": {
+            "kind": "value",
+            "id": 13591,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.string.concatenate",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13591,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 13590,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13592,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "dbg.print",
+          "args": [
+            {
+              "kind": "value",
+              "id": 13592,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 13593,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": null,
+          "result": {
+            "kind": "value",
+            "id": 13594,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 13594,
+              "type": {
+                "kind": "type",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

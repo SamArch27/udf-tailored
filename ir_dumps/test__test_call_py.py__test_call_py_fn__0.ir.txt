@@ -1,0 +1,35 @@
+module{
+[[IMPORTS]]
+{'@py_builtins': 'builtins', '@pytest_ar': '_pytest.assertion.rewrite', 'np': 'numpy', 'time': 'time'}
+[[PYTHON]]
+{'foo': 'def foo(x):\n    return f"in python: {x}"\n'}
+[[FUNCTIONS]]
+	func fn_call_py_fn() -> void {
+		val_15358 : py_object = py_import __main__
+		val_15359 : py_object = py_get_attr (val_15358 : py_object).foo
+		val_15360 : int =  const 42
+		val_15361 : py_object = builtin  scalar.int.to_python(val_15360 : int) 
+		val_15362 : py_object = py_call (val_15359 : py_object)(val_15361 : py_object,)
+		val_15363 : py_object = py_import builtins
+		val_15364 : py_object = py_get_attr (val_15363 : py_object).str
+		val_15365 : py_object = py_call (val_15364 : py_object)(val_15362 : py_object,)
+		val_15366 : str = builtin  scalar.string.from_python(val_15365 : py_object) 
+		val_15367 : str =  const ''
+		val_15368 : str = builtin  scalar.string.concatenate(val_15367 : str, val_15366 : str) 
+		val_15369 : void = builtin  dbg.print(val_15368 : str) 
+		val_15370 : py_object = py_import __main__
+		val_15371 : py_object = py_get_attr (val_15370 : py_object).foo
+		val_15372 : str =  const 'hello'
+		val_15373 : py_object = builtin  scalar.string.to_python(val_15372 : str) 
+		val_15374 : py_object = py_call (val_15371 : py_object)(val_15373 : py_object,)
+		val_15375 : py_object = py_import builtins
+		val_15376 : py_object = py_get_attr (val_15375 : py_object).str
+		val_15377 : py_object = py_call (val_15376 : py_object)(val_15374 : py_object,)
+		val_15378 : str = builtin  scalar.string.from_python(val_15377 : py_object) 
+		val_15379 : str =  const ''
+		val_15380 : str = builtin  scalar.string.concatenate(val_15379 : str, val_15378 : str) 
+		val_15381 : void = builtin  dbg.print(val_15380 : str) 
+		val_15382 : void =  const None
+		return val_15382 : void
+	}
+}

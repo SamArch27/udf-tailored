@@ -1,0 +1,59 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_sin() -> void {
+		val_10273 : f64 =  const 0.0
+		val_10274 : f64 = builtin  scalar.float.sin(val_10273 : f64) 
+		val_10275 : str = builtin  scalar.float.to_string(val_10274 : f64) 
+		val_10276 : str =  const ''
+		val_10277 : str = builtin  scalar.string.concatenate(val_10276 : str, val_10275 : str) 
+		val_10278 : void = builtin  dbg.print(val_10277 : str) 
+		val_10279 : f64 =  const 1.0
+		val_10280 : f64 = builtin  scalar.float.sin(val_10279 : f64) 
+		val_10281 : str = builtin  scalar.float.to_string(val_10280 : f64) 
+		val_10282 : str =  const ''
+		val_10283 : str = builtin  scalar.string.concatenate(val_10282 : str, val_10281 : str) 
+		val_10284 : void = builtin  dbg.print(val_10283 : str) 
+		val_10285 : i64 =  const 2
+		val_10286 : f64 = builtin  scalar.float.from_int(val_10285 : i64) 
+		val_10287 : f64 = builtin  scalar.float.sin(val_10286 : f64) 
+		val_10288 : str = builtin  scalar.float.to_string(val_10287 : f64) 
+		val_10289 : str =  const ''
+		val_10290 : str = builtin  scalar.string.concatenate(val_10289 : str, val_10288 : str) 
+		val_10291 : void = builtin  dbg.print(val_10290 : str) 
+		val_10292 : int =  const 3
+		val_10293 : record[_elt0: int] = make_record _elt0=val_10292 : int
+		val_10294 : int = record_get val_10293 : record[_elt0: int][_elt0]
+		val_10295 : array[3xf64] = builtin  array.create_empty(val_10293 : record[_elt0: int]) 
+		val_10301 : function_ref(record[_elt0: int])->f64 = function_ref bound_fn169
+		val_10302 : void = builtin  array.fill(val_10295 : array[3xf64], val_10301 : function_ref(record[_elt0: int])->f64) 
+		val_10307 : function_ref(f64)->f64 = function_ref bound_fn170
+		val_10308 : array[3xf64] = builtin [noeffect] array.apply_scalar(val_10295 : array[3xf64], val_10307 : function_ref(f64)->f64) 
+		val_10309 : py_object = builtin  array.to_python(val_10308 : array[3xf64]) 
+		val_10310 : py_object = py_import builtins
+		val_10311 : py_object = py_get_attr (val_10310 : py_object).str
+		val_10312 : py_object = py_call (val_10311 : py_object)(val_10309 : py_object,)
+		val_10313 : str = builtin  scalar.string.from_python(val_10312 : py_object) 
+		val_10314 : str =  const ''
+		val_10315 : str = builtin  scalar.string.concatenate(val_10314 : str, val_10313 : str) 
+		val_10316 : void = builtin  dbg.print(val_10315 : str) 
+		val_10317 : void =  const None
+		return val_10317 : void
+	}
+	func bound_fn169(val_10296 : record[_elt0: int]) -> f64 {
+		val_10297 : int = record_get val_10296 : record[_elt0: int][_elt0]
+		val_10298 : void =  const 0
+		val_10299 : void =  const 0
+		val_10300 : f64 =  const 1.0
+		return val_10300 : f64
+	}
+	func bound_fn170(val_10303 : f64) -> f64 {
+		val_10304 : void =  const 0
+		val_10305 : void =  const 0
+		val_10306 : f64 = builtin  scalar.float.sin(val_10303 : f64) 
+		return val_10306 : f64
+	}
+}

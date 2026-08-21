@@ -1,0 +1,34 @@
+module{
+[[IMPORTS]]
+{'@py_builtins': 'builtins', '@pytest_ar': '_pytest.assertion.rewrite'}
+[[PYTHON]]
+{'apply_python': 'def apply_python(x, fn):\n    return fn(x)\n', '__hipy_lambda_fn_explicit76': "def __hipy_lambda_fn_explicit76(y, *, __closure__=None, _context=None):\n    return __closure__['x'] + y", '_hipy_bind': 'def _hipy_bind(fn, __closure__):\n    return lambda *args, **kwargs: fn(*args, __closure__=__closure__, **kwargs)'}
+[[FUNCTIONS]]
+	func fn_return_lambda_python() -> void {
+		val_16467 : py_object = py_import __main__
+		val_16468 : py_object = py_get_attr (val_16467 : py_object).apply_python
+		val_16469 : int =  const 2
+		val_16470 : py_object = builtin  scalar.int.to_python(val_16469 : int) 
+		val_16471 : py_object = py_import __main__
+		val_16472 : py_object = py_get_attr (val_16471 : py_object)._hipy_bind
+		val_16473 : py_object = py_get_attr (val_16471 : py_object).__hipy_lambda_fn_explicit76
+		val_16474 : py_object = builtin  python.create_dict() 
+		val_16475 : py_object = py_get_attr (val_16474 : py_object).__setitem__
+		val_16476 : str =  const 'x'
+		val_16477 : py_object = builtin  scalar.string.to_python(val_16476 : str) 
+		val_16478 : int =  const 42
+		val_16479 : py_object = builtin  scalar.int.to_python(val_16478 : int) 
+		val_16480 : py_object = py_call (val_16475 : py_object)(val_16477 : py_object, val_16479 : py_object,)
+		val_16481 : py_object = py_call (val_16472 : py_object)(val_16473 : py_object, val_16474 : py_object,)
+		val_16482 : py_object = py_call (val_16468 : py_object)(val_16470 : py_object, val_16481 : py_object,)
+		val_16483 : py_object = py_import builtins
+		val_16484 : py_object = py_get_attr (val_16483 : py_object).str
+		val_16485 : py_object = py_call (val_16484 : py_object)(val_16482 : py_object,)
+		val_16486 : str = builtin  scalar.string.from_python(val_16485 : py_object) 
+		val_16487 : str =  const ''
+		val_16488 : str = builtin  scalar.string.concatenate(val_16487 : str, val_16486 : str) 
+		val_16489 : void = builtin  dbg.print(val_16488 : str) 
+		val_16490 : void =  const None
+		return val_16490 : void
+	}
+}

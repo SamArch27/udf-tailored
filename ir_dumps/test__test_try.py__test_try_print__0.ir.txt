@@ -1,0 +1,111 @@
+module{
+[[IMPORTS]]
+{'@py_builtins': 'builtins', '@pytest_ar': '_pytest.assertion.rewrite', 'pytest': 'pytest'}
+[[PYTHON]]
+{'foo': 'def foo() -> int:\n    raise Exception("foo")\n', 'bar': 'def bar() -> int:\n    return 1\n', 'divide': 'def divide(a, b) -> float:\n    return a / b\n'}
+[[FUNCTIONS]]
+	func fn_try_print() -> void {
+		val_20029 : function_ref()->record[] = function_ref try_fn1
+		val_20030 : function_ref()->record[] = function_ref except_fn1
+		val_20031 : record[] = builtin  try_except(val_20029 : function_ref()->record[], val_20030 : function_ref()->record[]) 
+		val_20046 : function_ref()->record[] = function_ref try_fn2
+		val_20047 : function_ref()->record[] = function_ref except_fn2
+		val_20048 : record[] = builtin  try_except(val_20046 : function_ref()->record[], val_20047 : function_ref()->record[]) 
+		val_20067 : function_ref()->record[] = function_ref try_fn3
+		val_20068 : function_ref()->record[] = function_ref except_fn3
+		val_20069 : record[] = builtin  try_except(val_20067 : function_ref()->record[], val_20068 : function_ref()->record[]) 
+		val_20088 : function_ref()->record[] = function_ref try_fn4
+		val_20089 : function_ref()->record[] = function_ref except_fn4
+		val_20090 : record[] = builtin  try_except(val_20088 : function_ref()->record[], val_20089 : function_ref()->record[]) 
+		val_20091 : void =  const None
+		return val_20091 : void
+	}
+	func try_fn1() -> record[] {
+		val_20015 : void =  const 0
+		val_20016 : py_object = py_import __main__
+		val_20017 : py_object = py_get_attr (val_20016 : py_object).foo
+		val_20018 : py_object = py_call (val_20017 : py_object)()
+		val_20019 : int = builtin  scalar.int.from_python(val_20018 : py_object) 
+		val_20020 : str = builtin  scalar.int.to_string(val_20019 : int) 
+		val_20021 : str =  const ''
+		val_20022 : str = builtin  scalar.string.concatenate(val_20021 : str, val_20020 : str) 
+		val_20023 : void = builtin  dbg.print(val_20022 : str) 
+		val_20027 : record[] = make_record 
+		return val_20027 : record[]
+	}
+	func except_fn1() -> record[] {
+		val_20024 : void =  const 0
+		val_20025 : str =  const 'caught'
+		val_20026 : void = builtin  dbg.print(val_20025 : str) 
+		val_20028 : record[] = make_record 
+		return val_20028 : record[]
+	}
+	func try_fn2() -> record[] {
+		val_20032 : void =  const 0
+		val_20033 : py_object = py_import __main__
+		val_20034 : py_object = py_get_attr (val_20033 : py_object).bar
+		val_20035 : py_object = py_call (val_20034 : py_object)()
+		val_20036 : int = builtin  scalar.int.from_python(val_20035 : py_object) 
+		val_20037 : str = builtin  scalar.int.to_string(val_20036 : int) 
+		val_20038 : str =  const ''
+		val_20039 : str = builtin  scalar.string.concatenate(val_20038 : str, val_20037 : str) 
+		val_20040 : void = builtin  dbg.print(val_20039 : str) 
+		val_20044 : record[] = make_record 
+		return val_20044 : record[]
+	}
+	func except_fn2() -> record[] {
+		val_20041 : void =  const 0
+		val_20042 : str =  const 'caught'
+		val_20043 : void = builtin  dbg.print(val_20042 : str) 
+		val_20045 : record[] = make_record 
+		return val_20045 : record[]
+	}
+	func try_fn3() -> record[] {
+		val_20049 : void =  const 0
+		val_20050 : py_object = py_import __main__
+		val_20051 : py_object = py_get_attr (val_20050 : py_object).divide
+		val_20052 : f64 =  const 1.0
+		val_20053 : py_object = builtin  scalar.float.to_python(val_20052 : f64) 
+		val_20054 : f64 =  const 0.0
+		val_20055 : py_object = builtin  scalar.float.to_python(val_20054 : f64) 
+		val_20056 : py_object = py_call (val_20051 : py_object)(val_20053 : py_object, val_20055 : py_object,)
+		val_20057 : f64 = builtin  scalar.float.from_python(val_20056 : py_object) 
+		val_20058 : str = builtin  scalar.float.to_string(val_20057 : f64) 
+		val_20059 : str =  const ''
+		val_20060 : str = builtin  scalar.string.concatenate(val_20059 : str, val_20058 : str) 
+		val_20061 : void = builtin  dbg.print(val_20060 : str) 
+		val_20065 : record[] = make_record 
+		return val_20065 : record[]
+	}
+	func except_fn3() -> record[] {
+		val_20062 : void =  const 0
+		val_20063 : str =  const 'caught'
+		val_20064 : void = builtin  dbg.print(val_20063 : str) 
+		val_20066 : record[] = make_record 
+		return val_20066 : record[]
+	}
+	func try_fn4() -> record[] {
+		val_20070 : void =  const 0
+		val_20071 : py_object = py_import __main__
+		val_20072 : py_object = py_get_attr (val_20071 : py_object).divide
+		val_20073 : f64 =  const 1.0
+		val_20074 : py_object = builtin  scalar.float.to_python(val_20073 : f64) 
+		val_20075 : f64 =  const 2.0
+		val_20076 : py_object = builtin  scalar.float.to_python(val_20075 : f64) 
+		val_20077 : py_object = py_call (val_20072 : py_object)(val_20074 : py_object, val_20076 : py_object,)
+		val_20078 : f64 = builtin  scalar.float.from_python(val_20077 : py_object) 
+		val_20079 : str = builtin  scalar.float.to_string(val_20078 : f64) 
+		val_20080 : str =  const ''
+		val_20081 : str = builtin  scalar.string.concatenate(val_20080 : str, val_20079 : str) 
+		val_20082 : void = builtin  dbg.print(val_20081 : str) 
+		val_20086 : record[] = make_record 
+		return val_20086 : record[]
+	}
+	func except_fn4() -> record[] {
+		val_20083 : void =  const 0
+		val_20084 : str =  const 'caught'
+		val_20085 : void = builtin  dbg.print(val_20084 : str) 
+		val_20087 : record[] = make_record 
+		return val_20087 : record[]
+	}
+}

@@ -1,0 +1,530 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn() -> void {
+		val_950 : str =  const 'a'
+		val_951 : int =  const 0
+		val_952 : str = builtin  scalar.string.at(val_950 : str, val_951 : int) 
+		val_953 : str =  const 'b'
+		val_954 : int =  const 0
+		val_955 : str = builtin  scalar.string.at(val_953 : str, val_954 : int) 
+		val_956 : bool = builtin  scalar.string.compare.eq(val_952 : str, val_955 : str) 
+		val_957 : bool = builtin  scalar.bool.not(val_956 : bool) 
+		val_960 : int = if val_957 : bool  -> int {
+			val_958 : int =  const 1
+			yield val_958 : int
+		} else {
+			val_959 : int =  const 0
+			yield val_959 : int
+		}
+		val_961 : int =  const 2
+		val_962 : bool = builtin  scalar.int.compare.lt(val_961 : int, val_960 : int) 
+		val_964 : int = if val_962 : bool  -> int {
+			val_963 : int =  const 2
+			yield val_963 : int
+		} else {
+			yield val_960 : int
+		}
+		val_965 : list[int] = builtin  list.create() 
+		val_966 : int =  const 1
+		val_967 : void = builtin  list.append(val_965 : list[int], val_966 : int) 
+		val_968 : int =  const 0
+		val_969 : void = builtin  list.append(val_965 : list[int], val_968 : int) 
+		val_970 : int =  const 1
+		val_971 : void = builtin  list.set(val_965 : list[int], val_970 : int, val_964 : int) 
+		val_972 : int =  const 1
+		val_973 : int = builtin  list.at(val_965 : list[int], val_972 : int) 
+		val_974 : str = builtin  scalar.int.to_string(val_973 : int) 
+		val_975 : str =  const ''
+		val_976 : str = builtin  scalar.string.concatenate(val_975 : str, val_974 : str) 
+		val_977 : void = builtin  dbg.print(val_976 : str) 
+		val_978 : str =  const 'sitting'
+		val_979 : int = builtin  scalar.string.length(val_978 : str) 
+		val_980 : int =  const 6
+		val_981 : bool = builtin  scalar.int.compare.gt(val_980 : int, val_979 : int) 
+		val_986 : str, val_987 : int, val_988 : str, val_989 : int = if val_981 : bool  -> str, int, str, int {
+			val_982 : str =  const 'kitten'
+			val_983 : int =  const 6
+			yield val_982 : str,val_983 : int,val_978 : str,val_979 : int
+		} else {
+			val_984 : str =  const 'kitten'
+			val_985 : int =  const 6
+			yield val_978 : str,val_979 : int,val_984 : str,val_985 : int
+		}
+		val_990 : int =  const 1
+		val_991 : int = builtin  scalar.int.add(val_989 : int, val_990 : int) 
+		val_993 : list[int] = builtin  list.create() 
+		val_1002 : record[val0: list[int]] = make_record val0=val_993 : list[int]
+		val_1003 : record[] = make_record 
+		val_1004 : function_ref(record[val0: list[int]],record[],int)->record[] = function_ref loop_fn0
+		val_1005 : int =  const 0
+		val_1006 : int =  const 1
+		val_1007 : record[] = builtin  range.iter(val_1004 : function_ref(record[val0: list[int]],record[],int)->record[], val_1002 : record[val0: list[int]], val_1003 : record[], val_1005 : int, val_991 : int, val_1006 : int) 
+		val_1008 : int =  const 1
+		val_1009 : int = builtin  scalar.int.add(val_987 : int, val_1008 : int) 
+		val_1292 : record[val0: str, val1: int, val2: str, val3: int] = make_record val0=val_986 : str, val1=val_987 : int, val2=val_988 : str, val3=val_989 : int
+		val_1293 : record[val0: list[int]] = make_record val0=val_993 : list[int]
+		val_1294 : function_ref(record[val0: str, val1: int, val2: str, val3: int],record[val0: list[int]],int)->record[val0: list[int]] = function_ref loop_fn6
+		val_1295 : int =  const 1
+		val_1296 : int =  const 1
+		val_1297 : record[val0: list[int]] = builtin  range.iter(val_1294 : function_ref(record[val0: str, val1: int, val2: str, val3: int],record[val0: list[int]],int)->record[val0: list[int]], val_1292 : record[val0: str, val1: int, val2: str, val3: int], val_1293 : record[val0: list[int]], val_1295 : int, val_1009 : int, val_1296 : int) 
+		val_1298 : list[int] = record_get val_1297 : record[val0: list[int]][val0]
+		val_1299 : int = builtin  list.at(val_1298 : list[int], val_989 : int) 
+		val_1300 : str = builtin  scalar.int.to_string(val_1299 : int) 
+		val_1301 : str =  const ''
+		val_1302 : str = builtin  scalar.string.concatenate(val_1301 : str, val_1300 : str) 
+		val_1303 : void = builtin  dbg.print(val_1302 : str) 
+		val_1304 : str =  const 'kitten'
+		val_1305 : int = builtin  scalar.string.length(val_1304 : str) 
+		val_1306 : int =  const 7
+		val_1307 : bool = builtin  scalar.int.compare.gt(val_1305 : int, val_1306 : int) 
+		val_1312 : str, val_1313 : int, val_1314 : str, val_1315 : int = if val_1307 : bool  -> str, int, str, int {
+			val_1308 : str =  const 'sitting'
+			val_1309 : int =  const 7
+			yield val_1304 : str,val_1305 : int,val_1308 : str,val_1309 : int
+		} else {
+			val_1310 : str =  const 'sitting'
+			val_1311 : int =  const 7
+			yield val_1310 : str,val_1311 : int,val_1304 : str,val_1305 : int
+		}
+		val_1316 : int =  const 1
+		val_1317 : int = builtin  scalar.int.add(val_1315 : int, val_1316 : int) 
+		val_1319 : list[int] = builtin  list.create() 
+		val_1328 : record[val0: list[int]] = make_record val0=val_1319 : list[int]
+		val_1329 : record[] = make_record 
+		val_1330 : function_ref(record[val0: list[int]],record[],int)->record[] = function_ref loop_fn12
+		val_1331 : int =  const 0
+		val_1332 : int =  const 1
+		val_1333 : record[] = builtin  range.iter(val_1330 : function_ref(record[val0: list[int]],record[],int)->record[], val_1328 : record[val0: list[int]], val_1329 : record[], val_1331 : int, val_1317 : int, val_1332 : int) 
+		val_1334 : int =  const 1
+		val_1335 : int = builtin  scalar.int.add(val_1313 : int, val_1334 : int) 
+		val_1618 : record[val0: str, val1: int, val2: str, val3: int] = make_record val0=val_1312 : str, val1=val_1313 : int, val2=val_1314 : str, val3=val_1315 : int
+		val_1619 : record[val0: list[int]] = make_record val0=val_1319 : list[int]
+		val_1620 : function_ref(record[val0: str, val1: int, val2: str, val3: int],record[val0: list[int]],int)->record[val0: list[int]] = function_ref loop_fn18
+		val_1621 : int =  const 1
+		val_1622 : int =  const 1
+		val_1623 : record[val0: list[int]] = builtin  range.iter(val_1620 : function_ref(record[val0: str, val1: int, val2: str, val3: int],record[val0: list[int]],int)->record[val0: list[int]], val_1618 : record[val0: str, val1: int, val2: str, val3: int], val_1619 : record[val0: list[int]], val_1621 : int, val_1335 : int, val_1622 : int) 
+		val_1624 : list[int] = record_get val_1623 : record[val0: list[int]][val0]
+		val_1625 : int = builtin  list.at(val_1624 : list[int], val_1315 : int) 
+		val_1626 : str = builtin  scalar.int.to_string(val_1625 : int) 
+		val_1627 : str =  const ''
+		val_1628 : str = builtin  scalar.string.concatenate(val_1627 : str, val_1626 : str) 
+		val_1629 : void = builtin  dbg.print(val_1628 : str) 
+		val_1630 : str =  const 'kitten'
+		val_1631 : str =  const 'sitting'
+		val_1632 : int = builtin  scalar.string.length(val_1630 : str) 
+		val_1633 : int = builtin  scalar.string.length(val_1631 : str) 
+		val_1634 : bool = builtin  scalar.int.compare.gt(val_1632 : int, val_1633 : int) 
+		val_1635 : str, val_1636 : int, val_1637 : str, val_1638 : int = if val_1634 : bool  -> str, int, str, int {
+			yield val_1630 : str,val_1632 : int,val_1631 : str,val_1633 : int
+		} else {
+			yield val_1631 : str,val_1633 : int,val_1630 : str,val_1632 : int
+		}
+		val_1639 : int =  const 1
+		val_1640 : int = builtin  scalar.int.add(val_1638 : int, val_1639 : int) 
+		val_1642 : list[int] = builtin  list.create() 
+		val_1651 : record[val0: list[int]] = make_record val0=val_1642 : list[int]
+		val_1652 : record[] = make_record 
+		val_1653 : function_ref(record[val0: list[int]],record[],int)->record[] = function_ref loop_fn24
+		val_1654 : int =  const 0
+		val_1655 : int =  const 1
+		val_1656 : record[] = builtin  range.iter(val_1653 : function_ref(record[val0: list[int]],record[],int)->record[], val_1651 : record[val0: list[int]], val_1652 : record[], val_1654 : int, val_1640 : int, val_1655 : int) 
+		val_1657 : int =  const 1
+		val_1658 : int = builtin  scalar.int.add(val_1636 : int, val_1657 : int) 
+		val_1941 : record[val0: str, val1: int, val2: str, val3: int] = make_record val0=val_1635 : str, val1=val_1636 : int, val2=val_1637 : str, val3=val_1638 : int
+		val_1942 : record[val0: list[int]] = make_record val0=val_1642 : list[int]
+		val_1943 : function_ref(record[val0: str, val1: int, val2: str, val3: int],record[val0: list[int]],int)->record[val0: list[int]] = function_ref loop_fn30
+		val_1944 : int =  const 1
+		val_1945 : int =  const 1
+		val_1946 : record[val0: list[int]] = builtin  range.iter(val_1943 : function_ref(record[val0: str, val1: int, val2: str, val3: int],record[val0: list[int]],int)->record[val0: list[int]], val_1941 : record[val0: str, val1: int, val2: str, val3: int], val_1942 : record[val0: list[int]], val_1944 : int, val_1658 : int, val_1945 : int) 
+		val_1947 : list[int] = record_get val_1946 : record[val0: list[int]][val0]
+		val_1948 : int = builtin  list.at(val_1947 : list[int], val_1638 : int) 
+		val_1949 : str = builtin  scalar.int.to_string(val_1948 : int) 
+		val_1950 : str =  const ''
+		val_1951 : str = builtin  scalar.string.concatenate(val_1950 : str, val_1949 : str) 
+		val_1952 : void = builtin  dbg.print(val_1951 : str) 
+		val_1953 : void =  const None
+		return val_1953 : void
+	}
+	func loop_fn0(val_996 : record[val0: list[int]],val_997 : record[],val_998 : int) -> record[] {
+		val_999 : list[int] = record_get val_996 : record[val0: list[int]][val0]
+		val_1000 : void = builtin  list.append(val_999 : list[int], val_998 : int) 
+		val_1001 : record[] = make_record 
+		return val_1001 : record[]
+	}
+	func loop_fn6(val_1147 : record[val0: str, val1: int, val2: str, val3: int],val_1148 : record[val0: list[int]],val_1149 : int) -> record[val0: list[int]] {
+		val_1150 : str = record_get val_1147 : record[val0: str, val1: int, val2: str, val3: int][val0]
+		val_1151 : int = record_get val_1147 : record[val0: str, val1: int, val2: str, val3: int][val1]
+		val_1152 : str = record_get val_1147 : record[val0: str, val1: int, val2: str, val3: int][val2]
+		val_1153 : int = record_get val_1147 : record[val0: str, val1: int, val2: str, val3: int][val3]
+		val_1154 : list[int] = record_get val_1148 : record[val0: list[int]][val0]
+		val_1156 : list[int] = builtin  list.create() 
+		val_1178 : list[int] = builtin  list.create() 
+		val_1179 : int =  const 0
+		val_1180 : void = builtin  list.append(val_1178 : list[int], val_1179 : int) 
+		val_1181 : record[val0: list[int], val1: list[int]] = make_record val0=val_1156 : list[int], val1=val_1178 : list[int]
+		val_1182 : record[] = make_record 
+		val_1183 : function_ref(record[val0: list[int], val1: list[int]],record[],int)->record[] = function_ref loop_fn7
+		val_1184 : int =  const 0
+		val_1185 : int =  const 1
+		val_1186 : record[] = builtin  range.iter(val_1183 : function_ref(record[val0: list[int], val1: list[int]],record[],int)->record[], val_1181 : record[val0: list[int], val1: list[int]], val_1182 : record[], val_1184 : int, val_1151 : int, val_1185 : int) 
+		val_1187 : list[int] = builtin  list.create() 
+		val_1188 : void = builtin  list.append(val_1187 : list[int], val_1149 : int) 
+		val_1190 : list[int] = builtin  list.create() 
+		val_1199 : record[val0: list[int]] = make_record val0=val_1190 : list[int]
+		val_1200 : record[] = make_record 
+		val_1201 : function_ref(record[val0: list[int]],record[],int)->record[] = function_ref loop_fn9
+		val_1202 : record[] = builtin  list.iter(val_1201 : function_ref(record[val0: list[int]],record[],int)->record[], val_1199 : record[val0: list[int]], val_1200 : record[], val_1187 : list[int]) 
+		val_1211 : record[val0: list[int]] = make_record val0=val_1190 : list[int]
+		val_1212 : record[] = make_record 
+		val_1213 : function_ref(record[val0: list[int]],record[],int)->record[] = function_ref loop_fn10
+		val_1214 : record[] = builtin  list.iter(val_1213 : function_ref(record[val0: list[int]],record[],int)->record[], val_1211 : record[val0: list[int]], val_1212 : record[], val_1156 : list[int]) 
+		val_1215 : int =  const 1
+		val_1216 : int = builtin  scalar.int.add(val_1153 : int, val_1215 : int) 
+		val_1285 : record[val0: str, val1: int, val2: str, val3: list[int], val4: list[int]] = make_record val0=val_1150 : str, val1=val_1149 : int, val2=val_1152 : str, val3=val_1190 : list[int], val4=val_1154 : list[int]
+		val_1286 : record[] = make_record 
+		val_1287 : function_ref(record[val0: str, val1: int, val2: str, val3: list[int], val4: list[int]],record[],int)->record[] = function_ref loop_fn11
+		val_1288 : int =  const 1
+		val_1289 : int =  const 1
+		val_1290 : record[] = builtin  range.iter(val_1287 : function_ref(record[val0: str, val1: int, val2: str, val3: list[int], val4: list[int]],record[],int)->record[], val_1285 : record[val0: str, val1: int, val2: str, val3: list[int], val4: list[int]], val_1286 : record[], val_1288 : int, val_1216 : int, val_1289 : int) 
+		val_1291 : record[val0: list[int]] = make_record val0=val_1190 : list[int]
+		return val_1291 : record[val0: list[int]]
+	}
+	func loop_fn7(val_1160 : record[val0: list[int], val1: list[int]],val_1161 : record[],val_1162 : int) -> record[] {
+		val_1163 : list[int] = record_get val_1160 : record[val0: list[int], val1: list[int]][val0]
+		val_1164 : list[int] = record_get val_1160 : record[val0: list[int], val1: list[int]][val1]
+		val_1173 : record[val0: list[int]] = make_record val0=val_1163 : list[int]
+		val_1174 : record[] = make_record 
+		val_1175 : function_ref(record[val0: list[int]],record[],int)->record[] = function_ref loop_fn8
+		val_1176 : record[] = builtin  list.iter(val_1175 : function_ref(record[val0: list[int]],record[],int)->record[], val_1173 : record[val0: list[int]], val_1174 : record[], val_1164 : list[int]) 
+		val_1177 : record[] = make_record 
+		return val_1177 : record[]
+	}
+	func loop_fn8(val_1167 : record[val0: list[int]],val_1168 : record[],val_1169 : int) -> record[] {
+		val_1170 : list[int] = record_get val_1167 : record[val0: list[int]][val0]
+		val_1171 : void = builtin  list.append(val_1170 : list[int], val_1169 : int) 
+		val_1172 : record[] = make_record 
+		return val_1172 : record[]
+	}
+	func loop_fn9(val_1193 : record[val0: list[int]],val_1194 : record[],val_1195 : int) -> record[] {
+		val_1196 : list[int] = record_get val_1193 : record[val0: list[int]][val0]
+		val_1197 : void = builtin  list.append(val_1196 : list[int], val_1195 : int) 
+		val_1198 : record[] = make_record 
+		return val_1198 : record[]
+	}
+	func loop_fn10(val_1205 : record[val0: list[int]],val_1206 : record[],val_1207 : int) -> record[] {
+		val_1208 : list[int] = record_get val_1205 : record[val0: list[int]][val0]
+		val_1209 : void = builtin  list.append(val_1208 : list[int], val_1207 : int) 
+		val_1210 : record[] = make_record 
+		return val_1210 : record[]
+	}
+	func loop_fn11(val_1247 : record[val0: str, val1: int, val2: str, val3: list[int], val4: list[int]],val_1248 : record[],val_1249 : int) -> record[] {
+		val_1250 : str = record_get val_1247 : record[val0: str, val1: int, val2: str, val3: list[int], val4: list[int]][val0]
+		val_1251 : int = record_get val_1247 : record[val0: str, val1: int, val2: str, val3: list[int], val4: list[int]][val1]
+		val_1252 : str = record_get val_1247 : record[val0: str, val1: int, val2: str, val3: list[int], val4: list[int]][val2]
+		val_1253 : list[int] = record_get val_1247 : record[val0: str, val1: int, val2: str, val3: list[int], val4: list[int]][val3]
+		val_1254 : list[int] = record_get val_1247 : record[val0: str, val1: int, val2: str, val3: list[int], val4: list[int]][val4]
+		val_1255 : int = builtin  list.at(val_1254 : list[int], val_1249 : int) 
+		val_1256 : int =  const 1
+		val_1257 : int = builtin  scalar.int.add(val_1255 : int, val_1256 : int) 
+		val_1258 : int =  const 1
+		val_1259 : int = builtin  scalar.int.sub(val_1249 : int, val_1258 : int) 
+		val_1260 : int = builtin  list.at(val_1253 : list[int], val_1259 : int) 
+		val_1261 : int =  const 1
+		val_1262 : int = builtin  scalar.int.add(val_1260 : int, val_1261 : int) 
+		val_1263 : int =  const 1
+		val_1264 : int = builtin  scalar.int.sub(val_1249 : int, val_1263 : int) 
+		val_1265 : int = builtin  list.at(val_1254 : list[int], val_1264 : int) 
+		val_1266 : int =  const 1
+		val_1267 : int = builtin  scalar.int.sub(val_1249 : int, val_1266 : int) 
+		val_1268 : str = builtin  scalar.string.at(val_1252 : str, val_1267 : int) 
+		val_1269 : int =  const 1
+		val_1270 : int = builtin  scalar.int.sub(val_1251 : int, val_1269 : int) 
+		val_1271 : str = builtin  scalar.string.at(val_1250 : str, val_1270 : int) 
+		val_1272 : bool = builtin  scalar.string.compare.eq(val_1268 : str, val_1271 : str) 
+		val_1273 : bool = builtin  scalar.bool.not(val_1272 : bool) 
+		val_1276 : int = if val_1273 : bool  -> int {
+			val_1274 : int =  const 1
+			val_1275 : int = builtin  scalar.int.add(val_1265 : int, val_1274 : int) 
+			yield val_1275 : int
+		} else {
+			yield val_1265 : int
+		}
+		val_1277 : bool = builtin  scalar.int.compare.lt(val_1257 : int, val_1257 : int) 
+		val_1278 : int = if val_1277 : bool  -> int {
+			yield val_1257 : int
+		} else {
+			yield val_1257 : int
+		}
+		val_1279 : bool = builtin  scalar.int.compare.lt(val_1278 : int, val_1262 : int) 
+		val_1280 : int = if val_1279 : bool  -> int {
+			yield val_1278 : int
+		} else {
+			yield val_1262 : int
+		}
+		val_1281 : bool = builtin  scalar.int.compare.lt(val_1280 : int, val_1276 : int) 
+		val_1282 : int = if val_1281 : bool  -> int {
+			yield val_1280 : int
+		} else {
+			yield val_1276 : int
+		}
+		val_1283 : void = builtin  list.set(val_1253 : list[int], val_1249 : int, val_1282 : int) 
+		val_1284 : record[] = make_record 
+		return val_1284 : record[]
+	}
+	func loop_fn12(val_1322 : record[val0: list[int]],val_1323 : record[],val_1324 : int) -> record[] {
+		val_1325 : list[int] = record_get val_1322 : record[val0: list[int]][val0]
+		val_1326 : void = builtin  list.append(val_1325 : list[int], val_1324 : int) 
+		val_1327 : record[] = make_record 
+		return val_1327 : record[]
+	}
+	func loop_fn18(val_1473 : record[val0: str, val1: int, val2: str, val3: int],val_1474 : record[val0: list[int]],val_1475 : int) -> record[val0: list[int]] {
+		val_1476 : str = record_get val_1473 : record[val0: str, val1: int, val2: str, val3: int][val0]
+		val_1477 : int = record_get val_1473 : record[val0: str, val1: int, val2: str, val3: int][val1]
+		val_1478 : str = record_get val_1473 : record[val0: str, val1: int, val2: str, val3: int][val2]
+		val_1479 : int = record_get val_1473 : record[val0: str, val1: int, val2: str, val3: int][val3]
+		val_1480 : list[int] = record_get val_1474 : record[val0: list[int]][val0]
+		val_1482 : list[int] = builtin  list.create() 
+		val_1504 : list[int] = builtin  list.create() 
+		val_1505 : int =  const 0
+		val_1506 : void = builtin  list.append(val_1504 : list[int], val_1505 : int) 
+		val_1507 : record[val0: list[int], val1: list[int]] = make_record val0=val_1482 : list[int], val1=val_1504 : list[int]
+		val_1508 : record[] = make_record 
+		val_1509 : function_ref(record[val0: list[int], val1: list[int]],record[],int)->record[] = function_ref loop_fn19
+		val_1510 : int =  const 0
+		val_1511 : int =  const 1
+		val_1512 : record[] = builtin  range.iter(val_1509 : function_ref(record[val0: list[int], val1: list[int]],record[],int)->record[], val_1507 : record[val0: list[int], val1: list[int]], val_1508 : record[], val_1510 : int, val_1477 : int, val_1511 : int) 
+		val_1513 : list[int] = builtin  list.create() 
+		val_1514 : void = builtin  list.append(val_1513 : list[int], val_1475 : int) 
+		val_1516 : list[int] = builtin  list.create() 
+		val_1525 : record[val0: list[int]] = make_record val0=val_1516 : list[int]
+		val_1526 : record[] = make_record 
+		val_1527 : function_ref(record[val0: list[int]],record[],int)->record[] = function_ref loop_fn21
+		val_1528 : record[] = builtin  list.iter(val_1527 : function_ref(record[val0: list[int]],record[],int)->record[], val_1525 : record[val0: list[int]], val_1526 : record[], val_1513 : list[int]) 
+		val_1537 : record[val0: list[int]] = make_record val0=val_1516 : list[int]
+		val_1538 : record[] = make_record 
+		val_1539 : function_ref(record[val0: list[int]],record[],int)->record[] = function_ref loop_fn22
+		val_1540 : record[] = builtin  list.iter(val_1539 : function_ref(record[val0: list[int]],record[],int)->record[], val_1537 : record[val0: list[int]], val_1538 : record[], val_1482 : list[int]) 
+		val_1541 : int =  const 1
+		val_1542 : int = builtin  scalar.int.add(val_1479 : int, val_1541 : int) 
+		val_1611 : record[val0: str, val1: int, val2: str, val3: list[int], val4: list[int]] = make_record val0=val_1476 : str, val1=val_1475 : int, val2=val_1478 : str, val3=val_1516 : list[int], val4=val_1480 : list[int]
+		val_1612 : record[] = make_record 
+		val_1613 : function_ref(record[val0: str, val1: int, val2: str, val3: list[int], val4: list[int]],record[],int)->record[] = function_ref loop_fn23
+		val_1614 : int =  const 1
+		val_1615 : int =  const 1
+		val_1616 : record[] = builtin  range.iter(val_1613 : function_ref(record[val0: str, val1: int, val2: str, val3: list[int], val4: list[int]],record[],int)->record[], val_1611 : record[val0: str, val1: int, val2: str, val3: list[int], val4: list[int]], val_1612 : record[], val_1614 : int, val_1542 : int, val_1615 : int) 
+		val_1617 : record[val0: list[int]] = make_record val0=val_1516 : list[int]
+		return val_1617 : record[val0: list[int]]
+	}
+	func loop_fn19(val_1486 : record[val0: list[int], val1: list[int]],val_1487 : record[],val_1488 : int) -> record[] {
+		val_1489 : list[int] = record_get val_1486 : record[val0: list[int], val1: list[int]][val0]
+		val_1490 : list[int] = record_get val_1486 : record[val0: list[int], val1: list[int]][val1]
+		val_1499 : record[val0: list[int]] = make_record val0=val_1489 : list[int]
+		val_1500 : record[] = make_record 
+		val_1501 : function_ref(record[val0: list[int]],record[],int)->record[] = function_ref loop_fn20
+		val_1502 : record[] = builtin  list.iter(val_1501 : function_ref(record[val0: list[int]],record[],int)->record[], val_1499 : record[val0: list[int]], val_1500 : record[], val_1490 : list[int]) 
+		val_1503 : record[] = make_record 
+		return val_1503 : record[]
+	}
+	func loop_fn20(val_1493 : record[val0: list[int]],val_1494 : record[],val_1495 : int) -> record[] {
+		val_1496 : list[int] = record_get val_1493 : record[val0: list[int]][val0]
+		val_1497 : void = builtin  list.append(val_1496 : list[int], val_1495 : int) 
+		val_1498 : record[] = make_record 
+		return val_1498 : record[]
+	}
+	func loop_fn21(val_1519 : record[val0: list[int]],val_1520 : record[],val_1521 : int) -> record[] {
+		val_1522 : list[int] = record_get val_1519 : record[val0: list[int]][val0]
+		val_1523 : void = builtin  list.append(val_1522 : list[int], val_1521 : int) 
+		val_1524 : record[] = make_record 
+		return val_1524 : record[]
+	}
+	func loop_fn22(val_1531 : record[val0: list[int]],val_1532 : record[],val_1533 : int) -> record[] {
+		val_1534 : list[int] = record_get val_1531 : record[val0: list[int]][val0]
+		val_1535 : void = builtin  list.append(val_1534 : list[int], val_1533 : int) 
+		val_1536 : record[] = make_record 
+		return val_1536 : record[]
+	}
+	func loop_fn23(val_1573 : record[val0: str, val1: int, val2: str, val3: list[int], val4: list[int]],val_1574 : record[],val_1575 : int) -> record[] {
+		val_1576 : str = record_get val_1573 : record[val0: str, val1: int, val2: str, val3: list[int], val4: list[int]][val0]
+		val_1577 : int = record_get val_1573 : record[val0: str, val1: int, val2: str, val3: list[int], val4: list[int]][val1]
+		val_1578 : str = record_get val_1573 : record[val0: str, val1: int, val2: str, val3: list[int], val4: list[int]][val2]
+		val_1579 : list[int] = record_get val_1573 : record[val0: str, val1: int, val2: str, val3: list[int], val4: list[int]][val3]
+		val_1580 : list[int] = record_get val_1573 : record[val0: str, val1: int, val2: str, val3: list[int], val4: list[int]][val4]
+		val_1581 : int = builtin  list.at(val_1580 : list[int], val_1575 : int) 
+		val_1582 : int =  const 1
+		val_1583 : int = builtin  scalar.int.add(val_1581 : int, val_1582 : int) 
+		val_1584 : int =  const 1
+		val_1585 : int = builtin  scalar.int.sub(val_1575 : int, val_1584 : int) 
+		val_1586 : int = builtin  list.at(val_1579 : list[int], val_1585 : int) 
+		val_1587 : int =  const 1
+		val_1588 : int = builtin  scalar.int.add(val_1586 : int, val_1587 : int) 
+		val_1589 : int =  const 1
+		val_1590 : int = builtin  scalar.int.sub(val_1575 : int, val_1589 : int) 
+		val_1591 : int = builtin  list.at(val_1580 : list[int], val_1590 : int) 
+		val_1592 : int =  const 1
+		val_1593 : int = builtin  scalar.int.sub(val_1575 : int, val_1592 : int) 
+		val_1594 : str = builtin  scalar.string.at(val_1578 : str, val_1593 : int) 
+		val_1595 : int =  const 1
+		val_1596 : int = builtin  scalar.int.sub(val_1577 : int, val_1595 : int) 
+		val_1597 : str = builtin  scalar.string.at(val_1576 : str, val_1596 : int) 
+		val_1598 : bool = builtin  scalar.string.compare.eq(val_1594 : str, val_1597 : str) 
+		val_1599 : bool = builtin  scalar.bool.not(val_1598 : bool) 
+		val_1602 : int = if val_1599 : bool  -> int {
+			val_1600 : int =  const 1
+			val_1601 : int = builtin  scalar.int.add(val_1591 : int, val_1600 : int) 
+			yield val_1601 : int
+		} else {
+			yield val_1591 : int
+		}
+		val_1603 : bool = builtin  scalar.int.compare.lt(val_1583 : int, val_1583 : int) 
+		val_1604 : int = if val_1603 : bool  -> int {
+			yield val_1583 : int
+		} else {
+			yield val_1583 : int
+		}
+		val_1605 : bool = builtin  scalar.int.compare.lt(val_1604 : int, val_1588 : int) 
+		val_1606 : int = if val_1605 : bool  -> int {
+			yield val_1604 : int
+		} else {
+			yield val_1588 : int
+		}
+		val_1607 : bool = builtin  scalar.int.compare.lt(val_1606 : int, val_1602 : int) 
+		val_1608 : int = if val_1607 : bool  -> int {
+			yield val_1606 : int
+		} else {
+			yield val_1602 : int
+		}
+		val_1609 : void = builtin  list.set(val_1579 : list[int], val_1575 : int, val_1608 : int) 
+		val_1610 : record[] = make_record 
+		return val_1610 : record[]
+	}
+	func loop_fn24(val_1645 : record[val0: list[int]],val_1646 : record[],val_1647 : int) -> record[] {
+		val_1648 : list[int] = record_get val_1645 : record[val0: list[int]][val0]
+		val_1649 : void = builtin  list.append(val_1648 : list[int], val_1647 : int) 
+		val_1650 : record[] = make_record 
+		return val_1650 : record[]
+	}
+	func loop_fn30(val_1796 : record[val0: str, val1: int, val2: str, val3: int],val_1797 : record[val0: list[int]],val_1798 : int) -> record[val0: list[int]] {
+		val_1799 : str = record_get val_1796 : record[val0: str, val1: int, val2: str, val3: int][val0]
+		val_1800 : int = record_get val_1796 : record[val0: str, val1: int, val2: str, val3: int][val1]
+		val_1801 : str = record_get val_1796 : record[val0: str, val1: int, val2: str, val3: int][val2]
+		val_1802 : int = record_get val_1796 : record[val0: str, val1: int, val2: str, val3: int][val3]
+		val_1803 : list[int] = record_get val_1797 : record[val0: list[int]][val0]
+		val_1805 : list[int] = builtin  list.create() 
+		val_1827 : list[int] = builtin  list.create() 
+		val_1828 : int =  const 0
+		val_1829 : void = builtin  list.append(val_1827 : list[int], val_1828 : int) 
+		val_1830 : record[val0: list[int], val1: list[int]] = make_record val0=val_1805 : list[int], val1=val_1827 : list[int]
+		val_1831 : record[] = make_record 
+		val_1832 : function_ref(record[val0: list[int], val1: list[int]],record[],int)->record[] = function_ref loop_fn31
+		val_1833 : int =  const 0
+		val_1834 : int =  const 1
+		val_1835 : record[] = builtin  range.iter(val_1832 : function_ref(record[val0: list[int], val1: list[int]],record[],int)->record[], val_1830 : record[val0: list[int], val1: list[int]], val_1831 : record[], val_1833 : int, val_1800 : int, val_1834 : int) 
+		val_1836 : list[int] = builtin  list.create() 
+		val_1837 : void = builtin  list.append(val_1836 : list[int], val_1798 : int) 
+		val_1839 : list[int] = builtin  list.create() 
+		val_1848 : record[val0: list[int]] = make_record val0=val_1839 : list[int]
+		val_1849 : record[] = make_record 
+		val_1850 : function_ref(record[val0: list[int]],record[],int)->record[] = function_ref loop_fn33
+		val_1851 : record[] = builtin  list.iter(val_1850 : function_ref(record[val0: list[int]],record[],int)->record[], val_1848 : record[val0: list[int]], val_1849 : record[], val_1836 : list[int]) 
+		val_1860 : record[val0: list[int]] = make_record val0=val_1839 : list[int]
+		val_1861 : record[] = make_record 
+		val_1862 : function_ref(record[val0: list[int]],record[],int)->record[] = function_ref loop_fn34
+		val_1863 : record[] = builtin  list.iter(val_1862 : function_ref(record[val0: list[int]],record[],int)->record[], val_1860 : record[val0: list[int]], val_1861 : record[], val_1805 : list[int]) 
+		val_1864 : int =  const 1
+		val_1865 : int = builtin  scalar.int.add(val_1802 : int, val_1864 : int) 
+		val_1934 : record[val0: str, val1: int, val2: str, val3: list[int], val4: list[int]] = make_record val0=val_1799 : str, val1=val_1798 : int, val2=val_1801 : str, val3=val_1839 : list[int], val4=val_1803 : list[int]
+		val_1935 : record[] = make_record 
+		val_1936 : function_ref(record[val0: str, val1: int, val2: str, val3: list[int], val4: list[int]],record[],int)->record[] = function_ref loop_fn35
+		val_1937 : int =  const 1
+		val_1938 : int =  const 1
+		val_1939 : record[] = builtin  range.iter(val_1936 : function_ref(record[val0: str, val1: int, val2: str, val3: list[int], val4: list[int]],record[],int)->record[], val_1934 : record[val0: str, val1: int, val2: str, val3: list[int], val4: list[int]], val_1935 : record[], val_1937 : int, val_1865 : int, val_1938 : int) 
+		val_1940 : record[val0: list[int]] = make_record val0=val_1839 : list[int]
+		return val_1940 : record[val0: list[int]]
+	}
+	func loop_fn31(val_1809 : record[val0: list[int], val1: list[int]],val_1810 : record[],val_1811 : int) -> record[] {
+		val_1812 : list[int] = record_get val_1809 : record[val0: list[int], val1: list[int]][val0]
+		val_1813 : list[int] = record_get val_1809 : record[val0: list[int], val1: list[int]][val1]
+		val_1822 : record[val0: list[int]] = make_record val0=val_1812 : list[int]
+		val_1823 : record[] = make_record 
+		val_1824 : function_ref(record[val0: list[int]],record[],int)->record[] = function_ref loop_fn32
+		val_1825 : record[] = builtin  list.iter(val_1824 : function_ref(record[val0: list[int]],record[],int)->record[], val_1822 : record[val0: list[int]], val_1823 : record[], val_1813 : list[int]) 
+		val_1826 : record[] = make_record 
+		return val_1826 : record[]
+	}
+	func loop_fn32(val_1816 : record[val0: list[int]],val_1817 : record[],val_1818 : int) -> record[] {
+		val_1819 : list[int] = record_get val_1816 : record[val0: list[int]][val0]
+		val_1820 : void = builtin  list.append(val_1819 : list[int], val_1818 : int) 
+		val_1821 : record[] = make_record 
+		return val_1821 : record[]
+	}
+	func loop_fn33(val_1842 : record[val0: list[int]],val_1843 : record[],val_1844 : int) -> record[] {
+		val_1845 : list[int] = record_get val_1842 : record[val0: list[int]][val0]
+		val_1846 : void = builtin  list.append(val_1845 : list[int], val_1844 : int) 
+		val_1847 : record[] = make_record 
+		return val_1847 : record[]
+	}
+	func loop_fn34(val_1854 : record[val0: list[int]],val_1855 : record[],val_1856 : int) -> record[] {
+		val_1857 : list[int] = record_get val_1854 : record[val0: list[int]][val0]
+		val_1858 : void = builtin  list.append(val_1857 : list[int], val_1856 : int) 
+		val_1859 : record[] = make_record 
+		return val_1859 : record[]
+	}
+	func loop_fn35(val_1896 : record[val0: str, val1: int, val2: str, val3: list[int], val4: list[int]],val_1897 : record[],val_1898 : int) -> record[] {
+		val_1899 : str = record_get val_1896 : record[val0: str, val1: int, val2: str, val3: list[int], val4: list[int]][val0]
+		val_1900 : int = record_get val_1896 : record[val0: str, val1: int, val2: str, val3: list[int], val4: list[int]][val1]
+		val_1901 : str = record_get val_1896 : record[val0: str, val1: int, val2: str, val3: list[int], val4: list[int]][val2]
+		val_1902 : list[int] = record_get val_1896 : record[val0: str, val1: int, val2: str, val3: list[int], val4: list[int]][val3]
+		val_1903 : list[int] = record_get val_1896 : record[val0: str, val1: int, val2: str, val3: list[int], val4: list[int]][val4]
+		val_1904 : int = builtin  list.at(val_1903 : list[int], val_1898 : int) 
+		val_1905 : int =  const 1
+		val_1906 : int = builtin  scalar.int.add(val_1904 : int, val_1905 : int) 
+		val_1907 : int =  const 1
+		val_1908 : int = builtin  scalar.int.sub(val_1898 : int, val_1907 : int) 
+		val_1909 : int = builtin  list.at(val_1902 : list[int], val_1908 : int) 
+		val_1910 : int =  const 1
+		val_1911 : int = builtin  scalar.int.add(val_1909 : int, val_1910 : int) 
+		val_1912 : int =  const 1
+		val_1913 : int = builtin  scalar.int.sub(val_1898 : int, val_1912 : int) 
+		val_1914 : int = builtin  list.at(val_1903 : list[int], val_1913 : int) 
+		val_1915 : int =  const 1
+		val_1916 : int = builtin  scalar.int.sub(val_1898 : int, val_1915 : int) 
+		val_1917 : str = builtin  scalar.string.at(val_1901 : str, val_1916 : int) 
+		val_1918 : int =  const 1
+		val_1919 : int = builtin  scalar.int.sub(val_1900 : int, val_1918 : int) 
+		val_1920 : str = builtin  scalar.string.at(val_1899 : str, val_1919 : int) 
+		val_1921 : bool = builtin  scalar.string.compare.eq(val_1917 : str, val_1920 : str) 
+		val_1922 : bool = builtin  scalar.bool.not(val_1921 : bool) 
+		val_1925 : int = if val_1922 : bool  -> int {
+			val_1923 : int =  const 1
+			val_1924 : int = builtin  scalar.int.add(val_1914 : int, val_1923 : int) 
+			yield val_1924 : int
+		} else {
+			yield val_1914 : int
+		}
+		val_1926 : bool = builtin  scalar.int.compare.lt(val_1906 : int, val_1906 : int) 
+		val_1927 : int = if val_1926 : bool  -> int {
+			yield val_1906 : int
+		} else {
+			yield val_1906 : int
+		}
+		val_1928 : bool = builtin  scalar.int.compare.lt(val_1927 : int, val_1911 : int) 
+		val_1929 : int = if val_1928 : bool  -> int {
+			yield val_1927 : int
+		} else {
+			yield val_1911 : int
+		}
+		val_1930 : bool = builtin  scalar.int.compare.lt(val_1929 : int, val_1925 : int) 
+		val_1931 : int = if val_1930 : bool  -> int {
+			yield val_1929 : int
+		} else {
+			yield val_1925 : int
+		}
+		val_1932 : void = builtin  list.set(val_1902 : list[int], val_1898 : int, val_1931 : int) 
+		val_1933 : record[] = make_record 
+		return val_1933 : record[]
+	}
+}

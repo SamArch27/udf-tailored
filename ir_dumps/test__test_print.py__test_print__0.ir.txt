@@ -1,0 +1,19 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_print() -> void {
+		val_18324 : str =  const '42'
+		val_18325 : void = builtin  dbg.print(val_18324 : str) 
+		val_18326 : str =  const 'True'
+		val_18327 : void = builtin  dbg.print(val_18326 : str) 
+		val_18328 : str =  const 'False'
+		val_18329 : void = builtin  dbg.print(val_18328 : str) 
+		val_18330 : str =  const '0.1'
+		val_18331 : void = builtin  dbg.print(val_18330 : str) 
+		val_18332 : void =  const None
+		return val_18332 : void
+	}
+}

@@ -1,0 +1,13 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_test_if_nested_changed_values() -> void {
+		val_16409 : str =  const '0'
+		val_16410 : void = builtin  dbg.print(val_16409 : str) 
+		val_16411 : void =  const None
+		return val_16411 : void
+	}
+}

@@ -1,0 +1,35 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_for_continue() -> void {
+		val_16144 : int =  const 10
+		val_16166 : record[] = make_record 
+		val_16167 : record[] = make_record 
+		val_16168 : function_ref(record[],record[],int)->record[] = function_ref loop_fn0
+		val_16169 : int =  const 0
+		val_16170 : int =  const 1
+		val_16171 : record[] = builtin  range.iter(val_16168 : function_ref(record[],record[],int)->record[], val_16166 : record[], val_16167 : record[], val_16169 : int, val_16144 : int, val_16170 : int) 
+		val_16172 : void =  const None
+		return val_16172 : void
+	}
+	func loop_fn0(val_16154 : record[],val_16155 : record[],val_16156 : int) -> record[] {
+		val_16157 : int =  const 2
+		val_16158 : int = builtin  scalar.int.mod(val_16156 : int, val_16157 : int) 
+		val_16159 : int =  const 0
+		val_16160 : bool = builtin  scalar.int.compare.eq(val_16158 : int, val_16159 : int) 
+		if val_16160 : bool  {
+			yield 
+		} else {
+			val_16161 : str = builtin  scalar.int.to_string(val_16156 : int) 
+			val_16162 : str =  const ''
+			val_16163 : str = builtin  scalar.string.concatenate(val_16162 : str, val_16161 : str) 
+			val_16164 : void = builtin  dbg.print(val_16163 : str) 
+			yield 
+		}
+		val_16165 : record[] = make_record 
+		return val_16165 : record[]
+	}
+}

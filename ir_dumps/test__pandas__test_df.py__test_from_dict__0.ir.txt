@@ -1,0 +1,64 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_from_dict() -> void {
+		val_11543 : list[int] = builtin  list.create() 
+		val_11544 : int =  const 0
+		val_11545 : void = builtin  list.append(val_11543 : list[int], val_11544 : int) 
+		val_11546 : int =  const 1
+		val_11547 : void = builtin  list.append(val_11543 : list[int], val_11546 : int) 
+		val_11548 : int =  const 2
+		val_11549 : void = builtin  list.append(val_11543 : list[int], val_11548 : int) 
+		val_11550 : int =  const 3
+		val_11551 : void = builtin  list.append(val_11543 : list[int], val_11550 : int) 
+		val_11552 : column[int] = builtin [noeffect] column.from_list(val_11543 : list[int]) 
+		val_11553 : list[f64] = builtin  list.create() 
+		val_11554 : f64 =  const 0.0
+		val_11555 : void = builtin  list.append(val_11553 : list[f64], val_11554 : f64) 
+		val_11556 : f64 =  const 1.1
+		val_11557 : void = builtin  list.append(val_11553 : list[f64], val_11556 : f64) 
+		val_11558 : f64 =  const 2.2
+		val_11559 : void = builtin  list.append(val_11553 : list[f64], val_11558 : f64) 
+		val_11560 : f64 =  const 3.3
+		val_11561 : void = builtin  list.append(val_11553 : list[f64], val_11560 : f64) 
+		val_11562 : column[f64] = builtin [noeffect] column.from_list(val_11553 : list[f64]) 
+		val_11563 : list[str] = builtin  list.create() 
+		val_11564 : str =  const 'a'
+		val_11565 : void = builtin  list.append(val_11563 : list[str], val_11564 : str) 
+		val_11566 : str =  const 'b'
+		val_11567 : void = builtin  list.append(val_11563 : list[str], val_11566 : str) 
+		val_11568 : str =  const 'c'
+		val_11569 : void = builtin  list.append(val_11563 : list[str], val_11568 : str) 
+		val_11570 : str =  const 'd'
+		val_11571 : void = builtin  list.append(val_11563 : list[str], val_11570 : str) 
+		val_11572 : column[str] = builtin [noeffect] column.from_list(val_11563 : list[str]) 
+		val_11573 : int = builtin [noeffect] column.length(val_11552 : column[int]) 
+		val_11574 : column[int] = builtin [noeffect] column.sequential(val_11573 : int) 
+		val_11575 : record[a: column[int], b: column[f64], c: column[str], index: column[int]] = make_record a=val_11552 : column[int], b=val_11562 : column[f64], c=val_11572 : column[str], index=val_11574 : column[int]
+		val_11576 : table[a: int,b: f64,c: str,index: int] = builtin [noeffect] table.from_dict(val_11575 : record[a: column[int], b: column[f64], c: column[str], index: column[int]]) 
+		val_11577 : py_object = builtin  table.to_python(val_11576 : table[a: int,b: f64,c: str,index: int]) 
+		val_11578 : py_object = py_get_attr (val_11577 : py_object).replace_schema_metadata
+		val_11579 : py_object = builtin  python.create_dict() 
+		val_11580 : py_object = py_get_attr (val_11579 : py_object).__setitem__
+		val_11581 : str =  const 'pandas'
+		val_11582 : py_object = builtin  scalar.string.to_python(val_11581 : str) 
+		val_11583 : str =  const '{"columns": [{"name": "a", "field_name": "a", "pandas_type": "int64", "numpy_type": "int64", "metadata": null}, {"name": "b", "field_name": "b", "pandas_type": "float64", "numpy_type": "float64", "metadata": null}, {"name": "c", "field_name": "c", "pandas_type": "unicode", "numpy_type": "object", "metadata": {"encoding": "UTF-8"}}, {"name": null, "field_name": "index", "pandas_type": "int64", "numpy_type": "int64", "metadata": null}], "index_columns": ["index"]}'
+		val_11584 : py_object = builtin  scalar.string.to_python(val_11583 : str) 
+		val_11585 : py_object = py_call (val_11580 : py_object)(val_11582 : py_object, val_11584 : py_object,)
+		val_11586 : py_object = py_call (val_11578 : py_object)(val_11579 : py_object,)
+		val_11587 : py_object = py_get_attr (val_11586 : py_object).to_pandas
+		val_11588 : py_object = py_call (val_11587 : py_object)()
+		val_11589 : py_object = py_import builtins
+		val_11590 : py_object = py_get_attr (val_11589 : py_object).str
+		val_11591 : py_object = py_call (val_11590 : py_object)(val_11588 : py_object,)
+		val_11592 : str = builtin  scalar.string.from_python(val_11591 : py_object) 
+		val_11593 : str =  const ''
+		val_11594 : str = builtin  scalar.string.concatenate(val_11593 : str, val_11592 : str) 
+		val_11595 : void = builtin  dbg.print(val_11594 : str) 
+		val_11596 : void =  const None
+		return val_11596 : void
+	}
+}

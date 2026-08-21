@@ -1,0 +1,58 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_len() -> void {
+		val_14715 : list[str] = builtin  list.create() 
+		val_14716 : str =  const 'hello'
+		val_14717 : void = builtin  list.append(val_14715 : list[str], val_14716 : str) 
+		val_14718 : str =  const 'foo'
+		val_14719 : void = builtin  list.append(val_14715 : list[str], val_14718 : str) 
+		val_14720 : str =  const 'bar'
+		val_14721 : void = builtin  list.append(val_14715 : list[str], val_14720 : str) 
+		val_14722 : str =  const 'welt'
+		val_14723 : void = builtin  list.append(val_14715 : list[str], val_14722 : str) 
+		val_14724 : column[str] = builtin [noeffect] column.from_list(val_14715 : list[str]) 
+		val_14725 : int = builtin [noeffect] column.length(val_14724 : column[str]) 
+		val_14726 : column[int] = builtin [noeffect] column.sequential(val_14725 : int) 
+		val_14727 : record[str: column[str], index: column[int]] = make_record str=val_14724 : column[str], index=val_14726 : column[int]
+		val_14728 : table[str: str,index: int] = builtin [noeffect] table.from_dict(val_14727 : record[str: column[str], index: column[int]]) 
+		val_14729 : column[str] = builtin [noeffect] table.get_column(val_14728 : table[str: str,index: int]) {'column': 'str'}
+		val_14730 : column[str] = builtin [noeffect] table.get_column(val_14728 : table[str: str,index: int]) {'column': 'str'}
+		val_14731 : void =  const None
+		val_14737 : function_ref(str)->i64 = function_ref bound_fn280
+		val_14738 : column[i64] = builtin [noeffect] column.apply_scalar(val_14730 : column[str], val_14737 : function_ref(str)->i64) 
+		val_14739 : py_object = py_import pandas
+		val_14740 : py_object = py_get_attr (val_14739 : py_object).RangeIndex
+		val_14741 : int =  const 0
+		val_14742 : py_object = builtin  scalar.int.to_python(val_14741 : int) 
+		val_14743 : py_object = builtin  scalar.int.to_python(val_14725 : int) 
+		val_14744 : int =  const 1
+		val_14745 : py_object = builtin  scalar.int.to_python(val_14744 : int) 
+		val_14746 : py_object = py_call (val_14740 : py_object)(val_14742 : py_object, val_14743 : py_object, val_14745 : py_object,)
+		val_14747 : py_object = builtin  column.to_python(val_14738 : column[i64]) 
+		val_14748 : py_object = py_get_attr (val_14747 : py_object).to_pandas
+		val_14749 : py_object = py_call (val_14748 : py_object)()
+		val_14750 : void = py_set_attr (val_14749 : py_object).index = val_14746 : py_object
+		val_14751 : py_object = builtin  python.get_none() 
+		val_14752 : void = py_set_attr (val_14749 : py_object).name = val_14751 : py_object
+		val_14753 : py_object = py_import builtins
+		val_14754 : py_object = py_get_attr (val_14753 : py_object).str
+		val_14755 : py_object = py_call (val_14754 : py_object)(val_14749 : py_object,)
+		val_14756 : str = builtin  scalar.string.from_python(val_14755 : py_object) 
+		val_14757 : str =  const ''
+		val_14758 : str = builtin  scalar.string.concatenate(val_14757 : str, val_14756 : str) 
+		val_14759 : void = builtin  dbg.print(val_14758 : str) 
+		val_14760 : void =  const None
+		return val_14760 : void
+	}
+	func bound_fn280(val_14732 : str) -> i64 {
+		val_14733 : void =  const 0
+		val_14734 : void =  const 0
+		val_14735 : int = builtin  scalar.string.length(val_14732 : str) 
+		val_14736 : i64 = builtin  scalar.int.pyint_to_int64(val_14735 : int) 
+		return val_14736 : i64
+	}
+}

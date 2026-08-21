@@ -1,0 +1,253 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_apply() -> void {
+		val_12505 : py_object = py_import pandas
+		val_12506 : py_object = py_get_attr (val_12505 : py_object).set_option
+		val_12507 : str =  const 'display.expand_frame_repr'
+		val_12508 : py_object = builtin  scalar.string.to_python(val_12507 : str) 
+		val_12509 : bool =  const False
+		val_12510 : py_object = builtin  scalar.bool.to_python(val_12509 : bool) 
+		val_12511 : py_object = py_call (val_12506 : py_object)(val_12508 : py_object, val_12510 : py_object,)
+		val_12512 : py_object = py_import pandas
+		val_12513 : py_object = py_get_attr (val_12512 : py_object).set_option
+		val_12514 : str =  const 'display.max_colwidth'
+		val_12515 : py_object = builtin  scalar.string.to_python(val_12514 : str) 
+		val_12516 : py_object = builtin  python.get_none() 
+		val_12517 : py_object = py_call (val_12513 : py_object)(val_12515 : py_object, val_12516 : py_object,)
+		val_12518 : list[str] = builtin  list.create() 
+		val_12519 : str =  const 'a'
+		val_12520 : void = builtin  list.append(val_12518 : list[str], val_12519 : str) 
+		val_12521 : str =  const 'b'
+		val_12522 : void = builtin  list.append(val_12518 : list[str], val_12521 : str) 
+		val_12523 : str =  const 'c'
+		val_12524 : void = builtin  list.append(val_12518 : list[str], val_12523 : str) 
+		val_12525 : str =  const 'd'
+		val_12526 : void = builtin  list.append(val_12518 : list[str], val_12525 : str) 
+		val_12527 : column[str] = builtin [noeffect] column.from_list(val_12518 : list[str]) 
+		val_12528 : list[int] = builtin  list.create() 
+		val_12529 : int =  const 1
+		val_12530 : void = builtin  list.append(val_12528 : list[int], val_12529 : int) 
+		val_12531 : int =  const 0
+		val_12532 : void = builtin  list.append(val_12528 : list[int], val_12531 : int) 
+		val_12533 : int =  const 2
+		val_12534 : void = builtin  list.append(val_12528 : list[int], val_12533 : int) 
+		val_12535 : int =  const 3
+		val_12536 : void = builtin  list.append(val_12528 : list[int], val_12535 : int) 
+		val_12537 : column[int] = builtin [noeffect] column.from_list(val_12528 : list[int]) 
+		val_12538 : list[f64] = builtin  list.create() 
+		val_12539 : f64 =  const 0.0
+		val_12540 : void = builtin  list.append(val_12538 : list[f64], val_12539 : f64) 
+		val_12541 : f64 =  const 1.1
+		val_12542 : void = builtin  list.append(val_12538 : list[f64], val_12541 : f64) 
+		val_12543 : f64 =  const 2.2
+		val_12544 : void = builtin  list.append(val_12538 : list[f64], val_12543 : f64) 
+		val_12545 : f64 =  const 3.3
+		val_12546 : void = builtin  list.append(val_12538 : list[f64], val_12545 : f64) 
+		val_12547 : column[f64] = builtin [noeffect] column.from_list(val_12538 : list[f64]) 
+		val_12548 : list[str] = builtin  list.create() 
+		val_12549 : str =  const 'a'
+		val_12550 : void = builtin  list.append(val_12548 : list[str], val_12549 : str) 
+		val_12551 : str =  const 'b'
+		val_12552 : void = builtin  list.append(val_12548 : list[str], val_12551 : str) 
+		val_12553 : str =  const 'c'
+		val_12554 : void = builtin  list.append(val_12548 : list[str], val_12553 : str) 
+		val_12555 : str =  const 'd'
+		val_12556 : void = builtin  list.append(val_12548 : list[str], val_12555 : str) 
+		val_12557 : column[str] = builtin [noeffect] column.from_list(val_12548 : list[str]) 
+		val_12558 : record[a: column[int], b: column[f64], c: column[str], indexindex: column[str]] = make_record a=val_12537 : column[int], b=val_12547 : column[f64], c=val_12557 : column[str], indexindex=val_12527 : column[str]
+		val_12559 : table[a: int,b: f64,c: str,indexindex: str] = builtin [noeffect] table.from_dict(val_12558 : record[a: column[int], b: column[f64], c: column[str], indexindex: column[str]]) 
+		val_12560 : column[int] = builtin [noeffect] table.get_column(val_12559 : table[a: int,b: f64,c: str,indexindex: str]) {'column': 'a'}
+		val_12561 : column[int] = builtin [noeffect] table.get_column(val_12559 : table[a: int,b: f64,c: str,indexindex: str]) {'column': 'a'}
+		val_12562 : void =  const None
+		val_12569 : function_ref(int)->str = function_ref bound_fn230
+		val_12570 : column[str] = builtin [noeffect] column.apply_scalar(val_12561 : column[int], val_12569 : function_ref(int)->str) 
+		val_12571 : column[f64] = builtin [noeffect] table.get_column(val_12559 : table[a: int,b: f64,c: str,indexindex: str]) {'column': 'b'}
+		val_12572 : column[f64] = builtin [noeffect] table.get_column(val_12559 : table[a: int,b: f64,c: str,indexindex: str]) {'column': 'b'}
+		val_12573 : void =  const None
+		val_12580 : function_ref(f64)->str = function_ref bound_fn231
+		val_12581 : column[str] = builtin [noeffect] column.apply_scalar(val_12572 : column[f64], val_12580 : function_ref(f64)->str) 
+		val_12582 : column[str] = builtin [noeffect] table.get_column(val_12559 : table[a: int,b: f64,c: str,indexindex: str]) {'column': 'c'}
+		val_12583 : column[str] = builtin [noeffect] table.get_column(val_12559 : table[a: int,b: f64,c: str,indexindex: str]) {'column': 'c'}
+		val_12584 : void =  const None
+		val_12590 : function_ref(str)->str = function_ref bound_fn232
+		val_12591 : column[str] = builtin [noeffect] column.apply_scalar(val_12583 : column[str], val_12590 : function_ref(str)->str) 
+		val_12592 : column[str] = builtin [noeffect] table.get_column(val_12559 : table[a: int,b: f64,c: str,indexindex: str]) {'column': 'indexindex'}
+		val_12593 : column[str] = builtin [noeffect] table.get_column(val_12559 : table[a: int,b: f64,c: str,indexindex: str]) {'column': 'indexindex'}
+		val_12594 : void =  const None
+		val_12600 : function_ref(str)->str = function_ref bound_fn233
+		val_12601 : column[str] = builtin [noeffect] column.apply_scalar(val_12593 : column[str], val_12600 : function_ref(str)->str) 
+		val_12602 : record[a: column[str], b: column[str], c: column[str], indexindex: column[str]] = make_record a=val_12570 : column[str], b=val_12581 : column[str], c=val_12591 : column[str], indexindex=val_12527 : column[str]
+		val_12603 : table[a: str,b: str,c: str,indexindex: str] = builtin [noeffect] table.from_dict(val_12602 : record[a: column[str], b: column[str], c: column[str], indexindex: column[str]]) 
+		val_12604 : py_object = builtin  table.to_python(val_12603 : table[a: str,b: str,c: str,indexindex: str]) 
+		val_12605 : py_object = py_get_attr (val_12604 : py_object).replace_schema_metadata
+		val_12606 : py_object = builtin  python.create_dict() 
+		val_12607 : py_object = py_get_attr (val_12606 : py_object).__setitem__
+		val_12608 : str =  const 'pandas'
+		val_12609 : py_object = builtin  scalar.string.to_python(val_12608 : str) 
+		val_12610 : str =  const '{"columns": [{"name": "a", "field_name": "a", "pandas_type": "unicode", "numpy_type": "object", "metadata": {"encoding": "UTF-8"}}, {"name": "b", "field_name": "b", "pandas_type": "unicode", "numpy_type": "object", "metadata": {"encoding": "UTF-8"}}, {"name": "c", "field_name": "c", "pandas_type": "unicode", "numpy_type": "object", "metadata": {"encoding": "UTF-8"}}, {"name": "index", "field_name": "indexindex", "pandas_type": "unicode", "numpy_type": "object", "metadata": {"encoding": "UTF-8"}}], "index_columns": ["indexindex"]}'
+		val_12611 : py_object = builtin  scalar.string.to_python(val_12610 : str) 
+		val_12612 : py_object = py_call (val_12607 : py_object)(val_12609 : py_object, val_12611 : py_object,)
+		val_12613 : py_object = py_call (val_12605 : py_object)(val_12606 : py_object,)
+		val_12614 : py_object = py_get_attr (val_12613 : py_object).to_pandas
+		val_12615 : py_object = py_call (val_12614 : py_object)()
+		val_12616 : py_object = py_import builtins
+		val_12617 : py_object = py_get_attr (val_12616 : py_object).str
+		val_12618 : py_object = py_call (val_12617 : py_object)(val_12615 : py_object,)
+		val_12619 : str = builtin  scalar.string.from_python(val_12618 : py_object) 
+		val_12620 : str =  const ''
+		val_12621 : str = builtin  scalar.string.concatenate(val_12620 : str, val_12619 : str) 
+		val_12622 : void = builtin  dbg.print(val_12621 : str) 
+		val_12623 : void =  const None
+		val_12665 : function_ref(record[a: int, b: f64, c: str, indexindex: str])->str = function_ref bound_fn234
+		val_12666 : column[str] = builtin [noeffect] table.apply_row_wise_scalar(val_12559 : table[a: int,b: f64,c: str,indexindex: str], val_12665 : function_ref(record[a: int, b: f64, c: str, indexindex: str])->str) 
+		val_12667 : py_object = py_import pandas
+		val_12668 : py_object = py_get_attr (val_12667 : py_object).Index
+		val_12669 : py_object = builtin  column.to_python(val_12527 : column[str]) 
+		val_12670 : str =  const 'index'
+		val_12671 : py_object = builtin  scalar.string.to_python(val_12670 : str) 
+		val_12672 : py_object = builtin  python.get_none() 
+		val_12673 : py_object = py_call (val_12668 : py_object)(val_12669 : py_object,name=val_12671 : py_object,dtype=val_12672 : py_object)
+		val_12674 : py_object = builtin  column.to_python(val_12666 : column[str]) 
+		val_12675 : py_object = py_get_attr (val_12674 : py_object).to_pandas
+		val_12676 : py_object = py_call (val_12675 : py_object)()
+		val_12677 : void = py_set_attr (val_12676 : py_object).index = val_12673 : py_object
+		val_12678 : py_object = builtin  python.get_none() 
+		val_12679 : void = py_set_attr (val_12676 : py_object).name = val_12678 : py_object
+		val_12680 : py_object = py_import builtins
+		val_12681 : py_object = py_get_attr (val_12680 : py_object).str
+		val_12682 : py_object = py_call (val_12681 : py_object)(val_12676 : py_object,)
+		val_12683 : str = builtin  scalar.string.from_python(val_12682 : py_object) 
+		val_12684 : str =  const ''
+		val_12685 : str = builtin  scalar.string.concatenate(val_12684 : str, val_12683 : str) 
+		val_12686 : void = builtin  dbg.print(val_12685 : str) 
+		val_12687 : void =  const None
+		val_12713 : function_ref(record[a: int, b: f64, c: str, indexindex: str])->str = function_ref bound_fn235
+		val_12714 : column[str] = builtin [noeffect] table.apply_row_wise_scalar(val_12559 : table[a: int,b: f64,c: str,indexindex: str], val_12713 : function_ref(record[a: int, b: f64, c: str, indexindex: str])->str) 
+		val_12715 : py_object = py_import pandas
+		val_12716 : py_object = py_get_attr (val_12715 : py_object).Index
+		val_12717 : py_object = builtin  column.to_python(val_12527 : column[str]) 
+		val_12718 : str =  const 'index'
+		val_12719 : py_object = builtin  scalar.string.to_python(val_12718 : str) 
+		val_12720 : py_object = builtin  python.get_none() 
+		val_12721 : py_object = py_call (val_12716 : py_object)(val_12717 : py_object,name=val_12719 : py_object,dtype=val_12720 : py_object)
+		val_12722 : py_object = builtin  column.to_python(val_12714 : column[str]) 
+		val_12723 : py_object = py_get_attr (val_12722 : py_object).to_pandas
+		val_12724 : py_object = py_call (val_12723 : py_object)()
+		val_12725 : void = py_set_attr (val_12724 : py_object).index = val_12721 : py_object
+		val_12726 : py_object = builtin  python.get_none() 
+		val_12727 : void = py_set_attr (val_12724 : py_object).name = val_12726 : py_object
+		val_12728 : py_object = py_import builtins
+		val_12729 : py_object = py_get_attr (val_12728 : py_object).str
+		val_12730 : py_object = py_call (val_12729 : py_object)(val_12724 : py_object,)
+		val_12731 : str = builtin  scalar.string.from_python(val_12730 : py_object) 
+		val_12732 : str =  const ''
+		val_12733 : str = builtin  scalar.string.concatenate(val_12732 : str, val_12731 : str) 
+		val_12734 : void = builtin  dbg.print(val_12733 : str) 
+		val_12735 : void =  const None
+		return val_12735 : void
+	}
+	func bound_fn230(val_12563 : int) -> str {
+		val_12564 : void =  const 0
+		val_12565 : void =  const 0
+		val_12566 : str = builtin  scalar.int.to_string(val_12563 : int) 
+		val_12567 : str =  const '_blubb'
+		val_12568 : str = builtin  scalar.string.concatenate(val_12566 : str, val_12567 : str) 
+		return val_12568 : str
+	}
+	func bound_fn231(val_12574 : f64) -> str {
+		val_12575 : void =  const 0
+		val_12576 : void =  const 0
+		val_12577 : str = builtin  scalar.float.to_string(val_12574 : f64) 
+		val_12578 : str =  const '_blubb'
+		val_12579 : str = builtin  scalar.string.concatenate(val_12577 : str, val_12578 : str) 
+		return val_12579 : str
+	}
+	func bound_fn232(val_12585 : str) -> str {
+		val_12586 : void =  const 0
+		val_12587 : void =  const 0
+		val_12588 : str =  const '_blubb'
+		val_12589 : str = builtin  scalar.string.concatenate(val_12585 : str, val_12588 : str) 
+		return val_12589 : str
+	}
+	func bound_fn233(val_12595 : str) -> str {
+		val_12596 : void =  const 0
+		val_12597 : void =  const 0
+		val_12598 : str =  const '_blubb'
+		val_12599 : str = builtin  scalar.string.concatenate(val_12595 : str, val_12598 : str) 
+		return val_12599 : str
+	}
+	func bound_fn234(val_12624 : record[a: int, b: f64, c: str, indexindex: str]) -> str {
+		val_12625 : void =  const 0
+		val_12626 : void =  const 0
+		val_12627 : void =  const 0
+		val_12628 : void =  const 0
+		val_12629 : int = record_get val_12624 : record[a: int, b: f64, c: str, indexindex: str][a]
+		val_12630 : f64 = record_get val_12624 : record[a: int, b: f64, c: str, indexindex: str][b]
+		val_12631 : str = record_get val_12624 : record[a: int, b: f64, c: str, indexindex: str][c]
+		val_12632 : str = record_get val_12624 : record[a: int, b: f64, c: str, indexindex: str][indexindex]
+		val_12633 : list[str] = builtin  list.create() 
+		val_12634 : str =  const 'a'
+		val_12635 : void = builtin  list.append(val_12633 : list[str], val_12634 : str) 
+		val_12636 : str =  const 'b'
+		val_12637 : void = builtin  list.append(val_12633 : list[str], val_12636 : str) 
+		val_12638 : str =  const 'c'
+		val_12639 : void = builtin  list.append(val_12633 : list[str], val_12638 : str) 
+		val_12640 : column[str] = builtin [noeffect] column.from_list(val_12633 : list[str]) 
+		val_12641 : py_object = py_import pandas
+		val_12642 : py_object = py_get_attr (val_12641 : py_object).Index
+		val_12643 : py_object = builtin  column.to_python(val_12640 : column[str]) 
+		val_12644 : py_object = builtin  python.get_none() 
+		val_12645 : py_object = builtin  python.get_none() 
+		val_12646 : py_object = py_call (val_12642 : py_object)(val_12643 : py_object,name=val_12644 : py_object,dtype=val_12645 : py_object)
+		val_12647 : py_object = py_import pandas
+		val_12648 : py_object = py_get_attr (val_12647 : py_object).Series
+		val_12649 : py_object = builtin  python.create_list() 
+		val_12650 : py_object = py_get_attr (val_12649 : py_object).append
+		val_12651 : py_object = builtin  scalar.int.to_python(val_12629 : int) 
+		val_12652 : py_object = py_call (val_12650 : py_object)(val_12651 : py_object,)
+		val_12653 : py_object = py_get_attr (val_12649 : py_object).append
+		val_12654 : py_object = builtin  scalar.float.to_python(val_12630 : f64) 
+		val_12655 : py_object = py_call (val_12653 : py_object)(val_12654 : py_object,)
+		val_12656 : py_object = py_get_attr (val_12649 : py_object).append
+		val_12657 : py_object = builtin  scalar.string.to_python(val_12631 : str) 
+		val_12658 : py_object = py_call (val_12656 : py_object)(val_12657 : py_object,)
+		val_12659 : py_object = builtin  scalar.string.to_python(val_12632 : str) 
+		val_12660 : py_object = py_call (val_12648 : py_object)(val_12649 : py_object, val_12646 : py_object,name=val_12659 : py_object)
+		val_12661 : py_object = py_import builtins
+		val_12662 : py_object = py_get_attr (val_12661 : py_object).str
+		val_12663 : py_object = py_call (val_12662 : py_object)(val_12660 : py_object,)
+		val_12664 : str = builtin  scalar.string.from_python(val_12663 : py_object) 
+		return val_12664 : str
+	}
+	func bound_fn235(val_12688 : record[a: int, b: f64, c: str, indexindex: str]) -> str {
+		val_12689 : void =  const 0
+		val_12690 : void =  const 0
+		val_12691 : void =  const 0
+		val_12692 : void =  const 0
+		val_12693 : int = record_get val_12688 : record[a: int, b: f64, c: str, indexindex: str][a]
+		val_12694 : f64 = record_get val_12688 : record[a: int, b: f64, c: str, indexindex: str][b]
+		val_12695 : str = record_get val_12688 : record[a: int, b: f64, c: str, indexindex: str][c]
+		val_12696 : str = record_get val_12688 : record[a: int, b: f64, c: str, indexindex: str][indexindex]
+		val_12697 : list[str] = builtin  list.create() 
+		val_12698 : str =  const 'a'
+		val_12699 : void = builtin  list.append(val_12697 : list[str], val_12698 : str) 
+		val_12700 : str =  const 'b'
+		val_12701 : void = builtin  list.append(val_12697 : list[str], val_12700 : str) 
+		val_12702 : str =  const 'c'
+		val_12703 : void = builtin  list.append(val_12697 : list[str], val_12702 : str) 
+		val_12704 : column[str] = builtin [noeffect] column.from_list(val_12697 : list[str]) 
+		val_12705 : str = builtin  scalar.int.to_string(val_12693 : int) 
+		val_12706 : str =  const '_'
+		val_12707 : str = builtin  scalar.string.concatenate(val_12705 : str, val_12706 : str) 
+		val_12708 : str = builtin  scalar.float.to_string(val_12694 : f64) 
+		val_12709 : str = builtin  scalar.string.concatenate(val_12707 : str, val_12708 : str) 
+		val_12710 : str =  const '_'
+		val_12711 : str = builtin  scalar.string.concatenate(val_12709 : str, val_12710 : str) 
+		val_12712 : str = builtin  scalar.string.concatenate(val_12711 : str, val_12695 : str) 
+		return val_12712 : str
+	}
+}

@@ -1,0 +1,25 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_len() -> void {
+		val_17433 : str =  const '3'
+		val_17434 : void = builtin  dbg.print(val_17433 : str) 
+		val_17435 : list[int] = builtin  list.create() 
+		val_17436 : int =  const 1
+		val_17437 : void = builtin  list.append(val_17435 : list[int], val_17436 : int) 
+		val_17438 : int =  const 2
+		val_17439 : void = builtin  list.append(val_17435 : list[int], val_17438 : int) 
+		val_17440 : int =  const 3
+		val_17441 : void = builtin  list.append(val_17435 : list[int], val_17440 : int) 
+		val_17442 : int = builtin  list.length(val_17435 : list[int]) 
+		val_17443 : str = builtin  scalar.int.to_string(val_17442 : int) 
+		val_17444 : str =  const ''
+		val_17445 : str = builtin  scalar.string.concatenate(val_17444 : str, val_17443 : str) 
+		val_17446 : void = builtin  dbg.print(val_17445 : str) 
+		val_17447 : void =  const None
+		return val_17447 : void
+	}
+}

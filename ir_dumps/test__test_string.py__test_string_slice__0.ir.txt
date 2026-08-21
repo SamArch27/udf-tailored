@@ -1,0 +1,45 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_string_slice() -> void {
+		val_18964 : str =  const 'abcdef'
+		val_18965 : int =  const 1
+		val_18966 : int =  const 3
+		val_18967 : str = builtin  scalar.string.substr(val_18964 : str, val_18965 : int, val_18966 : int) 
+		val_18968 : str =  const ''
+		val_18969 : str = builtin  scalar.string.concatenate(val_18968 : str, val_18967 : str) 
+		val_18970 : void = builtin  dbg.print(val_18969 : str) 
+		val_18971 : str =  const 'abcdef'
+		val_18972 : int =  const 1
+		val_18973 : int =  const 6
+		val_18974 : str = builtin  scalar.string.substr(val_18971 : str, val_18972 : int, val_18973 : int) 
+		val_18975 : str =  const ''
+		val_18976 : str = builtin  scalar.string.concatenate(val_18975 : str, val_18974 : str) 
+		val_18977 : void = builtin  dbg.print(val_18976 : str) 
+		val_18978 : str =  const 'abcdef'
+		val_18979 : int =  const 0
+		val_18980 : int =  const 5
+		val_18981 : str = builtin  scalar.string.substr(val_18978 : str, val_18979 : int, val_18980 : int) 
+		val_18982 : str =  const ''
+		val_18983 : str = builtin  scalar.string.concatenate(val_18982 : str, val_18981 : str) 
+		val_18984 : void = builtin  dbg.print(val_18983 : str) 
+		val_18985 : str =  const 'abcdef'
+		val_18986 : int =  const 4
+		val_18987 : int =  const 6
+		val_18988 : str = builtin  scalar.string.substr(val_18985 : str, val_18986 : int, val_18987 : int) 
+		val_18989 : str =  const ''
+		val_18990 : str = builtin  scalar.string.concatenate(val_18989 : str, val_18988 : str) 
+		val_18991 : void = builtin  dbg.print(val_18990 : str) 
+		val_18992 : str =  const 'abcdef'
+		val_18993 : int =  const 0
+		val_18994 : str = builtin  scalar.string.at(val_18992 : str, val_18993 : int) 
+		val_18995 : str =  const ''
+		val_18996 : str = builtin  scalar.string.concatenate(val_18995 : str, val_18994 : str) 
+		val_18997 : void = builtin  dbg.print(val_18996 : str) 
+		val_18998 : void =  const None
+		return val_18998 : void
+	}
+}

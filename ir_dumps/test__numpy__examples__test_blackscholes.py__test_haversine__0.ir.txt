@@ -1,0 +1,414 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func run_blackscholes() -> void {
+		val_4983 : int =  const 10
+		val_4984 : record[_elt0: int] = make_record _elt0=val_4983 : int
+		val_4985 : int = record_get val_4984 : record[_elt0: int][_elt0]
+		val_4986 : array[10xf64] = builtin  array.create_empty(val_4984 : record[_elt0: int]) 
+		val_4992 : function_ref(record[_elt0: int])->f64 = function_ref bound_fn3
+		val_4993 : void = builtin  array.fill(val_4986 : array[10xf64], val_4992 : function_ref(record[_elt0: int])->f64) 
+		val_4994 : void =  const None
+		val_5001 : function_ref(f64)->f64 = function_ref bound_fn4
+		val_5002 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_4986 : array[10xf64], val_5001 : function_ref(f64)->f64) 
+		val_5003 : int =  const 10
+		val_5004 : record[_elt0: int] = make_record _elt0=val_5003 : int
+		val_5005 : int = record_get val_5004 : record[_elt0: int][_elt0]
+		val_5006 : array[10xf64] = builtin  array.create_empty(val_5004 : record[_elt0: int]) 
+		val_5012 : function_ref(record[_elt0: int])->f64 = function_ref bound_fn5
+		val_5013 : void = builtin  array.fill(val_5006 : array[10xf64], val_5012 : function_ref(record[_elt0: int])->f64) 
+		val_5014 : void =  const None
+		val_5021 : function_ref(f64)->f64 = function_ref bound_fn6
+		val_5022 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_5006 : array[10xf64], val_5021 : function_ref(f64)->f64) 
+		val_5023 : int =  const 10
+		val_5024 : record[_elt0: int] = make_record _elt0=val_5023 : int
+		val_5025 : int = record_get val_5024 : record[_elt0: int][_elt0]
+		val_5026 : array[10xf64] = builtin  array.create_empty(val_5024 : record[_elt0: int]) 
+		val_5032 : function_ref(record[_elt0: int])->f64 = function_ref bound_fn7
+		val_5033 : void = builtin  array.fill(val_5026 : array[10xf64], val_5032 : function_ref(record[_elt0: int])->f64) 
+		val_5034 : void =  const None
+		val_5041 : function_ref(f64)->f64 = function_ref bound_fn8
+		val_5042 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_5026 : array[10xf64], val_5041 : function_ref(f64)->f64) 
+		val_5043 : int =  const 10
+		val_5044 : record[_elt0: int] = make_record _elt0=val_5043 : int
+		val_5045 : int = record_get val_5044 : record[_elt0: int][_elt0]
+		val_5046 : array[10xf64] = builtin  array.create_empty(val_5044 : record[_elt0: int]) 
+		val_5052 : function_ref(record[_elt0: int])->f64 = function_ref bound_fn9
+		val_5053 : void = builtin  array.fill(val_5046 : array[10xf64], val_5052 : function_ref(record[_elt0: int])->f64) 
+		val_5054 : void =  const None
+		val_5061 : function_ref(f64)->f64 = function_ref bound_fn10
+		val_5062 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_5046 : array[10xf64], val_5061 : function_ref(f64)->f64) 
+		val_5063 : int =  const 10
+		val_5064 : record[_elt0: int] = make_record _elt0=val_5063 : int
+		val_5065 : int = record_get val_5064 : record[_elt0: int][_elt0]
+		val_5066 : array[10xf64] = builtin  array.create_empty(val_5064 : record[_elt0: int]) 
+		val_5072 : function_ref(record[_elt0: int])->f64 = function_ref bound_fn11
+		val_5073 : void = builtin  array.fill(val_5066 : array[10xf64], val_5072 : function_ref(record[_elt0: int])->f64) 
+		val_5074 : void =  const None
+		val_5081 : function_ref(f64)->f64 = function_ref bound_fn12
+		val_5082 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_5066 : array[10xf64], val_5081 : function_ref(f64)->f64) 
+		val_5087 : function_ref(f64,f64)->f64 = function_ref bound_fn13
+		val_5088 : array[10xf64] = builtin [noeffect] array.binary_op(val_5082 : array[10xf64], val_5082 : array[10xf64], val_5087 : function_ref(f64,f64)->f64) 
+		val_5089 : void =  const None
+		val_5096 : function_ref(f64)->f64 = function_ref bound_fn14
+		val_5097 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_5088 : array[10xf64], val_5096 : function_ref(f64)->f64) 
+		val_5102 : function_ref(f64,f64)->f64 = function_ref bound_fn15
+		val_5103 : array[10xf64] = builtin [noeffect] array.binary_op(val_5062 : array[10xf64], val_5097 : array[10xf64], val_5102 : function_ref(f64,f64)->f64) 
+		val_5108 : function_ref(f64)->f64 = function_ref bound_fn16
+		val_5109 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_5042 : array[10xf64], val_5108 : function_ref(f64)->f64) 
+		val_5114 : function_ref(f64,f64)->f64 = function_ref bound_fn17
+		val_5115 : array[10xf64] = builtin [noeffect] array.binary_op(val_5082 : array[10xf64], val_5109 : array[10xf64], val_5114 : function_ref(f64,f64)->f64) 
+		val_5120 : function_ref(f64,f64)->f64 = function_ref bound_fn18
+		val_5121 : array[10xf64] = builtin [noeffect] array.binary_op(val_5002 : array[10xf64], val_5022 : array[10xf64], val_5120 : function_ref(f64,f64)->f64) 
+		val_5126 : function_ref(f64)->f64 = function_ref bound_fn19
+		val_5127 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_5121 : array[10xf64], val_5126 : function_ref(f64)->f64) 
+		val_5132 : function_ref(f64,f64)->f64 = function_ref bound_fn20
+		val_5133 : array[10xf64] = builtin [noeffect] array.binary_op(val_5103 : array[10xf64], val_5042 : array[10xf64], val_5132 : function_ref(f64,f64)->f64) 
+		val_5138 : function_ref(f64,f64)->f64 = function_ref bound_fn21
+		val_5139 : array[10xf64] = builtin [noeffect] array.binary_op(val_5127 : array[10xf64], val_5133 : array[10xf64], val_5138 : function_ref(f64,f64)->f64) 
+		val_5144 : function_ref(f64,f64)->f64 = function_ref bound_fn22
+		val_5145 : array[10xf64] = builtin [noeffect] array.binary_op(val_5139 : array[10xf64], val_5115 : array[10xf64], val_5144 : function_ref(f64,f64)->f64) 
+		val_5150 : function_ref(f64,f64)->f64 = function_ref bound_fn23
+		val_5151 : array[10xf64] = builtin [noeffect] array.binary_op(val_5145 : array[10xf64], val_5115 : array[10xf64], val_5150 : function_ref(f64,f64)->f64) 
+		val_5152 : void =  const None
+		val_5159 : function_ref(f64)->f64 = function_ref bound_fn24
+		val_5160 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_5145 : array[10xf64], val_5159 : function_ref(f64)->f64) 
+		val_5164 : function_ref(f64)->f64 = function_ref bound_fn25
+		val_5165 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_5160 : array[10xf64], val_5164 : function_ref(f64)->f64) 
+		val_5166 : void =  const None
+		val_5173 : function_ref(f64)->f64 = function_ref bound_fn26
+		val_5174 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_5165 : array[10xf64], val_5173 : function_ref(f64)->f64) 
+		val_5175 : void =  const None
+		val_5182 : function_ref(f64)->f64 = function_ref bound_fn27
+		val_5183 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_5174 : array[10xf64], val_5182 : function_ref(f64)->f64) 
+		val_5184 : void =  const None
+		val_5191 : function_ref(f64)->f64 = function_ref bound_fn28
+		val_5192 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_5151 : array[10xf64], val_5191 : function_ref(f64)->f64) 
+		val_5196 : function_ref(f64)->f64 = function_ref bound_fn29
+		val_5197 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_5192 : array[10xf64], val_5196 : function_ref(f64)->f64) 
+		val_5198 : void =  const None
+		val_5205 : function_ref(f64)->f64 = function_ref bound_fn30
+		val_5206 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_5197 : array[10xf64], val_5205 : function_ref(f64)->f64) 
+		val_5207 : void =  const None
+		val_5214 : function_ref(f64)->f64 = function_ref bound_fn31
+		val_5215 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_5206 : array[10xf64], val_5214 : function_ref(f64)->f64) 
+		val_5216 : void =  const None
+		val_5223 : function_ref(f64)->f64 = function_ref bound_fn32
+		val_5224 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_5062 : array[10xf64], val_5223 : function_ref(f64)->f64) 
+		val_5229 : function_ref(f64,f64)->f64 = function_ref bound_fn33
+		val_5230 : array[10xf64] = builtin [noeffect] array.binary_op(val_5224 : array[10xf64], val_5042 : array[10xf64], val_5229 : function_ref(f64,f64)->f64) 
+		val_5235 : function_ref(f64)->f64 = function_ref bound_fn34
+		val_5236 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_5230 : array[10xf64], val_5235 : function_ref(f64)->f64) 
+		val_5241 : function_ref(f64,f64)->f64 = function_ref bound_fn35
+		val_5242 : array[10xf64] = builtin [noeffect] array.binary_op(val_5002 : array[10xf64], val_5183 : array[10xf64], val_5241 : function_ref(f64,f64)->f64) 
+		val_5247 : function_ref(f64,f64)->f64 = function_ref bound_fn36
+		val_5248 : array[10xf64] = builtin [noeffect] array.binary_op(val_5236 : array[10xf64], val_5022 : array[10xf64], val_5247 : function_ref(f64,f64)->f64) 
+		val_5253 : function_ref(f64,f64)->f64 = function_ref bound_fn37
+		val_5254 : array[10xf64] = builtin [noeffect] array.binary_op(val_5248 : array[10xf64], val_5215 : array[10xf64], val_5253 : function_ref(f64,f64)->f64) 
+		val_5259 : function_ref(f64,f64)->f64 = function_ref bound_fn38
+		val_5260 : array[10xf64] = builtin [noeffect] array.binary_op(val_5242 : array[10xf64], val_5254 : array[10xf64], val_5259 : function_ref(f64,f64)->f64) 
+		val_5265 : function_ref(f64,f64)->f64 = function_ref bound_fn39
+		val_5266 : array[10xf64] = builtin [noeffect] array.binary_op(val_5236 : array[10xf64], val_5022 : array[10xf64], val_5265 : function_ref(f64,f64)->f64) 
+		val_5267 : void =  const None
+		val_5274 : function_ref(f64)->f64 = function_ref bound_fn40
+		val_5275 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_5215 : array[10xf64], val_5274 : function_ref(f64)->f64) 
+		val_5280 : function_ref(f64,f64)->f64 = function_ref bound_fn41
+		val_5281 : array[10xf64] = builtin [noeffect] array.binary_op(val_5266 : array[10xf64], val_5275 : array[10xf64], val_5280 : function_ref(f64,f64)->f64) 
+		val_5282 : void =  const None
+		val_5289 : function_ref(f64)->f64 = function_ref bound_fn42
+		val_5290 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_5183 : array[10xf64], val_5289 : function_ref(f64)->f64) 
+		val_5295 : function_ref(f64,f64)->f64 = function_ref bound_fn43
+		val_5296 : array[10xf64] = builtin [noeffect] array.binary_op(val_5002 : array[10xf64], val_5290 : array[10xf64], val_5295 : function_ref(f64,f64)->f64) 
+		val_5301 : function_ref(f64,f64)->f64 = function_ref bound_fn44
+		val_5302 : array[10xf64] = builtin [noeffect] array.binary_op(val_5281 : array[10xf64], val_5296 : array[10xf64], val_5301 : function_ref(f64,f64)->f64) 
+		val_5303 : py_object = builtin  array.to_python(val_5260 : array[10xf64]) 
+		val_5304 : py_object = py_import builtins
+		val_5305 : py_object = py_get_attr (val_5304 : py_object).str
+		val_5306 : py_object = py_call (val_5305 : py_object)(val_5303 : py_object,)
+		val_5307 : str = builtin  scalar.string.from_python(val_5306 : py_object) 
+		val_5308 : str =  const ''
+		val_5309 : str = builtin  scalar.string.concatenate(val_5308 : str, val_5307 : str) 
+		val_5310 : void = builtin  dbg.print(val_5309 : str) 
+		val_5311 : py_object = builtin  array.to_python(val_5302 : array[10xf64]) 
+		val_5312 : py_object = py_import builtins
+		val_5313 : py_object = py_get_attr (val_5312 : py_object).str
+		val_5314 : py_object = py_call (val_5313 : py_object)(val_5311 : py_object,)
+		val_5315 : str = builtin  scalar.string.from_python(val_5314 : py_object) 
+		val_5316 : str =  const ''
+		val_5317 : str = builtin  scalar.string.concatenate(val_5316 : str, val_5315 : str) 
+		val_5318 : void = builtin  dbg.print(val_5317 : str) 
+		val_5319 : void =  const None
+		return val_5319 : void
+	}
+	func bound_fn3(val_4987 : record[_elt0: int]) -> f64 {
+		val_4988 : int = record_get val_4987 : record[_elt0: int][_elt0]
+		val_4989 : void =  const 0
+		val_4990 : void =  const 0
+		val_4991 : f64 =  const 1.0
+		return val_4991 : f64
+	}
+	func bound_fn4(val_4995 : f64) -> f64 {
+		val_4996 : void =  const 0
+		val_4997 : void =  const 0
+		val_4998 : void =  const 0
+		val_4999 : f64 =  const 4.0
+		val_5000 : f64 = builtin  scalar.float.mul(val_4995 : f64, val_4999 : f64) 
+		return val_5000 : f64
+	}
+	func bound_fn5(val_5007 : record[_elt0: int]) -> f64 {
+		val_5008 : int = record_get val_5007 : record[_elt0: int][_elt0]
+		val_5009 : void =  const 0
+		val_5010 : void =  const 0
+		val_5011 : f64 =  const 1.0
+		return val_5011 : f64
+	}
+	func bound_fn6(val_5015 : f64) -> f64 {
+		val_5016 : void =  const 0
+		val_5017 : void =  const 0
+		val_5018 : void =  const 0
+		val_5019 : f64 =  const 4.0
+		val_5020 : f64 = builtin  scalar.float.mul(val_5015 : f64, val_5019 : f64) 
+		return val_5020 : f64
+	}
+	func bound_fn7(val_5027 : record[_elt0: int]) -> f64 {
+		val_5028 : int = record_get val_5027 : record[_elt0: int][_elt0]
+		val_5029 : void =  const 0
+		val_5030 : void =  const 0
+		val_5031 : f64 =  const 1.0
+		return val_5031 : f64
+	}
+	func bound_fn8(val_5035 : f64) -> f64 {
+		val_5036 : void =  const 0
+		val_5037 : void =  const 0
+		val_5038 : void =  const 0
+		val_5039 : f64 =  const 4.0
+		val_5040 : f64 = builtin  scalar.float.mul(val_5035 : f64, val_5039 : f64) 
+		return val_5040 : f64
+	}
+	func bound_fn9(val_5047 : record[_elt0: int]) -> f64 {
+		val_5048 : int = record_get val_5047 : record[_elt0: int][_elt0]
+		val_5049 : void =  const 0
+		val_5050 : void =  const 0
+		val_5051 : f64 =  const 1.0
+		return val_5051 : f64
+	}
+	func bound_fn10(val_5055 : f64) -> f64 {
+		val_5056 : void =  const 0
+		val_5057 : void =  const 0
+		val_5058 : void =  const 0
+		val_5059 : f64 =  const 4.0
+		val_5060 : f64 = builtin  scalar.float.mul(val_5055 : f64, val_5059 : f64) 
+		return val_5060 : f64
+	}
+	func bound_fn11(val_5067 : record[_elt0: int]) -> f64 {
+		val_5068 : int = record_get val_5067 : record[_elt0: int][_elt0]
+		val_5069 : void =  const 0
+		val_5070 : void =  const 0
+		val_5071 : f64 =  const 1.0
+		return val_5071 : f64
+	}
+	func bound_fn12(val_5075 : f64) -> f64 {
+		val_5076 : void =  const 0
+		val_5077 : void =  const 0
+		val_5078 : void =  const 0
+		val_5079 : f64 =  const 4.0
+		val_5080 : f64 = builtin  scalar.float.mul(val_5075 : f64, val_5079 : f64) 
+		return val_5080 : f64
+	}
+	func bound_fn13(val_5083 : f64,val_5084 : f64) -> f64 {
+		val_5085 : void =  const 0
+		val_5086 : f64 = builtin  scalar.float.mul(val_5083 : f64, val_5084 : f64) 
+		return val_5086 : f64
+	}
+	func bound_fn14(val_5090 : f64) -> f64 {
+		val_5091 : void =  const 0
+		val_5092 : void =  const 0
+		val_5093 : void =  const 0
+		val_5094 : f64 =  const 3.0
+		val_5095 : f64 = builtin  scalar.float.mul(val_5090 : f64, val_5094 : f64) 
+		return val_5095 : f64
+	}
+	func bound_fn15(val_5098 : f64,val_5099 : f64) -> f64 {
+		val_5100 : void =  const 0
+		val_5101 : f64 = builtin  scalar.float.add(val_5098 : f64, val_5099 : f64) 
+		return val_5101 : f64
+	}
+	func bound_fn16(val_5104 : f64) -> f64 {
+		val_5105 : void =  const 0
+		val_5106 : void =  const 0
+		val_5107 : f64 = builtin  scalar.float.sqrt(val_5104 : f64) 
+		return val_5107 : f64
+	}
+	func bound_fn17(val_5110 : f64,val_5111 : f64) -> f64 {
+		val_5112 : void =  const 0
+		val_5113 : f64 = builtin  scalar.float.mul(val_5110 : f64, val_5111 : f64) 
+		return val_5113 : f64
+	}
+	func bound_fn18(val_5116 : f64,val_5117 : f64) -> f64 {
+		val_5118 : void =  const 0
+		val_5119 : f64 = builtin  scalar.float.div(val_5116 : f64, val_5117 : f64) 
+		return val_5119 : f64
+	}
+	func bound_fn19(val_5122 : f64) -> f64 {
+		val_5123 : void =  const 0
+		val_5124 : void =  const 0
+		val_5125 : f64 = builtin  scalar.float.log(val_5122 : f64) 
+		return val_5125 : f64
+	}
+	func bound_fn20(val_5128 : f64,val_5129 : f64) -> f64 {
+		val_5130 : void =  const 0
+		val_5131 : f64 = builtin  scalar.float.mul(val_5128 : f64, val_5129 : f64) 
+		return val_5131 : f64
+	}
+	func bound_fn21(val_5134 : f64,val_5135 : f64) -> f64 {
+		val_5136 : void =  const 0
+		val_5137 : f64 = builtin  scalar.float.add(val_5134 : f64, val_5135 : f64) 
+		return val_5137 : f64
+	}
+	func bound_fn22(val_5140 : f64,val_5141 : f64) -> f64 {
+		val_5142 : void =  const 0
+		val_5143 : f64 = builtin  scalar.float.div(val_5140 : f64, val_5141 : f64) 
+		return val_5143 : f64
+	}
+	func bound_fn23(val_5146 : f64,val_5147 : f64) -> f64 {
+		val_5148 : void =  const 0
+		val_5149 : f64 = builtin  scalar.float.sub(val_5146 : f64, val_5147 : f64) 
+		return val_5149 : f64
+	}
+	func bound_fn24(val_5153 : f64) -> f64 {
+		val_5154 : void =  const 0
+		val_5155 : void =  const 0
+		val_5156 : void =  const 0
+		val_5157 : f64 =  const 0.707
+		val_5158 : f64 = builtin  scalar.float.mul(val_5153 : f64, val_5157 : f64) 
+		return val_5158 : f64
+	}
+	func bound_fn25(val_5161 : f64) -> f64 {
+		val_5162 : void =  const 0
+		val_5163 : f64 = builtin  scalar.float.erf(val_5161 : f64) 
+		return val_5163 : f64
+	}
+	func bound_fn26(val_5167 : f64) -> f64 {
+		val_5168 : void =  const 0
+		val_5169 : void =  const 0
+		val_5170 : void =  const 0
+		val_5171 : f64 =  const 3.0
+		val_5172 : f64 = builtin  scalar.float.mul(val_5171 : f64, val_5167 : f64) 
+		return val_5172 : f64
+	}
+	func bound_fn27(val_5176 : f64) -> f64 {
+		val_5177 : void =  const 0
+		val_5178 : void =  const 0
+		val_5179 : void =  const 0
+		val_5180 : f64 =  const 3.0
+		val_5181 : f64 = builtin  scalar.float.add(val_5180 : f64, val_5176 : f64) 
+		return val_5181 : f64
+	}
+	func bound_fn28(val_5185 : f64) -> f64 {
+		val_5186 : void =  const 0
+		val_5187 : void =  const 0
+		val_5188 : void =  const 0
+		val_5189 : f64 =  const 0.707
+		val_5190 : f64 = builtin  scalar.float.mul(val_5185 : f64, val_5189 : f64) 
+		return val_5190 : f64
+	}
+	func bound_fn29(val_5193 : f64) -> f64 {
+		val_5194 : void =  const 0
+		val_5195 : f64 = builtin  scalar.float.erf(val_5193 : f64) 
+		return val_5195 : f64
+	}
+	func bound_fn30(val_5199 : f64) -> f64 {
+		val_5200 : void =  const 0
+		val_5201 : void =  const 0
+		val_5202 : void =  const 0
+		val_5203 : f64 =  const 3.0
+		val_5204 : f64 = builtin  scalar.float.mul(val_5203 : f64, val_5199 : f64) 
+		return val_5204 : f64
+	}
+	func bound_fn31(val_5208 : f64) -> f64 {
+		val_5209 : void =  const 0
+		val_5210 : void =  const 0
+		val_5211 : void =  const 0
+		val_5212 : f64 =  const 3.0
+		val_5213 : f64 = builtin  scalar.float.add(val_5212 : f64, val_5208 : f64) 
+		return val_5213 : f64
+	}
+	func bound_fn32(val_5217 : f64) -> f64 {
+		val_5218 : void =  const 0
+		val_5219 : void =  const 0
+		val_5220 : void =  const 0
+		val_5221 : f64 =  const 0.0
+		val_5222 : f64 = builtin  scalar.float.sub(val_5221 : f64, val_5217 : f64) 
+		return val_5222 : f64
+	}
+	func bound_fn33(val_5225 : f64,val_5226 : f64) -> f64 {
+		val_5227 : void =  const 0
+		val_5228 : f64 = builtin  scalar.float.mul(val_5225 : f64, val_5226 : f64) 
+		return val_5228 : f64
+	}
+	func bound_fn34(val_5231 : f64) -> f64 {
+		val_5232 : void =  const 0
+		val_5233 : void =  const 0
+		val_5234 : f64 = builtin  scalar.float.exp(val_5231 : f64) 
+		return val_5234 : f64
+	}
+	func bound_fn35(val_5237 : f64,val_5238 : f64) -> f64 {
+		val_5239 : void =  const 0
+		val_5240 : f64 = builtin  scalar.float.mul(val_5237 : f64, val_5238 : f64) 
+		return val_5240 : f64
+	}
+	func bound_fn36(val_5243 : f64,val_5244 : f64) -> f64 {
+		val_5245 : void =  const 0
+		val_5246 : f64 = builtin  scalar.float.mul(val_5243 : f64, val_5244 : f64) 
+		return val_5246 : f64
+	}
+	func bound_fn37(val_5249 : f64,val_5250 : f64) -> f64 {
+		val_5251 : void =  const 0
+		val_5252 : f64 = builtin  scalar.float.mul(val_5249 : f64, val_5250 : f64) 
+		return val_5252 : f64
+	}
+	func bound_fn38(val_5255 : f64,val_5256 : f64) -> f64 {
+		val_5257 : void =  const 0
+		val_5258 : f64 = builtin  scalar.float.sub(val_5255 : f64, val_5256 : f64) 
+		return val_5258 : f64
+	}
+	func bound_fn39(val_5261 : f64,val_5262 : f64) -> f64 {
+		val_5263 : void =  const 0
+		val_5264 : f64 = builtin  scalar.float.mul(val_5261 : f64, val_5262 : f64) 
+		return val_5264 : f64
+	}
+	func bound_fn40(val_5268 : f64) -> f64 {
+		val_5269 : void =  const 0
+		val_5270 : void =  const 0
+		val_5271 : void =  const 0
+		val_5272 : f64 =  const 1.5
+		val_5273 : f64 = builtin  scalar.float.sub(val_5272 : f64, val_5268 : f64) 
+		return val_5273 : f64
+	}
+	func bound_fn41(val_5276 : f64,val_5277 : f64) -> f64 {
+		val_5278 : void =  const 0
+		val_5279 : f64 = builtin  scalar.float.mul(val_5276 : f64, val_5277 : f64) 
+		return val_5279 : f64
+	}
+	func bound_fn42(val_5283 : f64) -> f64 {
+		val_5284 : void =  const 0
+		val_5285 : void =  const 0
+		val_5286 : void =  const 0
+		val_5287 : f64 =  const 1.5
+		val_5288 : f64 = builtin  scalar.float.sub(val_5287 : f64, val_5283 : f64) 
+		return val_5288 : f64
+	}
+	func bound_fn43(val_5291 : f64,val_5292 : f64) -> f64 {
+		val_5293 : void =  const 0
+		val_5294 : f64 = builtin  scalar.float.mul(val_5291 : f64, val_5292 : f64) 
+		return val_5294 : f64
+	}
+	func bound_fn44(val_5297 : f64,val_5298 : f64) -> f64 {
+		val_5299 : void =  const 0
+		val_5300 : f64 = builtin  scalar.float.sub(val_5297 : f64, val_5298 : f64) 
+		return val_5300 : f64
+	}
+}

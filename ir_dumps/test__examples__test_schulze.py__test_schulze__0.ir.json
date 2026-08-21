@@ -1,0 +1,5624 @@
+{
+  "kind": "module",
+  "imports": {},
+  "py_functions": {},
+  "functions": [
+    {
+      "kind": "function",
+      "name": "fn_schulze",
+      "args": [],
+      "res_type": {
+        "kind": "type",
+        "name": "void"
+      },
+      "body": [
+        {
+          "kind": "CallBuiltin",
+          "name": "list.create",
+          "args": [],
+          "result": {
+            "kind": "value",
+            "id": 1954,
+            "type": {
+              "kind": "type",
+              "name": "list",
+              "element_type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": "227AB8KF2FVE  22270 72 3655 273 1 13425 3365 922 15866 18060 7073 19049 19821 ",
+          "result": {
+            "kind": "value",
+            "id": 1955,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.append",
+          "args": [
+            {
+              "kind": "value",
+              "id": 1954,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 1955,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 1956,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": "22DPWE323HPZ  63640 1 65252 62473 2607 56668 63081 13454 8715 378 13425 15353 4166 10796 11443 72 ",
+          "result": {
+            "kind": "value",
+            "id": 1957,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.append",
+          "args": [
+            {
+              "kind": "value",
+              "id": 1954,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 1957,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 1958,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": "236669ZH3P9A  13454 11443 16759 922 65252 3655 3419 10676 5204 13425 43932 378 1 42694 19049 64064 290 4166 ",
+          "result": {
+            "kind": "value",
+            "id": 1959,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.append",
+          "args": [
+            {
+              "kind": "value",
+              "id": 1954,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 1959,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 1960,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": "23B29NMXNQAV  56063 26576 11265 12346 3093 56668 18060 437 11072 12941 51716 63695 33137 15915 12468 63640 1135 34002 47292 61923 378 7073 ",
+          "result": {
+            "kind": "value",
+            "id": 1961,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.append",
+          "args": [
+            {
+              "kind": "value",
+              "id": 1954,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 1961,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 1962,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": "247AZ6WC6FKY  1 11443 378 11729 3419 7059 12393 437 1007 3 2608 967 ",
+          "result": {
+            "kind": "value",
+            "id": 1963,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.append",
+          "args": [
+            {
+              "kind": "value",
+              "id": 1954,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 1963,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 1964,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": "252HTEFP9YJ7  57909 44 16918 17337 25047 12393 17152 13776 12191 54098 23893 922 15866 16916 8790 63695 42694 34981 15074 53472 9876 9812 ",
+          "result": {
+            "kind": "value",
+            "id": 1965,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.append",
+          "args": [
+            {
+              "kind": "value",
+              "id": 1954,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 1965,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 1966,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": "254CTXDVX685  6315 1 58572 273 11443 16403 290 9360 1007 4699 7059 437 13425 22270 ",
+          "result": {
+            "kind": "value",
+            "id": 1967,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.append",
+          "args": [
+            {
+              "kind": "value",
+              "id": 1954,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 1967,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 1968,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": "26H3RZ9QPAXH  56475 19374 903 1343 13415 3419 12184 11265 20623 8715 17152 7073 1 39553 64304 43932 180 19049 63695 1306 54098 25047 ",
+          "result": {
+            "kind": "value",
+            "id": 1969,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.append",
+          "args": [
+            {
+              "kind": "value",
+              "id": 1954,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 1969,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 1970,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": "283QUQQR8HEC  1 11443 61657 15175 1007 31395 44 ",
+          "result": {
+            "kind": "value",
+            "id": 1971,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.append",
+          "args": [
+            {
+              "kind": "value",
+              "id": 1954,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 1971,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 1972,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": "287XCAH8R458  1 11443 1981 3 3365 17591 4166 15915 967 3655 3419 ",
+          "result": {
+            "kind": "value",
+            "id": 1973,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.append",
+          "args": [
+            {
+              "kind": "value",
+              "id": 1954,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 1973,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 1974,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": "28MXV6UBHERV  1 11443 378 15915 4166 3 13425 3655 1007 3419 65252 7059 1981 10676 9951 8715 11729 17591 437 22270 61657 72 ",
+          "result": {
+            "kind": "value",
+            "id": 1975,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.append",
+          "args": [
+            {
+              "kind": "value",
+              "id": 1954,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 1975,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 1976,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": "28RB4DTEY436  17743 1 11443 ",
+          "result": {
+            "kind": "value",
+            "id": 1977,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.append",
+          "args": [
+            {
+              "kind": "value",
+              "id": 1954,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 1977,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 1978,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": "293882MU6J3B  10796 ",
+          "result": {
+            "kind": "value",
+            "id": 1979,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.append",
+          "args": [
+            {
+              "kind": "value",
+              "id": 1954,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 1979,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 1980,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.create",
+          "args": [],
+          "result": {
+            "kind": "value",
+            "id": 1990,
+            "type": {
+              "kind": "type",
+              "name": "list",
+              "element_type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {
+            "val0": {
+              "kind": "value",
+              "id": 1990,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 2015,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "val0": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {},
+          "result": {
+            "kind": "value",
+            "id": 2016,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "loop_fn0",
+          "result": {
+            "kind": "value",
+            "id": 2017,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.iter",
+          "args": [
+            {
+              "kind": "value",
+              "id": 2017,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "record",
+                  "members": {}
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2015,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "val0": {
+                    "kind": "type",
+                    "name": "list",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "string"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2016,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            },
+            {
+              "kind": "value",
+              "id": 1954,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 2018,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.create",
+          "args": [],
+          "result": {
+            "kind": "value",
+            "id": 2023,
+            "type": {
+              "kind": "type",
+              "name": "list",
+              "element_type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {
+            "val0": {
+              "kind": "value",
+              "id": 2023,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "string"
+                  }
+                }
+              }
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 2038,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "val0": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "list",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {},
+          "result": {
+            "kind": "value",
+            "id": 2039,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "loop_fn1",
+          "result": {
+            "kind": "value",
+            "id": 2040,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.iter",
+          "args": [
+            {
+              "kind": "value",
+              "id": 2040,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "record",
+                  "members": {}
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2038,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "val0": {
+                    "kind": "type",
+                    "name": "list",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "list",
+                      "element_type": {
+                        "kind": "type",
+                        "name": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2039,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            },
+            {
+              "kind": "value",
+              "id": 1990,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 2041,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "dict.create",
+          "args": [],
+          "result": {
+            "kind": "value",
+            "id": 2059,
+            "type": {
+              "kind": "type",
+              "name": "dict",
+              "key_type": {
+                "kind": "type",
+                "name": "string"
+              },
+              "val_type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {
+            "val0": {
+              "kind": "value",
+              "id": 2059,
+              "type": {
+                "kind": "type",
+                "name": "dict",
+                "key_type": {
+                  "kind": "type",
+                  "name": "string"
+                },
+                "val_type": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 2094,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "val0": {
+                  "kind": "type",
+                  "name": "dict",
+                  "key_type": {
+                    "kind": "type",
+                    "name": "string"
+                  },
+                  "val_type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {},
+          "result": {
+            "kind": "value",
+            "id": 2095,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "loop_fn4",
+          "result": {
+            "kind": "value",
+            "id": 2096,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.iter",
+          "args": [
+            {
+              "kind": "value",
+              "id": 2096,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "record",
+                  "members": {}
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2094,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "val0": {
+                    "kind": "type",
+                    "name": "dict",
+                    "key_type": {
+                      "kind": "type",
+                      "name": "string"
+                    },
+                    "val_type": {
+                      "kind": "type",
+                      "name": "pyint"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2095,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2023,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "string"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 2097,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {
+            "val0": {
+              "kind": "value",
+              "id": 2059,
+              "type": {
+                "kind": "type",
+                "name": "dict",
+                "key_type": {
+                  "kind": "type",
+                  "name": "string"
+                },
+                "val_type": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 2110,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "val0": {
+                  "kind": "type",
+                  "name": "dict",
+                  "key_type": {
+                    "kind": "type",
+                    "name": "string"
+                  },
+                  "val_type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {},
+          "result": {
+            "kind": "value",
+            "id": 2111,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "loop_fn6",
+          "result": {
+            "kind": "value",
+            "id": 2112,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.create",
+          "args": [],
+          "result": {
+            "kind": "value",
+            "id": 2131,
+            "type": {
+              "kind": "type",
+              "name": "list",
+              "element_type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 2132,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.append",
+          "args": [
+            {
+              "kind": "value",
+              "id": 2131,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2132,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 2133,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {
+            "counter": {
+              "kind": "value",
+              "id": 2131,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            },
+            "loopfn": {
+              "kind": "value",
+              "id": 2112,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "record",
+                  "members": {}
+                }
+              }
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 2134,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "counter": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                },
+                "loopfn": {
+                  "kind": "type",
+                  "name": "function_ref",
+                  "res_type": {
+                    "kind": "type",
+                    "name": "record",
+                    "members": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 2134,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "counter": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                },
+                "loopfn": {
+                  "kind": "type",
+                  "name": "function_ref",
+                  "res_type": {
+                    "kind": "type",
+                    "name": "record",
+                    "members": {}
+                  }
+                }
+              }
+            }
+          },
+          "member": "counter",
+          "result": {
+            "kind": "value",
+            "id": 2135,
+            "type": {
+              "kind": "type",
+              "name": "list",
+              "element_type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          }
+        },
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 2134,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "counter": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                },
+                "loopfn": {
+                  "kind": "type",
+                  "name": "function_ref",
+                  "res_type": {
+                    "kind": "type",
+                    "name": "record",
+                    "members": {}
+                  }
+                }
+              }
+            }
+          },
+          "member": "loopfn",
+          "result": {
+            "kind": "value",
+            "id": 2136,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn0",
+          "result": {
+            "kind": "value",
+            "id": 2137,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            }
+          },
+          "closure": {
+            "kind": "value",
+            "id": 2134,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "counter": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                },
+                "loopfn": {
+                  "kind": "type",
+                  "name": "function_ref",
+                  "res_type": {
+                    "kind": "type",
+                    "name": "record",
+                    "members": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "dict.iter_keys",
+          "args": [
+            {
+              "kind": "value",
+              "id": 2137,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "record",
+                  "members": {}
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2110,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "val0": {
+                    "kind": "type",
+                    "name": "dict",
+                    "key_type": {
+                      "kind": "type",
+                      "name": "string"
+                    },
+                    "val_type": {
+                      "kind": "type",
+                      "name": "pyint"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2111,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2059,
+              "type": {
+                "kind": "type",
+                "name": "dict",
+                "key_type": {
+                  "kind": "type",
+                  "name": "string"
+                },
+                "val_type": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 2138,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "dict.create",
+          "args": [],
+          "result": {
+            "kind": "value",
+            "id": 2142,
+            "type": {
+              "kind": "type",
+              "name": "dict",
+              "key_type": {
+                "kind": "type",
+                "name": "pyint"
+              },
+              "val_type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {
+            "val0": {
+              "kind": "value",
+              "id": 2142,
+              "type": {
+                "kind": "type",
+                "name": "dict",
+                "key_type": {
+                  "kind": "type",
+                  "name": "pyint"
+                },
+                "val_type": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 2155,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "val0": {
+                  "kind": "type",
+                  "name": "dict",
+                  "key_type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  },
+                  "val_type": {
+                    "kind": "type",
+                    "name": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {},
+          "result": {
+            "kind": "value",
+            "id": 2156,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "loop_fn7",
+          "result": {
+            "kind": "value",
+            "id": 2157,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "dict.iter_items",
+          "args": [
+            {
+              "kind": "value",
+              "id": 2157,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "record",
+                  "members": {}
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2155,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "val0": {
+                    "kind": "type",
+                    "name": "dict",
+                    "key_type": {
+                      "kind": "type",
+                      "name": "pyint"
+                    },
+                    "val_type": {
+                      "kind": "type",
+                      "name": "string"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2156,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2059,
+              "type": {
+                "kind": "type",
+                "name": "dict",
+                "key_type": {
+                  "kind": "type",
+                  "name": "string"
+                },
+                "val_type": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 2158,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.create",
+          "args": [],
+          "result": {
+            "kind": "value",
+            "id": 2178,
+            "type": {
+              "kind": "type",
+              "name": "list",
+              "element_type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {
+            "val0": {
+              "kind": "value",
+              "id": 2059,
+              "type": {
+                "kind": "type",
+                "name": "dict",
+                "key_type": {
+                  "kind": "type",
+                  "name": "string"
+                },
+                "val_type": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            },
+            "val1": {
+              "kind": "value",
+              "id": 2178,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 2224,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "val0": {
+                  "kind": "type",
+                  "name": "dict",
+                  "key_type": {
+                    "kind": "type",
+                    "name": "string"
+                  },
+                  "val_type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                },
+                "val1": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "list",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "pyint"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {},
+          "result": {
+            "kind": "value",
+            "id": 2225,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "loop_fn10",
+          "result": {
+            "kind": "value",
+            "id": 2226,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.iter",
+          "args": [
+            {
+              "kind": "value",
+              "id": 2226,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "record",
+                  "members": {}
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2224,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "val0": {
+                    "kind": "type",
+                    "name": "dict",
+                    "key_type": {
+                      "kind": "type",
+                      "name": "string"
+                    },
+                    "val_type": {
+                      "kind": "type",
+                      "name": "pyint"
+                    }
+                  },
+                  "val1": {
+                    "kind": "type",
+                    "name": "list",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "list",
+                      "element_type": {
+                        "kind": "type",
+                        "name": "pyint"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2225,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2023,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "string"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 2227,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "dict.length",
+          "args": [
+            {
+              "kind": "value",
+              "id": 2059,
+              "type": {
+                "kind": "type",
+                "name": "dict",
+                "key_type": {
+                  "kind": "type",
+                  "name": "string"
+                },
+                "val_type": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 2228,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.create",
+          "args": [],
+          "result": {
+            "kind": "value",
+            "id": 2230,
+            "type": {
+              "kind": "type",
+              "name": "list",
+              "element_type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {
+            "val0": {
+              "kind": "value",
+              "id": 2230,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 2241,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "val0": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {},
+          "result": {
+            "kind": "value",
+            "id": 2242,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "loop_fn12",
+          "result": {
+            "kind": "value",
+            "id": 2243,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 2244,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 1,
+          "result": {
+            "kind": "value",
+            "id": 2245,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "range.iter",
+          "args": [
+            {
+              "kind": "value",
+              "id": 2243,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "record",
+                  "members": {}
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2241,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "val0": {
+                    "kind": "type",
+                    "name": "list",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "pyint"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2242,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2244,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2228,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2245,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 2246,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.create",
+          "args": [],
+          "result": {
+            "kind": "value",
+            "id": 2290,
+            "type": {
+              "kind": "type",
+              "name": "list",
+              "element_type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.create",
+          "args": [],
+          "result": {
+            "kind": "value",
+            "id": 2291,
+            "type": {
+              "kind": "type",
+              "name": "list",
+              "element_type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {
+            "val0": {
+              "kind": "value",
+              "id": 2291,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            },
+            "val1": {
+              "kind": "value",
+              "id": 2290,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            },
+            "val2": {
+              "kind": "value",
+              "id": 2230,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 2388,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "val0": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "list",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "pyint"
+                    }
+                  }
+                },
+                "val1": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "list",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "pyint"
+                    }
+                  }
+                },
+                "val2": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {},
+          "result": {
+            "kind": "value",
+            "id": 2389,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "loop_fn17",
+          "result": {
+            "kind": "value",
+            "id": 2390,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 2391,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 1,
+          "result": {
+            "kind": "value",
+            "id": 2392,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "range.iter",
+          "args": [
+            {
+              "kind": "value",
+              "id": 2390,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "record",
+                  "members": {}
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2388,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "val0": {
+                    "kind": "type",
+                    "name": "list",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "list",
+                      "element_type": {
+                        "kind": "type",
+                        "name": "pyint"
+                      }
+                    }
+                  },
+                  "val1": {
+                    "kind": "type",
+                    "name": "list",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "list",
+                      "element_type": {
+                        "kind": "type",
+                        "name": "pyint"
+                      }
+                    }
+                  },
+                  "val2": {
+                    "kind": "type",
+                    "name": "list",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "pyint"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2389,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2391,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2228,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2392,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 2393,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {
+            "val0": {
+              "kind": "value",
+              "id": 2178,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            },
+            "val1": {
+              "kind": "value",
+              "id": 2290,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 2551,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "val0": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "list",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "pyint"
+                    }
+                  }
+                },
+                "val1": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "list",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "pyint"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {},
+          "result": {
+            "kind": "value",
+            "id": 2552,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "loop_fn23",
+          "result": {
+            "kind": "value",
+            "id": 2553,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 2554,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 1,
+          "result": {
+            "kind": "value",
+            "id": 2555,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "range.iter",
+          "args": [
+            {
+              "kind": "value",
+              "id": 2553,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "record",
+                  "members": {}
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2551,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "val0": {
+                    "kind": "type",
+                    "name": "list",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "list",
+                      "element_type": {
+                        "kind": "type",
+                        "name": "pyint"
+                      }
+                    }
+                  },
+                  "val1": {
+                    "kind": "type",
+                    "name": "list",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "list",
+                      "element_type": {
+                        "kind": "type",
+                        "name": "pyint"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2552,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2554,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2228,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2555,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 2556,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {
+            "val0": {
+              "kind": "value",
+              "id": 2291,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            },
+            "val1": {
+              "kind": "value",
+              "id": 2290,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            },
+            "val2": {
+              "kind": "value",
+              "id": 2228,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 2645,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "val0": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "list",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "pyint"
+                    }
+                  }
+                },
+                "val1": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "list",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "pyint"
+                    }
+                  }
+                },
+                "val2": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {},
+          "result": {
+            "kind": "value",
+            "id": 2646,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "loop_fn28",
+          "result": {
+            "kind": "value",
+            "id": 2647,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 2648,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 1,
+          "result": {
+            "kind": "value",
+            "id": 2649,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "range.iter",
+          "args": [
+            {
+              "kind": "value",
+              "id": 2647,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "record",
+                  "members": {}
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2645,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "val0": {
+                    "kind": "type",
+                    "name": "list",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "list",
+                      "element_type": {
+                        "kind": "type",
+                        "name": "pyint"
+                      }
+                    }
+                  },
+                  "val1": {
+                    "kind": "type",
+                    "name": "list",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "list",
+                      "element_type": {
+                        "kind": "type",
+                        "name": "pyint"
+                      }
+                    }
+                  },
+                  "val2": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2646,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2648,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2228,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2649,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 2650,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {
+            "val0": {
+              "kind": "value",
+              "id": 2291,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            },
+            "val1": {
+              "kind": "value",
+              "id": 2228,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 2890,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "val0": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "list",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "pyint"
+                    }
+                  }
+                },
+                "val1": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {},
+          "result": {
+            "kind": "value",
+            "id": 2891,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "loop_fn33",
+          "result": {
+            "kind": "value",
+            "id": 2892,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 2893,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 1,
+          "result": {
+            "kind": "value",
+            "id": 2894,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "range.iter",
+          "args": [
+            {
+              "kind": "value",
+              "id": 2892,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "record",
+                  "members": {}
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2890,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "val0": {
+                    "kind": "type",
+                    "name": "list",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "list",
+                      "element_type": {
+                        "kind": "type",
+                        "name": "pyint"
+                      }
+                    }
+                  },
+                  "val1": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2891,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2893,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2228,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2894,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 2895,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.create",
+          "args": [],
+          "result": {
+            "kind": "value",
+            "id": 2897,
+            "type": {
+              "kind": "type",
+              "name": "list",
+              "element_type": {
+                "kind": "type",
+                "name": "bool"
+              }
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {
+            "val0": {
+              "kind": "value",
+              "id": 2897,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "bool"
+                }
+              }
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 2908,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "val0": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "bool"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {},
+          "result": {
+            "kind": "value",
+            "id": 2909,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "loop_fn37",
+          "result": {
+            "kind": "value",
+            "id": 2910,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 2911,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 1,
+          "result": {
+            "kind": "value",
+            "id": 2912,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "range.iter",
+          "args": [
+            {
+              "kind": "value",
+              "id": 2910,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "record",
+                  "members": {}
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2908,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "val0": {
+                    "kind": "type",
+                    "name": "list",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "bool"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2909,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2911,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2228,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2912,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 2913,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.create",
+          "args": [],
+          "result": {
+            "kind": "value",
+            "id": 3067,
+            "type": {
+              "kind": "type",
+              "name": "list",
+              "element_type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {
+            "val0": {
+              "kind": "value",
+              "id": 3067,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            },
+            "val1": {
+              "kind": "value",
+              "id": 2897,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "bool"
+                }
+              }
+            },
+            "val2": {
+              "kind": "value",
+              "id": 2291,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            },
+            "val3": {
+              "kind": "value",
+              "id": 2228,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 3287,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "val0": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                },
+                "val1": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "bool"
+                  }
+                },
+                "val2": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "list",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "pyint"
+                    }
+                  }
+                },
+                "val3": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {},
+          "result": {
+            "kind": "value",
+            "id": 3288,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "loop_fn45",
+          "result": {
+            "kind": "value",
+            "id": 3289,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "while_cond_fn45",
+          "result": {
+            "kind": "value",
+            "id": 3290,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "bool"
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "while.iter",
+          "args": [
+            {
+              "kind": "value",
+              "id": 3290,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "bool"
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 3289,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "record",
+                  "members": {}
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 3287,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "val0": {
+                    "kind": "type",
+                    "name": "list",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "pyint"
+                    }
+                  },
+                  "val1": {
+                    "kind": "type",
+                    "name": "list",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "bool"
+                    }
+                  },
+                  "val2": {
+                    "kind": "type",
+                    "name": "list",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "list",
+                      "element_type": {
+                        "kind": "type",
+                        "name": "pyint"
+                      }
+                    }
+                  },
+                  "val3": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 3288,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 3291,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.create",
+          "args": [],
+          "result": {
+            "kind": "value",
+            "id": 3294,
+            "type": {
+              "kind": "type",
+              "name": "list",
+              "element_type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {
+            "val0": {
+              "kind": "value",
+              "id": 2142,
+              "type": {
+                "kind": "type",
+                "name": "dict",
+                "key_type": {
+                  "kind": "type",
+                  "name": "pyint"
+                },
+                "val_type": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            },
+            "val1": {
+              "kind": "value",
+              "id": 3294,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 3306,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "val0": {
+                  "kind": "type",
+                  "name": "dict",
+                  "key_type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  },
+                  "val_type": {
+                    "kind": "type",
+                    "name": "string"
+                  }
+                },
+                "val1": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {},
+          "result": {
+            "kind": "value",
+            "id": 3307,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "loop_fn49",
+          "result": {
+            "kind": "value",
+            "id": 3308,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.iter",
+          "args": [
+            {
+              "kind": "value",
+              "id": 3308,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "record",
+                  "members": {}
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 3306,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "val0": {
+                    "kind": "type",
+                    "name": "dict",
+                    "key_type": {
+                      "kind": "type",
+                      "name": "pyint"
+                    },
+                    "val_type": {
+                      "kind": "type",
+                      "name": "string"
+                    }
+                  },
+                  "val1": {
+                    "kind": "type",
+                    "name": "list",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "string"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 3307,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            },
+            {
+              "kind": "value",
+              "id": 3067,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 3309,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": true,
+          "result": {
+            "kind": "value",
+            "id": 3310,
+            "type": {
+              "kind": "type",
+              "name": "bool"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": "",
+          "result": {
+            "kind": "value",
+            "id": 3311,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": ",",
+          "result": {
+            "kind": "value",
+            "id": 3330,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {
+            "val0": {
+              "kind": "value",
+              "id": 3330,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 3331,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "val0": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {
+            "val0": {
+              "kind": "value",
+              "id": 3310,
+              "type": {
+                "kind": "type",
+                "name": "bool"
+              }
+            },
+            "val1": {
+              "kind": "value",
+              "id": 3311,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 3332,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "val0": {
+                  "kind": "type",
+                  "name": "bool"
+                },
+                "val1": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "loop_fn50",
+          "result": {
+            "kind": "value",
+            "id": 3333,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "val0": {
+                    "kind": "type",
+                    "name": "bool"
+                  },
+                  "val1": {
+                    "kind": "type",
+                    "name": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.iter",
+          "args": [
+            {
+              "kind": "value",
+              "id": 3333,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "record",
+                  "members": {
+                    "val0": {
+                      "kind": "type",
+                      "name": "bool"
+                    },
+                    "val1": {
+                      "kind": "type",
+                      "name": "string"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 3331,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "val0": {
+                    "kind": "type",
+                    "name": "string"
+                  }
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 3332,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "val0": {
+                    "kind": "type",
+                    "name": "bool"
+                  },
+                  "val1": {
+                    "kind": "type",
+                    "name": "string"
+                  }
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 3294,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 3334,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "val0": {
+                  "kind": "type",
+                  "name": "bool"
+                },
+                "val1": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 3334,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "val0": {
+                  "kind": "type",
+                  "name": "bool"
+                },
+                "val1": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            }
+          },
+          "member": "val0",
+          "result": {
+            "kind": "value",
+            "id": 3335,
+            "type": {
+              "kind": "type",
+              "name": "bool"
+            }
+          }
+        },
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 3334,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "val0": {
+                  "kind": "type",
+                  "name": "bool"
+                },
+                "val1": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            }
+          },
+          "member": "val1",
+          "result": {
+            "kind": "value",
+            "id": 3336,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": "",
+          "result": {
+            "kind": "value",
+            "id": 3337,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.string.concatenate",
+          "args": [
+            {
+              "kind": "value",
+              "id": 3337,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 3336,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 3338,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "dbg.print",
+          "args": [
+            {
+              "kind": "value",
+              "id": 3338,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 3339,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": null,
+          "result": {
+            "kind": "value",
+            "id": 3340,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 3340,
+              "type": {
+                "kind": "type",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "loop_fn0",
+      "args": [
+        {
+          "kind": "value",
+          "id": 2001,
+          "type": {
+            "kind": "type",
+            "name": "record",
+            "members": {
+              "val0": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "value",
+          "id": 2002,
+          "type": {
+            "kind": "type",
+            "name": "record",
+            "members": {}
+          }
+        },
+        {
+          "kind": "value",
+          "id": 2003,
+          "type": {
+            "kind": "type",
+            "name": "string"
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "record",
+        "members": {}
+      },
+      "body": [
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 2001,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "val0": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "string"
+                  }
+                }
+              }
+            }
+          },
+          "member": "val0",
+          "result": {
+            "kind": "value",
+            "id": 2004,
+            "type": {
+              "kind": "type",
+              "name": "list",
+              "element_type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.string.length",
+          "args": [
+            {
+              "kind": "value",
+              "id": 2003,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 2005,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 2006,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.int.compare.gte",
+          "args": [
+            {
+              "kind": "value",
+              "id": 2005,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2006,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 2007,
+            "type": {
+              "kind": "type",
+              "name": "bool"
+            }
+          }
+        },
+        {
+          "kind": "IfElse",
+          "cond": {
+            "kind": "value",
+            "id": 2007,
+            "type": {
+              "kind": "type",
+              "name": "bool"
+            }
+          },
+          "results": [
+            {
+              "kind": "value",
+              "id": 2009,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "ifBody": [
+            {
+              "kind": "Yield",
+              "values": [
+                {
+                  "kind": "value",
+                  "id": 2005,
+                  "type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              ]
+            }
+          ],
+          "elseBody": [
+            {
+              "kind": "CallBuiltin",
+              "name": "scalar.int.add",
+              "args": [
+                {
+                  "kind": "value",
+                  "id": 2005,
+                  "type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                },
+                {
+                  "kind": "value",
+                  "id": 2005,
+                  "type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              ],
+              "result": {
+                "kind": "value",
+                "id": 2008,
+                "type": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            },
+            {
+              "kind": "Yield",
+              "values": [
+                {
+                  "kind": "value",
+                  "id": 2008,
+                  "type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "Constant",
+          "value": 14,
+          "result": {
+            "kind": "value",
+            "id": 2010,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.string.substr",
+          "args": [
+            {
+              "kind": "value",
+              "id": 2003,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2010,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2009,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 2011,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.string.rstrip",
+          "args": [
+            {
+              "kind": "value",
+              "id": 2011,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 2012,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.append",
+          "args": [
+            {
+              "kind": "value",
+              "id": 2004,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2012,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 2013,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {},
+          "result": {
+            "kind": "value",
+            "id": 2014,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 2014,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "loop_fn1",
+      "args": [
+        {
+          "kind": "value",
+          "id": 2029,
+          "type": {
+            "kind": "type",
+            "name": "record",
+            "members": {
+              "val0": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "value",
+          "id": 2030,
+          "type": {
+            "kind": "type",
+            "name": "record",
+            "members": {}
+          }
+        },
+        {
+          "kind": "value",
+          "id": 2031,
+          "type": {
+            "kind": "type",
+            "name": "string"
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "record",
+        "members": {}
+      },
+      "body": [
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 2029,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "val0": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "list",
+                    "element_type": {
+                      "kind": "type",
+                      "name": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "member": "val0",
+          "result": {
+            "kind": "value",
+            "id": 2032,
+            "type": {
+              "kind": "type",
+              "name": "list",
+              "element_type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": " ",
+          "result": {
+            "kind": "value",
+            "id": 2033,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": -1,
+          "result": {
+            "kind": "value",
+            "id": 2034,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.string.split",
+          "args": [
+            {
+              "kind": "value",
+              "id": 2031,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2033,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2034,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 2035,
+            "type": {
+              "kind": "type",
+              "name": "list",
+              "element_type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.append",
+          "args": [
+            {
+              "kind": "value",
+              "id": 2032,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "string"
+                  }
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2035,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 2036,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {},
+          "result": {
+            "kind": "value",
+            "id": 2037,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 2037,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "loop_fn4",
+      "args": [
+        {
+          "kind": "value",
+          "id": 2075,
+          "type": {
+            "kind": "type",
+            "name": "record",
+            "members": {
+              "val0": {
+                "kind": "type",
+                "name": "dict",
+                "key_type": {
+                  "kind": "type",
+                  "name": "string"
+                },
+                "val_type": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "value",
+          "id": 2076,
+          "type": {
+            "kind": "type",
+            "name": "record",
+            "members": {}
+          }
+        },
+        {
+          "kind": "value",
+          "id": 2077,
+          "type": {
+            "kind": "type",
+            "name": "list",
+            "element_type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "record",
+        "members": {}
+      },
+      "body": [
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 2075,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "val0": {
+                  "kind": "type",
+                  "name": "dict",
+                  "key_type": {
+                    "kind": "type",
+                    "name": "string"
+                  },
+                  "val_type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          },
+          "member": "val0",
+          "result": {
+            "kind": "value",
+            "id": 2078,
+            "type": {
+              "kind": "type",
+              "name": "dict",
+              "key_type": {
+                "kind": "type",
+                "name": "string"
+              },
+              "val_type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {
+            "val0": {
+              "kind": "value",
+              "id": 2078,
+              "type": {
+                "kind": "type",
+                "name": "dict",
+                "key_type": {
+                  "kind": "type",
+                  "name": "string"
+                },
+                "val_type": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 2089,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "val0": {
+                  "kind": "type",
+                  "name": "dict",
+                  "key_type": {
+                    "kind": "type",
+                    "name": "string"
+                  },
+                  "val_type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {},
+          "result": {
+            "kind": "value",
+            "id": 2090,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "loop_fn5",
+          "result": {
+            "kind": "value",
+            "id": 2091,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.iter",
+          "args": [
+            {
+              "kind": "value",
+              "id": 2091,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "record",
+                  "members": {}
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2089,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "val0": {
+                    "kind": "type",
+                    "name": "dict",
+                    "key_type": {
+                      "kind": "type",
+                      "name": "string"
+                    },
+                    "val_type": {
+                      "kind": "type",
+                      "name": "pyint"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2090,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2077,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 2092,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {},
+          "result": {
+            "kind": "value",
+            "id": 2093,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 2093,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "loop_fn5",
+      "args": [
+        {
+          "kind": "value",
+          "id": 2082,
+          "type": {
+            "kind": "type",
+            "name": "record",
+            "members": {
+              "val0": {
+                "kind": "type",
+                "name": "dict",
+                "key_type": {
+                  "kind": "type",
+                  "name": "string"
+                },
+                "val_type": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "value",
+          "id": 2083,
+          "type": {
+            "kind": "type",
+            "name": "record",
+            "members": {}
+          }
+        },
+        {
+          "kind": "value",
+          "id": 2084,
+          "type": {
+            "kind": "type",
+            "name": "string"
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "record",
+        "members": {}
+      },
+      "body": [
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 2082,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "val0": {
+                  "kind": "type",
+                  "name": "dict",
+                  "key_type": {
+                    "kind": "type",
+                    "name": "string"
+                  },
+                  "val_type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          },
+          "member": "val0",
+          "result": {
+            "kind": "value",
+            "id": 2085,
+            "type": {
+              "kind": "type",
+              "name": "dict",
+              "key_type": {
+                "kind": "type",
+                "name": "string"
+              },
+              "val_type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 1,
+          "result": {
+            "kind": "value",
+            "id": 2086,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "dict.set",
+          "args": [
+            {
+              "kind": "value",
+              "id": 2085,
+              "type": {
+                "kind": "type",
+                "name": "dict",
+                "key_type": {
+                  "kind": "type",
+                  "name": "string"
+                },
+                "val_type": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2084,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2086,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 2087,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {},
+          "result": {
+            "kind": "value",
+            "id": 2088,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 2088,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "loop_fn6",
+      "args": [
+        {
+          "kind": "value",
+          "id": 2102,
+          "type": {
+            "kind": "type",
+            "name": "record",
+            "members": {
+              "val0": {
+                "kind": "type",
+                "name": "dict",
+                "key_type": {
+                  "kind": "type",
+                  "name": "string"
+                },
+                "val_type": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "value",
+          "id": 2103,
+          "type": {
+            "kind": "type",
+            "name": "record",
+            "members": {}
+          }
+        },
+        {
+          "kind": "value",
+          "id": 2104,
+          "type": {
+            "kind": "type",
+            "name": "record",
+            "members": {
+              "_elt0": {
+                "kind": "type",
+                "name": "pyint"
+              },
+              "_elt1": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "record",
+        "members": {}
+      },
+      "body": [
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 2102,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "val0": {
+                  "kind": "type",
+                  "name": "dict",
+                  "key_type": {
+                    "kind": "type",
+                    "name": "string"
+                  },
+                  "val_type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          },
+          "member": "val0",
+          "result": {
+            "kind": "value",
+            "id": 2105,
+            "type": {
+              "kind": "type",
+              "name": "dict",
+              "key_type": {
+                "kind": "type",
+                "name": "string"
+              },
+              "val_type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          }
+        },
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 2104,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "pyint"
+                },
+                "_elt1": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            }
+          },
+          "member": "_elt0",
+          "result": {
+            "kind": "value",
+            "id": 2106,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 2104,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "pyint"
+                },
+                "_elt1": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            }
+          },
+          "member": "_elt1",
+          "result": {
+            "kind": "value",
+            "id": 2107,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "dict.set",
+          "args": [
+            {
+              "kind": "value",
+              "id": 2105,
+              "type": {
+                "kind": "type",
+                "name": "dict",
+                "key_type": {
+                  "kind": "type",
+                  "name": "string"
+                },
+                "val_type": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2107,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2106,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 2108,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {},
+          "result": {
+            "kind": "value",
+            "id": 2109,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {}
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 2109,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn0",
+      "args": [
+        {
+          "kind": "value",
+          "id": 2113,
+          "type": {
+            "kind": "type",
+            "name": "record",
+            "members": {
+              "val0": {
+                "kind": "type",
+                "name": "dict",
+                "key_type": {
+                  "kind": "type",
+                  "name": "string"
+                },
+                "val_type": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "value",
+          "id": 2114,
+          "type": {
+            "kind": "type",
+            "name": "record",
+            "members": {}
+          }
+        },
+        {
+          "kind": "value",
+          "id": 2115,
+          "type": {
+            "kind": "type",
+            "name": "string"
+          }
+        },
+        {
+          "kind": "value",
+          "id": 2116,
+          "type": {
+            "kind": "type",
+            "name": "record",
+            "members": {
+              "counter": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              },
+              "loopfn": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "record",
+                  "members": {}
+                }
+              }
+            }
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "record",
+        "members": {}
+      },
+      "body": [
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 2116,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "counter": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                },
+                "loopfn": {
+                  "kind": "type",
+                  "name": "function_ref",
+                  "res_type": {
+                    "kind": "type",
+                    "name": "record",
+                    "members": {}
+                  }
+                }
+              }
+            }
+          },
+          "member": "counter",
+          "result": {
+            "kind": "value",
+            "id": 2117,
+            "type": {
+              "kind": "type",
+              "name": "list",
+              "element_type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          }
+        },
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 2116,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "counter": {
+                  "kind": "type",
+                  "name": "list",
+                  "element_type": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                },
+                "loopfn": {
+                  "kind": "type",
+                  "name": "function_ref",
+                  "res_type": {
+                    "kind": "type",
+                    "name": "record",
+                    "members": {}
+                  }
+                }
+              }
+            }
+          },
+          "member": "loopfn",
+          "result": {
+            "kind": "value",
+            "id": 2118,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "record",
+                "members": {}
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 2119,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "list.at",
+          "args": [
+            {
+              "kind": "value",
+              "id": 2117,
+              "type": {
+                "kind": "type",
+                "name": "list",
+                "element_type": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 2119,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 2120,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {
+            "_elt0": {
+              "kind": "value",
+              "id": 2120,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            },
+            "_elt1": {
+              "kind": "value",
+              "id": 2115,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 2121,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "pyint"
+                },
+                "_elt1": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 2121,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "pyint"
+                },
+                "_elt1": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            }
+          },
+          "member": "_elt0",
+          "result": {
+            "kind": "value",
+            "id": 2122,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 2121,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "pyint"
+                },
+                "_elt1": {
+                  "kind": "type",
+                  "name": "string"
+                }
+              }
+            }
+          },
+          "member": "_elt1",
+          "result": {
+            "kind": "value",
+            "id": 2123,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "Call",
+          "fnref": 

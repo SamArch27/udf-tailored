@@ -1,0 +1,19 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_if() -> void {
+		val_16237 : str =  const 't'
+		val_16238 : void = builtin  dbg.print(val_16237 : str) 
+		val_16239 : str =  const 'True'
+		val_16240 : void = builtin  dbg.print(val_16239 : str) 
+		val_16241 : str =  const 'f'
+		val_16242 : void = builtin  dbg.print(val_16241 : str) 
+		val_16243 : str =  const 'False'
+		val_16244 : void = builtin  dbg.print(val_16243 : str) 
+		val_16245 : void =  const None
+		return val_16245 : void
+	}
+}

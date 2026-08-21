@@ -1,0 +1,17 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_concrete_list() -> void {
+		val_16563 : str =  const '1'
+		val_16564 : void = builtin  dbg.print(val_16563 : str) 
+		val_16565 : str =  const '2'
+		val_16566 : void = builtin  dbg.print(val_16565 : str) 
+		val_16567 : str =  const '3'
+		val_16568 : void = builtin  dbg.print(val_16567 : str) 
+		val_16569 : void =  const None
+		return val_16569 : void
+	}
+}

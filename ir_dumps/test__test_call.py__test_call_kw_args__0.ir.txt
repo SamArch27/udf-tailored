@@ -1,0 +1,19 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_call_kw_args() -> void {
+		val_15306 : str =  const '---------------'
+		val_15307 : void = builtin  dbg.print(val_15306 : str) 
+		val_15308 : str =  const '0'
+		val_15309 : void = builtin  dbg.print(val_15308 : str) 
+		val_15310 : str =  const '1'
+		val_15311 : void = builtin  dbg.print(val_15310 : str) 
+		val_15312 : str =  const '2'
+		val_15313 : void = builtin  dbg.print(val_15312 : str) 
+		val_15314 : void =  const None
+		return val_15314 : void
+	}
+}

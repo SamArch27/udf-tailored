@@ -1,0 +1,16 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_none() -> void {
+		val_18010 : str =  const 'None'
+		val_18011 : void = builtin  dbg.print(val_18010 : str) 
+		val_18012 : void =  const None
+		val_18013 : str =  const 'None'
+		val_18014 : void = builtin  dbg.print(val_18013 : str) 
+		val_18015 : void =  const None
+		return val_18015 : void
+	}
+}

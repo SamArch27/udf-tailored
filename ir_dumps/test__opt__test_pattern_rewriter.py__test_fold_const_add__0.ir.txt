@@ -1,0 +1,20 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_sub() -> void {
+		val_10493 : int =  const 6
+		val_10494 : int =  const 2
+		val_10495 : int = builtin  scalar.int.sub(val_10493 : int, val_10494 : int) 
+		val_10496 : int =  const 3
+		val_10497 : int = builtin  scalar.int.sub(val_10495 : int, val_10496 : int) 
+		val_10498 : str = builtin  scalar.int.to_string(val_10497 : int) 
+		val_10499 : str =  const ''
+		val_10500 : str = builtin  scalar.string.concatenate(val_10499 : str, val_10498 : str) 
+		val_10501 : void = builtin  dbg.print(val_10500 : str) 
+		val_10502 : void =  const None
+		return val_10502 : void
+	}
+}

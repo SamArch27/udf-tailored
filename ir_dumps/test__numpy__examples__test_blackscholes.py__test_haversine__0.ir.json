@@ -1,0 +1,8079 @@
+{
+  "kind": "module",
+  "imports": {},
+  "py_functions": {},
+  "functions": [
+    {
+      "kind": "function",
+      "name": "run_blackscholes",
+      "args": [],
+      "res_type": {
+        "kind": "type",
+        "name": "void"
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 10,
+          "result": {
+            "kind": "value",
+            "id": 4983,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {
+            "_elt0": {
+              "kind": "value",
+              "id": 4983,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 4984,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 4984,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          },
+          "member": "_elt0",
+          "result": {
+            "kind": "value",
+            "id": 4985,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.create_empty",
+          "args": [
+            {
+              "kind": "value",
+              "id": 4984,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "_elt0": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 4986,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn3",
+          "result": {
+            "kind": "value",
+            "id": 4992,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.fill",
+          "args": [
+            {
+              "kind": "value",
+              "id": 4986,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 4992,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 4993,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": null,
+          "result": {
+            "kind": "value",
+            "id": 4994,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn4",
+          "result": {
+            "kind": "value",
+            "id": 5001,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.apply_scalar",
+          "args": [
+            {
+              "kind": "value",
+              "id": 4986,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5001,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5002,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 10,
+          "result": {
+            "kind": "value",
+            "id": 5003,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {
+            "_elt0": {
+              "kind": "value",
+              "id": 5003,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 5004,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 5004,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          },
+          "member": "_elt0",
+          "result": {
+            "kind": "value",
+            "id": 5005,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.create_empty",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5004,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "_elt0": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5006,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn5",
+          "result": {
+            "kind": "value",
+            "id": 5012,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.fill",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5006,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5012,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5013,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": null,
+          "result": {
+            "kind": "value",
+            "id": 5014,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn6",
+          "result": {
+            "kind": "value",
+            "id": 5021,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.apply_scalar",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5006,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5021,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5022,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 10,
+          "result": {
+            "kind": "value",
+            "id": 5023,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {
+            "_elt0": {
+              "kind": "value",
+              "id": 5023,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 5024,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 5024,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          },
+          "member": "_elt0",
+          "result": {
+            "kind": "value",
+            "id": 5025,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.create_empty",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5024,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "_elt0": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5026,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn7",
+          "result": {
+            "kind": "value",
+            "id": 5032,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.fill",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5026,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5032,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5033,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": null,
+          "result": {
+            "kind": "value",
+            "id": 5034,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn8",
+          "result": {
+            "kind": "value",
+            "id": 5041,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.apply_scalar",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5026,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5041,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5042,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 10,
+          "result": {
+            "kind": "value",
+            "id": 5043,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {
+            "_elt0": {
+              "kind": "value",
+              "id": 5043,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 5044,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 5044,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          },
+          "member": "_elt0",
+          "result": {
+            "kind": "value",
+            "id": 5045,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.create_empty",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5044,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "_elt0": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5046,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn9",
+          "result": {
+            "kind": "value",
+            "id": 5052,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.fill",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5046,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5052,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5053,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": null,
+          "result": {
+            "kind": "value",
+            "id": 5054,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn10",
+          "result": {
+            "kind": "value",
+            "id": 5061,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.apply_scalar",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5046,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5061,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5062,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 10,
+          "result": {
+            "kind": "value",
+            "id": 5063,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "MakeRecord",
+          "values": {
+            "_elt0": {
+              "kind": "value",
+              "id": 5063,
+              "type": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 5064,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 5064,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          },
+          "member": "_elt0",
+          "result": {
+            "kind": "value",
+            "id": 5065,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.create_empty",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5064,
+              "type": {
+                "kind": "type",
+                "name": "record",
+                "members": {
+                  "_elt0": {
+                    "kind": "type",
+                    "name": "pyint"
+                  }
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5066,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn11",
+          "result": {
+            "kind": "value",
+            "id": 5072,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.fill",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5066,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5072,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5073,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": null,
+          "result": {
+            "kind": "value",
+            "id": 5074,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn12",
+          "result": {
+            "kind": "value",
+            "id": 5081,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.apply_scalar",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5066,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5081,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5082,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn13",
+          "result": {
+            "kind": "value",
+            "id": 5087,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.binary_op",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5082,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5082,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5087,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5088,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": null,
+          "result": {
+            "kind": "value",
+            "id": 5089,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn14",
+          "result": {
+            "kind": "value",
+            "id": 5096,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.apply_scalar",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5088,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5096,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5097,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn15",
+          "result": {
+            "kind": "value",
+            "id": 5102,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.binary_op",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5062,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5097,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5102,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5103,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn16",
+          "result": {
+            "kind": "value",
+            "id": 5108,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.apply_scalar",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5042,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5108,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5109,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn17",
+          "result": {
+            "kind": "value",
+            "id": 5114,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.binary_op",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5082,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5109,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5114,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5115,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn18",
+          "result": {
+            "kind": "value",
+            "id": 5120,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.binary_op",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5002,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5022,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5120,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5121,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn19",
+          "result": {
+            "kind": "value",
+            "id": 5126,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.apply_scalar",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5121,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5126,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5127,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn20",
+          "result": {
+            "kind": "value",
+            "id": 5132,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.binary_op",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5103,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5042,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5132,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5133,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn21",
+          "result": {
+            "kind": "value",
+            "id": 5138,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.binary_op",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5127,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5133,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5138,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5139,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn22",
+          "result": {
+            "kind": "value",
+            "id": 5144,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.binary_op",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5139,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5115,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5144,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5145,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn23",
+          "result": {
+            "kind": "value",
+            "id": 5150,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.binary_op",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5145,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5115,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5150,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5151,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": null,
+          "result": {
+            "kind": "value",
+            "id": 5152,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn24",
+          "result": {
+            "kind": "value",
+            "id": 5159,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.apply_scalar",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5145,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5159,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5160,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn25",
+          "result": {
+            "kind": "value",
+            "id": 5164,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.apply_scalar",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5160,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5164,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5165,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": null,
+          "result": {
+            "kind": "value",
+            "id": 5166,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn26",
+          "result": {
+            "kind": "value",
+            "id": 5173,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.apply_scalar",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5165,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5173,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5174,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": null,
+          "result": {
+            "kind": "value",
+            "id": 5175,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn27",
+          "result": {
+            "kind": "value",
+            "id": 5182,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.apply_scalar",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5174,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5182,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5183,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": null,
+          "result": {
+            "kind": "value",
+            "id": 5184,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn28",
+          "result": {
+            "kind": "value",
+            "id": 5191,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.apply_scalar",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5151,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5191,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5192,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn29",
+          "result": {
+            "kind": "value",
+            "id": 5196,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.apply_scalar",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5192,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5196,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5197,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": null,
+          "result": {
+            "kind": "value",
+            "id": 5198,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn30",
+          "result": {
+            "kind": "value",
+            "id": 5205,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.apply_scalar",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5197,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5205,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5206,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": null,
+          "result": {
+            "kind": "value",
+            "id": 5207,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn31",
+          "result": {
+            "kind": "value",
+            "id": 5214,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.apply_scalar",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5206,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5214,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5215,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": null,
+          "result": {
+            "kind": "value",
+            "id": 5216,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn32",
+          "result": {
+            "kind": "value",
+            "id": 5223,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.apply_scalar",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5062,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5223,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5224,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn33",
+          "result": {
+            "kind": "value",
+            "id": 5229,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.binary_op",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5224,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5042,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5229,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5230,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn34",
+          "result": {
+            "kind": "value",
+            "id": 5235,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.apply_scalar",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5230,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5235,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5236,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn35",
+          "result": {
+            "kind": "value",
+            "id": 5241,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.binary_op",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5002,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5183,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5241,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5242,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn36",
+          "result": {
+            "kind": "value",
+            "id": 5247,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.binary_op",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5236,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5022,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5247,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5248,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn37",
+          "result": {
+            "kind": "value",
+            "id": 5253,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.binary_op",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5248,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5215,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5253,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5254,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn38",
+          "result": {
+            "kind": "value",
+            "id": 5259,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.binary_op",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5242,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5254,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5259,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5260,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn39",
+          "result": {
+            "kind": "value",
+            "id": 5265,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.binary_op",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5236,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5022,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5265,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5266,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": null,
+          "result": {
+            "kind": "value",
+            "id": 5267,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn40",
+          "result": {
+            "kind": "value",
+            "id": 5274,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.apply_scalar",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5215,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5274,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5275,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn41",
+          "result": {
+            "kind": "value",
+            "id": 5280,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.binary_op",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5266,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5275,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5280,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5281,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": null,
+          "result": {
+            "kind": "value",
+            "id": 5282,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn42",
+          "result": {
+            "kind": "value",
+            "id": 5289,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.apply_scalar",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5183,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5289,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5290,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn43",
+          "result": {
+            "kind": "value",
+            "id": 5295,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.binary_op",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5002,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5290,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5295,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5296,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "FunctionRef",
+          "name": "bound_fn44",
+          "result": {
+            "kind": "value",
+            "id": 5301,
+            "type": {
+              "kind": "type",
+              "name": "function_ref",
+              "res_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.binary_op",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5281,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5296,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5301,
+              "type": {
+                "kind": "type",
+                "name": "function_ref",
+                "res_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5302,
+            "type": {
+              "kind": "type",
+              "name": "array",
+              "element_type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.to_python",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5260,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5303,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "PyImport",
+          "name": "builtins",
+          "result": {
+            "kind": "value",
+            "id": 5304,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "PyGetAttr",
+          "name": "str",
+          "on": {
+            "kind": "value",
+            "id": 5304,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 5305,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "PyCall2",
+          "callable": {
+            "kind": "value",
+            "id": 5305,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          },
+          "args": [
+            {
+              "kind": "value",
+              "id": 5303,
+              "type": {
+                "kind": "type",
+                "name": "py_object"
+              }
+            }
+          ],
+          "kw_args": [],
+          "result": {
+            "kind": "value",
+            "id": 5306,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.string.from_python",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5306,
+              "type": {
+                "kind": "type",
+                "name": "py_object"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5307,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": "",
+          "result": {
+            "kind": "value",
+            "id": 5308,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.string.concatenate",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5308,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5307,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5309,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "dbg.print",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5309,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5310,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "array.to_python",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5302,
+              "type": {
+                "kind": "type",
+                "name": "array",
+                "element_type": {
+                  "kind": "type",
+                  "name": "float",
+                  "width": 64
+                }
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5311,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "PyImport",
+          "name": "builtins",
+          "result": {
+            "kind": "value",
+            "id": 5312,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "PyGetAttr",
+          "name": "str",
+          "on": {
+            "kind": "value",
+            "id": 5312,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          },
+          "result": {
+            "kind": "value",
+            "id": 5313,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "PyCall2",
+          "callable": {
+            "kind": "value",
+            "id": 5313,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          },
+          "args": [
+            {
+              "kind": "value",
+              "id": 5311,
+              "type": {
+                "kind": "type",
+                "name": "py_object"
+              }
+            }
+          ],
+          "kw_args": [],
+          "result": {
+            "kind": "value",
+            "id": 5314,
+            "type": {
+              "kind": "type",
+              "name": "py_object"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.string.from_python",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5314,
+              "type": {
+                "kind": "type",
+                "name": "py_object"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5315,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": "",
+          "result": {
+            "kind": "value",
+            "id": 5316,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.string.concatenate",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5316,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5315,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5317,
+            "type": {
+              "kind": "type",
+              "name": "string"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "dbg.print",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5317,
+              "type": {
+                "kind": "type",
+                "name": "string"
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5318,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": null,
+          "result": {
+            "kind": "value",
+            "id": 5319,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5319,
+              "type": {
+                "kind": "type",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn3",
+      "args": [
+        {
+          "kind": "value",
+          "id": 4987,
+          "type": {
+            "kind": "type",
+            "name": "record",
+            "members": {
+              "_elt0": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 4987,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          },
+          "member": "_elt0",
+          "result": {
+            "kind": "value",
+            "id": 4988,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 4989,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 4990,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 1.0,
+          "result": {
+            "kind": "value",
+            "id": 4991,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 4991,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn4",
+      "args": [
+        {
+          "kind": "value",
+          "id": 4995,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 4996,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 4997,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 4998,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 4.0,
+          "result": {
+            "kind": "value",
+            "id": 4999,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.mul",
+          "args": [
+            {
+              "kind": "value",
+              "id": 4995,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 4999,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5000,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5000,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn5",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5007,
+          "type": {
+            "kind": "type",
+            "name": "record",
+            "members": {
+              "_elt0": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 5007,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          },
+          "member": "_elt0",
+          "result": {
+            "kind": "value",
+            "id": 5008,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5009,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5010,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 1.0,
+          "result": {
+            "kind": "value",
+            "id": 5011,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5011,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn6",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5015,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5016,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5017,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5018,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 4.0,
+          "result": {
+            "kind": "value",
+            "id": 5019,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.mul",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5015,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5019,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5020,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5020,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn7",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5027,
+          "type": {
+            "kind": "type",
+            "name": "record",
+            "members": {
+              "_elt0": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 5027,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          },
+          "member": "_elt0",
+          "result": {
+            "kind": "value",
+            "id": 5028,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5029,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5030,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 1.0,
+          "result": {
+            "kind": "value",
+            "id": 5031,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5031,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn8",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5035,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5036,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5037,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5038,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 4.0,
+          "result": {
+            "kind": "value",
+            "id": 5039,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.mul",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5035,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5039,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5040,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5040,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn9",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5047,
+          "type": {
+            "kind": "type",
+            "name": "record",
+            "members": {
+              "_elt0": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 5047,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          },
+          "member": "_elt0",
+          "result": {
+            "kind": "value",
+            "id": 5048,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5049,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5050,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 1.0,
+          "result": {
+            "kind": "value",
+            "id": 5051,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5051,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn10",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5055,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5056,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5057,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5058,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 4.0,
+          "result": {
+            "kind": "value",
+            "id": 5059,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.mul",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5055,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5059,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5060,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5060,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn11",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5067,
+          "type": {
+            "kind": "type",
+            "name": "record",
+            "members": {
+              "_elt0": {
+                "kind": "type",
+                "name": "pyint"
+              }
+            }
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "RecordGet",
+          "record": {
+            "kind": "value",
+            "id": 5067,
+            "type": {
+              "kind": "type",
+              "name": "record",
+              "members": {
+                "_elt0": {
+                  "kind": "type",
+                  "name": "pyint"
+                }
+              }
+            }
+          },
+          "member": "_elt0",
+          "result": {
+            "kind": "value",
+            "id": 5068,
+            "type": {
+              "kind": "type",
+              "name": "pyint"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5069,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5070,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 1.0,
+          "result": {
+            "kind": "value",
+            "id": 5071,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5071,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn12",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5075,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5076,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5077,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5078,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 4.0,
+          "result": {
+            "kind": "value",
+            "id": 5079,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.mul",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5075,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5079,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5080,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5080,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn13",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5083,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        },
+        {
+          "kind": "value",
+          "id": 5084,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5085,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.mul",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5083,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5084,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5086,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5086,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn14",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5090,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5091,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5092,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5093,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 3.0,
+          "result": {
+            "kind": "value",
+            "id": 5094,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.mul",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5090,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5094,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5095,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5095,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn15",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5098,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        },
+        {
+          "kind": "value",
+          "id": 5099,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5100,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.add",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5098,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5099,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5101,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5101,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn16",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5104,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5105,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5106,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.sqrt",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5104,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5107,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5107,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn17",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5110,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        },
+        {
+          "kind": "value",
+          "id": 5111,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5112,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.mul",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5110,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5111,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5113,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5113,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn18",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5116,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        },
+        {
+          "kind": "value",
+          "id": 5117,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5118,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.div",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5116,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5117,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5119,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5119,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn19",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5122,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5123,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5124,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.log",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5122,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5125,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5125,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn20",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5128,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        },
+        {
+          "kind": "value",
+          "id": 5129,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5130,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.mul",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5128,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5129,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5131,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5131,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn21",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5134,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        },
+        {
+          "kind": "value",
+          "id": 5135,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5136,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.add",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5134,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5135,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5137,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5137,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn22",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5140,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        },
+        {
+          "kind": "value",
+          "id": 5141,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5142,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.div",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5140,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5141,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5143,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5143,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn23",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5146,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        },
+        {
+          "kind": "value",
+          "id": 5147,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5148,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.sub",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5146,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5147,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5149,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5149,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn24",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5153,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5154,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5155,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5156,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0.707,
+          "result": {
+            "kind": "value",
+            "id": 5157,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.mul",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5153,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5157,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5158,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5158,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn25",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5161,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5162,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.erf",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5161,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5163,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5163,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn26",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5167,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5168,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5169,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5170,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 3.0,
+          "result": {
+            "kind": "value",
+            "id": 5171,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.mul",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5171,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5167,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5172,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5172,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn27",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5176,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5177,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5178,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5179,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 3.0,
+          "result": {
+            "kind": "value",
+            "id": 5180,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.add",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5180,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5176,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5181,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5181,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn28",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5185,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5186,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5187,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5188,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0.707,
+          "result": {
+            "kind": "value",
+            "id": 5189,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.mul",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5185,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5189,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5190,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5190,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn29",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5193,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5194,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.erf",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5193,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5195,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5195,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn30",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5199,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5200,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5201,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5202,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 3.0,
+          "result": {
+            "kind": "value",
+            "id": 5203,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.mul",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5203,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5199,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5204,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5204,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn31",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5208,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5209,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5210,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5211,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 3.0,
+          "result": {
+            "kind": "value",
+            "id": 5212,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.add",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5212,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5208,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5213,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5213,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn32",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5217,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5218,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5219,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5220,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0.0,
+          "result": {
+            "kind": "value",
+            "id": 5221,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.sub",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5221,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5217,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5222,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5222,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn33",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5225,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        },
+        {
+          "kind": "value",
+          "id": 5226,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5227,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.mul",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5225,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5226,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5228,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5228,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn34",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5231,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5232,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5233,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.exp",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5231,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5234,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5234,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn35",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5237,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        },
+        {
+          "kind": "value",
+          "id": 5238,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5239,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.mul",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5237,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5238,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5240,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5240,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn36",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5243,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        },
+        {
+          "kind": "value",
+          "id": 5244,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5245,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.mul",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5243,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5244,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5246,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5246,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn37",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5249,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        },
+        {
+          "kind": "value",
+          "id": 5250,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5251,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.mul",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5249,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5250,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5252,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5252,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn38",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5255,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        },
+        {
+          "kind": "value",
+          "id": 5256,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5257,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.sub",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5255,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5256,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5258,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5258,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn39",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5261,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        },
+        {
+          "kind": "value",
+          "id": 5262,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5263,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.mul",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5261,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5262,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5264,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5264,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn40",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5268,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5269,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5270,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5271,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 1.5,
+          "result": {
+            "kind": "value",
+            "id": 5272,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.sub",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5272,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5268,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5273,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5273,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn41",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5276,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        },
+        {
+          "kind": "value",
+          "id": 5277,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5278,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.mul",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5276,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5277,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5279,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5279,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn42",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5283,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5284,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5285,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5286,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "Constant",
+          "value": 1.5,
+          "result": {
+            "kind": "value",
+            "id": 5287,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.sub",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5287,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5283,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5288,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5288,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn43",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5291,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        },
+        {
+          "kind": "value",
+          "id": 5292,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5293,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.mul",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5291,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5292,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5294,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5294,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "bound_fn44",
+      "args": [
+        {
+          "kind": "value",
+          "id": 5297,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        },
+        {
+          "kind": "value",
+          "id": 5298,
+          "type": {
+            "kind": "type",
+            "name": "float",
+            "width": 64
+          }
+        }
+      ],
+      "res_type": {
+        "kind": "type",
+        "name": "float",
+        "width": 64
+      },
+      "body": [
+        {
+          "kind": "Constant",
+          "value": 0,
+          "result": {
+            "kind": "value",
+            "id": 5299,
+            "type": {
+              "kind": "type",
+              "name": "void"
+            }
+          }
+        },
+        {
+          "kind": "CallBuiltin",
+          "name": "scalar.float.sub",
+          "args": [
+            {
+              "kind": "value",
+              "id": 5297,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            },
+            {
+              "kind": "value",
+              "id": 5298,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ],
+          "result": {
+            "kind": "value",
+            "id": 5300,
+            "type": {
+              "kind": "type",
+              "name": "float",
+              "width": 64
+            }
+          }
+        },
+        {
+          "kind": "Return",
+          "values": [
+            {
+              "kind": "value",
+              "id": 5300,
+              "type": {
+                "kind": "type",
+                "name": "float",
+                "width": 64
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

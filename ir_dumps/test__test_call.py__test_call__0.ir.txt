@@ -1,0 +1,15 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_call() -> void {
+		val_15247 : str =  const '-1'
+		val_15248 : void = builtin  dbg.print(val_15247 : str) 
+		val_15249 : str =  const '-2'
+		val_15250 : void = builtin  dbg.print(val_15249 : str) 
+		val_15251 : void =  const None
+		return val_15251 : void
+	}
+}

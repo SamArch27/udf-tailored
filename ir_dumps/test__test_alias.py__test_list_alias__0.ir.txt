@@ -1,0 +1,77 @@
+module{
+[[IMPORTS]]
+{'@py_builtins': 'builtins', '@pytest_ar': '_pytest.assertion.rewrite'}
+[[PYTHON]]
+{'foo': 'def foo(l):\n    l[0][0][0] = 42\n'}
+[[FUNCTIONS]]
+	func fn_list_alias() -> void {
+		val_14936 : py_object = builtin  python.create_list() 
+		val_14937 : py_object = py_get_attr (val_14936 : py_object).append
+		val_14938 : int =  const 1
+		val_14939 : py_object = builtin  scalar.int.to_python(val_14938 : int) 
+		val_14940 : py_object = py_call (val_14937 : py_object)(val_14939 : py_object,)
+		val_14941 : list[py_object] = builtin  list.create() 
+		val_14942 : void = builtin  list.append(val_14941 : list[py_object], val_14936 : py_object) 
+		val_14943 : list[list[py_object]] = builtin  list.create() 
+		val_14944 : void = builtin  list.append(val_14943 : list[list[py_object]], val_14941 : list[py_object]) 
+		val_14945 : py_object = py_import __main__
+		val_14946 : py_object = py_get_attr (val_14945 : py_object).foo
+		val_14947 : py_object = builtin  python.create_list() 
+		val_14988 : record[val0: py_object] = make_record val0=val_14947 : py_object
+		val_14989 : record[] = make_record 
+		val_14990 : function_ref(record[val0: py_object],record[],list[py_object])->record[] = function_ref loop_fn1
+		val_14991 : record[] = builtin  list.iter(val_14990 : function_ref(record[val0: py_object],record[],list[py_object])->record[], val_14988 : record[val0: py_object], val_14989 : record[], val_14943 : list[list[py_object]]) 
+		val_14992 : py_object = py_call (val_14946 : py_object)(val_14947 : py_object,)
+		val_14993 : py_object = py_get_attr (val_14947 : py_object).__getitem__
+		val_14994 : int =  const 0
+		val_14995 : py_object = builtin  scalar.int.to_python(val_14994 : int) 
+		val_14996 : py_object = py_call (val_14993 : py_object)(val_14995 : py_object,)
+		val_14997 : py_object = py_get_attr (val_14996 : py_object).__getitem__
+		val_14998 : int =  const 0
+		val_14999 : py_object = builtin  scalar.int.to_python(val_14998 : int) 
+		val_15000 : py_object = py_call (val_14997 : py_object)(val_14999 : py_object,)
+		val_15001 : py_object = py_get_attr (val_15000 : py_object).__getitem__
+		val_15002 : int =  const 0
+		val_15003 : py_object = builtin  scalar.int.to_python(val_15002 : int) 
+		val_15004 : py_object = py_call (val_15001 : py_object)(val_15003 : py_object,)
+		val_15005 : py_object = py_import builtins
+		val_15006 : py_object = py_get_attr (val_15005 : py_object).str
+		val_15007 : py_object = py_call (val_15006 : py_object)(val_15004 : py_object,)
+		val_15008 : str = builtin  scalar.string.from_python(val_15007 : py_object) 
+		val_15009 : str =  const ''
+		val_15010 : str = builtin  scalar.string.concatenate(val_15009 : str, val_15008 : str) 
+		val_15011 : void = builtin  dbg.print(val_15010 : str) 
+		val_15012 : py_object = py_get_attr (val_14936 : py_object).__getitem__
+		val_15013 : int =  const 0
+		val_15014 : py_object = builtin  scalar.int.to_python(val_15013 : int) 
+		val_15015 : py_object = py_call (val_15012 : py_object)(val_15014 : py_object,)
+		val_15016 : py_object = py_import builtins
+		val_15017 : py_object = py_get_attr (val_15016 : py_object).str
+		val_15018 : py_object = py_call (val_15017 : py_object)(val_15015 : py_object,)
+		val_15019 : str = builtin  scalar.string.from_python(val_15018 : py_object) 
+		val_15020 : str =  const ''
+		val_15021 : str = builtin  scalar.string.concatenate(val_15020 : str, val_15019 : str) 
+		val_15022 : void = builtin  dbg.print(val_15021 : str) 
+		val_15023 : void =  const None
+		return val_15023 : void
+	}
+	func loop_fn1(val_14966 : record[val0: py_object],val_14967 : record[],val_14968 : list[py_object]) -> record[] {
+		val_14969 : py_object = record_get val_14966 : record[val0: py_object][val0]
+		val_14970 : py_object = py_get_attr (val_14969 : py_object).append
+		val_14971 : py_object = builtin  python.create_list() 
+		val_14982 : record[val0: py_object] = make_record val0=val_14971 : py_object
+		val_14983 : record[] = make_record 
+		val_14984 : function_ref(record[val0: py_object],record[],py_object)->record[] = function_ref loop_fn2
+		val_14985 : record[] = builtin  list.iter(val_14984 : function_ref(record[val0: py_object],record[],py_object)->record[], val_14982 : record[val0: py_object], val_14983 : record[], val_14968 : list[py_object]) 
+		val_14986 : py_object = py_call (val_14970 : py_object)(val_14971 : py_object,)
+		val_14987 : record[] = make_record 
+		return val_14987 : record[]
+	}
+	func loop_fn2(val_14975 : record[val0: py_object],val_14976 : record[],val_14977 : py_object) -> record[] {
+		val_14978 : py_object = record_get val_14975 : record[val0: py_object][val0]
+		val_14979 : py_object = py_get_attr (val_14978 : py_object).append
+		val_14980 : py_object = py_call (val_14979 : py_object)(val_14977 : py_object,)
+		val_14981 : record[] = make_record 
+		return val_14981 : record[]
+	}
+}

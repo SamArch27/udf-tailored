@@ -1,0 +1,13 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_print_multiple() -> void {
+		val_18333 : str =  const '42 True False 0.1'
+		val_18334 : void = builtin  dbg.print(val_18333 : str) 
+		val_18335 : void =  const None
+		return val_18335 : void
+	}
+}

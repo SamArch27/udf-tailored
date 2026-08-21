@@ -1,0 +1,19 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_tuple_constructor() -> void {
+		val_20224 : str =  const '(42, 43)'
+		val_20225 : void = builtin  dbg.print(val_20224 : str) 
+		val_20226 : str =  const '(True, False)'
+		val_20227 : void = builtin  dbg.print(val_20226 : str) 
+		val_20228 : str =  const '(False, True)'
+		val_20229 : void = builtin  dbg.print(val_20228 : str) 
+		val_20230 : str =  const '(0.1, 0.2)'
+		val_20231 : void = builtin  dbg.print(val_20230 : str) 
+		val_20232 : void =  const None
+		return val_20232 : void
+	}
+}

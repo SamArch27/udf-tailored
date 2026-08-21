@@ -1,0 +1,56 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_copy_partly() -> void {
+		val_10231 : int =  const 5
+		val_10232 : record[_elt0: int] = make_record _elt0=val_10231 : int
+		val_10233 : int = record_get val_10232 : record[_elt0: int][_elt0]
+		val_10234 : array[5xi64] = builtin  array.create_empty(val_10232 : record[_elt0: int]) 
+		val_10240 : function_ref(record[_elt0: int])->i64 = function_ref bound_fn167
+		val_10241 : void = builtin  array.fill(val_10234 : array[5xi64], val_10240 : function_ref(record[_elt0: int])->i64) 
+		val_10242 : int =  const 3
+		val_10243 : record[_elt0: int] = make_record _elt0=val_10242 : int
+		val_10244 : int = record_get val_10243 : record[_elt0: int][_elt0]
+		val_10245 : array[3xi64] = builtin  array.create_empty(val_10243 : record[_elt0: int]) 
+		val_10251 : function_ref(record[_elt0: int])->i64 = function_ref bound_fn168
+		val_10252 : void = builtin  array.fill(val_10245 : array[3xi64], val_10251 : function_ref(record[_elt0: int])->i64) 
+		val_10253 : int =  const 1
+		val_10254 : int =  const 3
+		val_10255 : int =  const 1
+		val_10256 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_10253 : int, _elt1=val_10254 : int, _elt2=val_10255 : int
+		val_10257 : int = record_get val_10256 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_10258 : int = record_get val_10256 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_10259 : int = record_get val_10256 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_10260 : array[?xi64] = builtin  array.create_view(val_10234 : array[5xi64], val_10256 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_10261 : int =  const 0
+		val_10262 : int = builtin [noeffect] array.dim(val_10260 : array[?xi64], val_10261 : int) 
+		val_10263 : void = builtin  array.copy(val_10260 : array[?xi64], val_10245 : array[3xi64]) 
+		val_10264 : py_object = builtin  array.to_python(val_10234 : array[5xi64]) 
+		val_10265 : py_object = py_import builtins
+		val_10266 : py_object = py_get_attr (val_10265 : py_object).str
+		val_10267 : py_object = py_call (val_10266 : py_object)(val_10264 : py_object,)
+		val_10268 : str = builtin  scalar.string.from_python(val_10267 : py_object) 
+		val_10269 : str =  const ''
+		val_10270 : str = builtin  scalar.string.concatenate(val_10269 : str, val_10268 : str) 
+		val_10271 : void = builtin  dbg.print(val_10270 : str) 
+		val_10272 : void =  const None
+		return val_10272 : void
+	}
+	func bound_fn167(val_10235 : record[_elt0: int]) -> i64 {
+		val_10236 : int = record_get val_10235 : record[_elt0: int][_elt0]
+		val_10237 : void =  const 0
+		val_10238 : void =  const 0
+		val_10239 : i64 =  const 1
+		return val_10239 : i64
+	}
+	func bound_fn168(val_10246 : record[_elt0: int]) -> i64 {
+		val_10247 : int = record_get val_10246 : record[_elt0: int][_elt0]
+		val_10248 : void =  const 0
+		val_10249 : void =  const 0
+		val_10250 : i64 =  const 0
+		return val_10250 : i64
+	}
+}

@@ -1,0 +1,83 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_bool_py() -> void {
+		val_15098 : bool =  const True
+		val_15099 : py_object = builtin  scalar.bool.to_python(val_15098 : bool) 
+		val_15100 : bool =  const False
+		val_15101 : py_object = builtin  scalar.bool.to_python(val_15100 : bool) 
+		val_15102 : bool = builtin  scalar.bool.from_python(val_15099 : py_object) 
+		val_15103 : bool = builtin  scalar.bool.from_python(val_15099 : py_object) 
+		val_15104 : bool = builtin  scalar.bool.and(val_15102 : bool, val_15103 : bool) 
+		val_15105 : str = builtin  scalar.bool.to_string(val_15104 : bool) 
+		val_15106 : str =  const ''
+		val_15107 : str = builtin  scalar.string.concatenate(val_15106 : str, val_15105 : str) 
+		val_15108 : void = builtin  dbg.print(val_15107 : str) 
+		val_15109 : bool = builtin  scalar.bool.from_python(val_15099 : py_object) 
+		val_15110 : bool = builtin  scalar.bool.from_python(val_15101 : py_object) 
+		val_15111 : bool = builtin  scalar.bool.and(val_15109 : bool, val_15110 : bool) 
+		val_15112 : str = builtin  scalar.bool.to_string(val_15111 : bool) 
+		val_15113 : str =  const ''
+		val_15114 : str = builtin  scalar.string.concatenate(val_15113 : str, val_15112 : str) 
+		val_15115 : void = builtin  dbg.print(val_15114 : str) 
+		val_15116 : bool = builtin  scalar.bool.from_python(val_15101 : py_object) 
+		val_15117 : bool = builtin  scalar.bool.from_python(val_15099 : py_object) 
+		val_15118 : bool = builtin  scalar.bool.and(val_15116 : bool, val_15117 : bool) 
+		val_15119 : str = builtin  scalar.bool.to_string(val_15118 : bool) 
+		val_15120 : str =  const ''
+		val_15121 : str = builtin  scalar.string.concatenate(val_15120 : str, val_15119 : str) 
+		val_15122 : void = builtin  dbg.print(val_15121 : str) 
+		val_15123 : bool = builtin  scalar.bool.from_python(val_15101 : py_object) 
+		val_15124 : bool = builtin  scalar.bool.from_python(val_15101 : py_object) 
+		val_15125 : bool = builtin  scalar.bool.and(val_15123 : bool, val_15124 : bool) 
+		val_15126 : str = builtin  scalar.bool.to_string(val_15125 : bool) 
+		val_15127 : str =  const ''
+		val_15128 : str = builtin  scalar.string.concatenate(val_15127 : str, val_15126 : str) 
+		val_15129 : void = builtin  dbg.print(val_15128 : str) 
+		val_15130 : bool = builtin  scalar.bool.from_python(val_15099 : py_object) 
+		val_15131 : bool = builtin  scalar.bool.from_python(val_15099 : py_object) 
+		val_15132 : bool = builtin  scalar.bool.or(val_15130 : bool, val_15131 : bool) 
+		val_15133 : str = builtin  scalar.bool.to_string(val_15132 : bool) 
+		val_15134 : str =  const ''
+		val_15135 : str = builtin  scalar.string.concatenate(val_15134 : str, val_15133 : str) 
+		val_15136 : void = builtin  dbg.print(val_15135 : str) 
+		val_15137 : bool = builtin  scalar.bool.from_python(val_15099 : py_object) 
+		val_15138 : bool = builtin  scalar.bool.from_python(val_15101 : py_object) 
+		val_15139 : bool = builtin  scalar.bool.or(val_15137 : bool, val_15138 : bool) 
+		val_15140 : str = builtin  scalar.bool.to_string(val_15139 : bool) 
+		val_15141 : str =  const ''
+		val_15142 : str = builtin  scalar.string.concatenate(val_15141 : str, val_15140 : str) 
+		val_15143 : void = builtin  dbg.print(val_15142 : str) 
+		val_15144 : bool = builtin  scalar.bool.from_python(val_15101 : py_object) 
+		val_15145 : bool = builtin  scalar.bool.from_python(val_15099 : py_object) 
+		val_15146 : bool = builtin  scalar.bool.or(val_15144 : bool, val_15145 : bool) 
+		val_15147 : str = builtin  scalar.bool.to_string(val_15146 : bool) 
+		val_15148 : str =  const ''
+		val_15149 : str = builtin  scalar.string.concatenate(val_15148 : str, val_15147 : str) 
+		val_15150 : void = builtin  dbg.print(val_15149 : str) 
+		val_15151 : bool = builtin  scalar.bool.from_python(val_15101 : py_object) 
+		val_15152 : bool = builtin  scalar.bool.from_python(val_15101 : py_object) 
+		val_15153 : bool = builtin  scalar.bool.or(val_15151 : bool, val_15152 : bool) 
+		val_15154 : str = builtin  scalar.bool.to_string(val_15153 : bool) 
+		val_15155 : str =  const ''
+		val_15156 : str = builtin  scalar.string.concatenate(val_15155 : str, val_15154 : str) 
+		val_15157 : void = builtin  dbg.print(val_15156 : str) 
+		val_15158 : bool = builtin  scalar.bool.from_python(val_15099 : py_object) 
+		val_15159 : bool = builtin  scalar.bool.not(val_15158 : bool) 
+		val_15160 : str = builtin  scalar.bool.to_string(val_15159 : bool) 
+		val_15161 : str =  const ''
+		val_15162 : str = builtin  scalar.string.concatenate(val_15161 : str, val_15160 : str) 
+		val_15163 : void = builtin  dbg.print(val_15162 : str) 
+		val_15164 : bool = builtin  scalar.bool.from_python(val_15101 : py_object) 
+		val_15165 : bool = builtin  scalar.bool.not(val_15164 : bool) 
+		val_15166 : str = builtin  scalar.bool.to_string(val_15165 : bool) 
+		val_15167 : str =  const ''
+		val_15168 : str = builtin  scalar.string.concatenate(val_15167 : str, val_15166 : str) 
+		val_15169 : void = builtin  dbg.print(val_15168 : str) 
+		val_15170 : void =  const None
+		return val_15170 : void
+	}
+}

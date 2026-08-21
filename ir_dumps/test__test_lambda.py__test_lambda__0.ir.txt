@@ -1,0 +1,15 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_lambda() -> void {
+		val_16412 : str =  const '3'
+		val_16413 : void = builtin  dbg.print(val_16412 : str) 
+		val_16414 : str =  const '4'
+		val_16415 : void = builtin  dbg.print(val_16414 : str) 
+		val_16416 : void =  const None
+		return val_16416 : void
+	}
+}

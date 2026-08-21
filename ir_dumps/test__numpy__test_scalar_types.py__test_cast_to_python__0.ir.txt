@@ -1,0 +1,30 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_cast_to_python() -> void {
+		val_10349 : str =  const '42'
+		val_10350 : void = builtin  dbg.print(val_10349 : str) 
+		val_10351 : f64 =  const 42.0
+		val_10352 : str = builtin  scalar.float.to_string(val_10351 : f64) 
+		val_10353 : str =  const ''
+		val_10354 : str = builtin  scalar.string.concatenate(val_10353 : str, val_10352 : str) 
+		val_10355 : void = builtin  dbg.print(val_10354 : str) 
+		val_10356 : f64 =  const 42.0
+		val_10357 : int = builtin  scalar.float.to_int(val_10356 : f64) 
+		val_10358 : str = builtin  scalar.int.to_string(val_10357 : int) 
+		val_10359 : str =  const ''
+		val_10360 : str = builtin  scalar.string.concatenate(val_10359 : str, val_10358 : str) 
+		val_10361 : void = builtin  dbg.print(val_10360 : str) 
+		val_10362 : i64 =  const 42
+		val_10363 : f64 = builtin  scalar.float.from_int(val_10362 : i64) 
+		val_10364 : str = builtin  scalar.float.to_string(val_10363 : f64) 
+		val_10365 : str =  const ''
+		val_10366 : str = builtin  scalar.string.concatenate(val_10365 : str, val_10364 : str) 
+		val_10367 : void = builtin  dbg.print(val_10366 : str) 
+		val_10368 : void =  const None
+		return val_10368 : void
+	}
+}

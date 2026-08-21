@@ -1,0 +1,76 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_aug_assign() -> void {
+		val_18195 : int =  const 1
+		val_18196 : int =  const 1
+		val_18197 : int = builtin  scalar.int.add(val_18195 : int, val_18196 : int) 
+		val_18198 : str = builtin  scalar.int.to_string(val_18197 : int) 
+		val_18199 : str =  const ''
+		val_18200 : str = builtin  scalar.string.concatenate(val_18199 : str, val_18198 : str) 
+		val_18201 : void = builtin  dbg.print(val_18200 : str) 
+		val_18202 : f64 =  const 1.0
+		val_18203 : f64 =  const 1.0
+		val_18204 : f64 = builtin  scalar.float.add(val_18202 : f64, val_18203 : f64) 
+		val_18205 : str = builtin  scalar.float.to_string(val_18204 : f64) 
+		val_18206 : str =  const ''
+		val_18207 : str = builtin  scalar.string.concatenate(val_18206 : str, val_18205 : str) 
+		val_18208 : void = builtin  dbg.print(val_18207 : str) 
+		val_18209 : int =  const 1
+		val_18210 : int =  const 2
+		val_18211 : int = builtin  scalar.int.sub(val_18209 : int, val_18210 : int) 
+		val_18212 : str = builtin  scalar.int.to_string(val_18211 : int) 
+		val_18213 : str =  const ''
+		val_18214 : str = builtin  scalar.string.concatenate(val_18213 : str, val_18212 : str) 
+		val_18215 : void = builtin  dbg.print(val_18214 : str) 
+		val_18216 : f64 =  const 1.0
+		val_18217 : f64 =  const 2.5
+		val_18218 : f64 = builtin  scalar.float.sub(val_18216 : f64, val_18217 : f64) 
+		val_18219 : str = builtin  scalar.float.to_string(val_18218 : f64) 
+		val_18220 : str =  const ''
+		val_18221 : str = builtin  scalar.string.concatenate(val_18220 : str, val_18219 : str) 
+		val_18222 : void = builtin  dbg.print(val_18221 : str) 
+		val_18223 : int =  const 3
+		val_18224 : int =  const 3
+		val_18225 : int = builtin  scalar.int.mul(val_18223 : int, val_18224 : int) 
+		val_18226 : str = builtin  scalar.int.to_string(val_18225 : int) 
+		val_18227 : str =  const ''
+		val_18228 : str = builtin  scalar.string.concatenate(val_18227 : str, val_18226 : str) 
+		val_18229 : void = builtin  dbg.print(val_18228 : str) 
+		val_18230 : f64 =  const 1.1
+		val_18231 : f64 =  const 1.1
+		val_18232 : f64 = builtin  scalar.float.mul(val_18230 : f64, val_18231 : f64) 
+		val_18233 : str = builtin  scalar.float.to_string(val_18232 : f64) 
+		val_18234 : str =  const ''
+		val_18235 : str = builtin  scalar.string.concatenate(val_18234 : str, val_18233 : str) 
+		val_18236 : void = builtin  dbg.print(val_18235 : str) 
+		val_18237 : int =  const 15
+		val_18238 : f64 = builtin  scalar.float.from_int(val_18237 : int) 
+		val_18239 : int =  const 5
+		val_18240 : f64 = builtin  scalar.float.from_int(val_18239 : int) 
+		val_18241 : f64 = builtin  scalar.float.div(val_18238 : f64, val_18240 : f64) 
+		val_18242 : str = builtin  scalar.float.to_string(val_18241 : f64) 
+		val_18243 : str =  const ''
+		val_18244 : str = builtin  scalar.string.concatenate(val_18243 : str, val_18242 : str) 
+		val_18245 : void = builtin  dbg.print(val_18244 : str) 
+		val_18246 : f64 =  const 1.0
+		val_18247 : f64 =  const 3.0
+		val_18248 : f64 = builtin  scalar.float.div(val_18246 : f64, val_18247 : f64) 
+		val_18249 : str = builtin  scalar.float.to_string(val_18248 : f64) 
+		val_18250 : str =  const ''
+		val_18251 : str = builtin  scalar.string.concatenate(val_18250 : str, val_18249 : str) 
+		val_18252 : void = builtin  dbg.print(val_18251 : str) 
+		val_18253 : int =  const 5
+		val_18254 : int =  const 3
+		val_18255 : int = builtin  scalar.int.mod(val_18253 : int, val_18254 : int) 
+		val_18256 : str = builtin  scalar.int.to_string(val_18255 : int) 
+		val_18257 : str =  const ''
+		val_18258 : str = builtin  scalar.string.concatenate(val_18257 : str, val_18256 : str) 
+		val_18259 : void = builtin  dbg.print(val_18258 : str) 
+		val_18260 : void =  const None
+		return val_18260 : void
+	}
+}

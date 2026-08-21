@@ -1,0 +1,25 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_dict_concrete_non_const() -> void {
+		val_16094 : str =  const 'a'
+		val_16095 : str =  const 'True'
+		val_16096 : void = builtin  dbg.print(val_16095 : str) 
+		val_16097 : dict[str,int] = builtin  dict.create() 
+		val_16098 : int =  const 1
+		val_16099 : void = builtin  dict.set(val_16097 : dict[str,int], val_16094 : str, val_16098 : int) 
+		val_16100 : str =  const 'a'
+		val_16101 : int = builtin  dict.get(val_16097 : dict[str,int], val_16100 : str) 
+		val_16102 : str = builtin  scalar.int.to_string(val_16101 : int) 
+		val_16103 : str =  const ''
+		val_16104 : str = builtin  scalar.string.concatenate(val_16103 : str, val_16102 : str) 
+		val_16105 : void = builtin  dbg.print(val_16104 : str) 
+		val_16106 : str =  const 'False'
+		val_16107 : void = builtin  dbg.print(val_16106 : str) 
+		val_16108 : void =  const None
+		return val_16108 : void
+	}
+}

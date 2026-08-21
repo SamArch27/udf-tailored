@@ -1,0 +1,21 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_print() -> void {
+		val_15236 : str =  const "b'hello\\x00\\x01'"
+		val_15237 : void = builtin  dbg.print(val_15236 : str) 
+		val_15238 : str =  const 'hello\x00\x01'
+		val_15239 : py_object = builtin  scalar.bytes.to_python(val_15238 : str) 
+		val_15240 : py_object = py_get_attr (val_15239 : py_object).__repr__
+		val_15241 : py_object = py_call (val_15240 : py_object)()
+		val_15242 : str = builtin  scalar.string.from_python(val_15241 : py_object) 
+		val_15243 : str =  const ''
+		val_15244 : str = builtin  scalar.string.concatenate(val_15243 : str, val_15242 : str) 
+		val_15245 : void = builtin  dbg.print(val_15244 : str) 
+		val_15246 : void =  const None
+		return val_15246 : void
+	}
+}

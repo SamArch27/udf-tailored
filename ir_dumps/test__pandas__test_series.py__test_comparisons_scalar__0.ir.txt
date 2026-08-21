@@ -1,0 +1,224 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_comparisons_scalar() -> void {
+		val_13051 : int =  const 3
+		val_13052 : column[int] = builtin [noeffect] column.sequential(val_13051 : int) 
+		val_13053 : list[i64] = builtin  list.create() 
+		val_13054 : i64 =  const 1
+		val_13055 : void = builtin  list.append(val_13053 : list[i64], val_13054 : i64) 
+		val_13056 : i64 =  const 2
+		val_13057 : void = builtin  list.append(val_13053 : list[i64], val_13056 : i64) 
+		val_13058 : i64 =  const 3
+		val_13059 : void = builtin  list.append(val_13053 : list[i64], val_13058 : i64) 
+		val_13060 : column[i64] = builtin [noeffect] column.from_list(val_13053 : list[i64]) 
+		val_13061 : void =  const None
+		val_13068 : function_ref(i64)->bool = function_ref bound_fn242
+		val_13069 : column[bool] = builtin [noeffect] column.apply_scalar(val_13060 : column[i64], val_13068 : function_ref(i64)->bool) 
+		val_13070 : py_object = py_import pandas
+		val_13071 : py_object = py_get_attr (val_13070 : py_object).RangeIndex
+		val_13072 : int =  const 0
+		val_13073 : py_object = builtin  scalar.int.to_python(val_13072 : int) 
+		val_13074 : int =  const 3
+		val_13075 : py_object = builtin  scalar.int.to_python(val_13074 : int) 
+		val_13076 : int =  const 1
+		val_13077 : py_object = builtin  scalar.int.to_python(val_13076 : int) 
+		val_13078 : py_object = py_call (val_13071 : py_object)(val_13073 : py_object, val_13075 : py_object, val_13077 : py_object,)
+		val_13079 : py_object = builtin  column.to_python(val_13069 : column[bool]) 
+		val_13080 : py_object = py_get_attr (val_13079 : py_object).to_pandas
+		val_13081 : py_object = py_call (val_13080 : py_object)()
+		val_13082 : void = py_set_attr (val_13081 : py_object).index = val_13078 : py_object
+		val_13083 : py_object = builtin  python.get_none() 
+		val_13084 : void = py_set_attr (val_13081 : py_object).name = val_13083 : py_object
+		val_13085 : py_object = py_import builtins
+		val_13086 : py_object = py_get_attr (val_13085 : py_object).str
+		val_13087 : py_object = py_call (val_13086 : py_object)(val_13081 : py_object,)
+		val_13088 : str = builtin  scalar.string.from_python(val_13087 : py_object) 
+		val_13089 : str =  const ''
+		val_13090 : str = builtin  scalar.string.concatenate(val_13089 : str, val_13088 : str) 
+		val_13091 : void = builtin  dbg.print(val_13090 : str) 
+		val_13092 : column[i64] = builtin [noeffect] column.from_list(val_13053 : list[i64]) 
+		val_13093 : void =  const None
+		val_13100 : function_ref(i64)->bool = function_ref bound_fn243
+		val_13101 : column[bool] = builtin [noeffect] column.apply_scalar(val_13092 : column[i64], val_13100 : function_ref(i64)->bool) 
+		val_13102 : py_object = py_import pandas
+		val_13103 : py_object = py_get_attr (val_13102 : py_object).RangeIndex
+		val_13104 : int =  const 0
+		val_13105 : py_object = builtin  scalar.int.to_python(val_13104 : int) 
+		val_13106 : int =  const 3
+		val_13107 : py_object = builtin  scalar.int.to_python(val_13106 : int) 
+		val_13108 : int =  const 1
+		val_13109 : py_object = builtin  scalar.int.to_python(val_13108 : int) 
+		val_13110 : py_object = py_call (val_13103 : py_object)(val_13105 : py_object, val_13107 : py_object, val_13109 : py_object,)
+		val_13111 : py_object = builtin  column.to_python(val_13101 : column[bool]) 
+		val_13112 : py_object = py_get_attr (val_13111 : py_object).to_pandas
+		val_13113 : py_object = py_call (val_13112 : py_object)()
+		val_13114 : void = py_set_attr (val_13113 : py_object).index = val_13110 : py_object
+		val_13115 : py_object = builtin  python.get_none() 
+		val_13116 : void = py_set_attr (val_13113 : py_object).name = val_13115 : py_object
+		val_13117 : py_object = py_import builtins
+		val_13118 : py_object = py_get_attr (val_13117 : py_object).str
+		val_13119 : py_object = py_call (val_13118 : py_object)(val_13113 : py_object,)
+		val_13120 : str = builtin  scalar.string.from_python(val_13119 : py_object) 
+		val_13121 : str =  const ''
+		val_13122 : str = builtin  scalar.string.concatenate(val_13121 : str, val_13120 : str) 
+		val_13123 : void = builtin  dbg.print(val_13122 : str) 
+		val_13124 : column[i64] = builtin [noeffect] column.from_list(val_13053 : list[i64]) 
+		val_13125 : void =  const None
+		val_13132 : function_ref(i64)->bool = function_ref bound_fn244
+		val_13133 : column[bool] = builtin [noeffect] column.apply_scalar(val_13124 : column[i64], val_13132 : function_ref(i64)->bool) 
+		val_13134 : py_object = py_import pandas
+		val_13135 : py_object = py_get_attr (val_13134 : py_object).RangeIndex
+		val_13136 : int =  const 0
+		val_13137 : py_object = builtin  scalar.int.to_python(val_13136 : int) 
+		val_13138 : int =  const 3
+		val_13139 : py_object = builtin  scalar.int.to_python(val_13138 : int) 
+		val_13140 : int =  const 1
+		val_13141 : py_object = builtin  scalar.int.to_python(val_13140 : int) 
+		val_13142 : py_object = py_call (val_13135 : py_object)(val_13137 : py_object, val_13139 : py_object, val_13141 : py_object,)
+		val_13143 : py_object = builtin  column.to_python(val_13133 : column[bool]) 
+		val_13144 : py_object = py_get_attr (val_13143 : py_object).to_pandas
+		val_13145 : py_object = py_call (val_13144 : py_object)()
+		val_13146 : void = py_set_attr (val_13145 : py_object).index = val_13142 : py_object
+		val_13147 : py_object = builtin  python.get_none() 
+		val_13148 : void = py_set_attr (val_13145 : py_object).name = val_13147 : py_object
+		val_13149 : py_object = py_import builtins
+		val_13150 : py_object = py_get_attr (val_13149 : py_object).str
+		val_13151 : py_object = py_call (val_13150 : py_object)(val_13145 : py_object,)
+		val_13152 : str = builtin  scalar.string.from_python(val_13151 : py_object) 
+		val_13153 : str =  const ''
+		val_13154 : str = builtin  scalar.string.concatenate(val_13153 : str, val_13152 : str) 
+		val_13155 : void = builtin  dbg.print(val_13154 : str) 
+		val_13156 : column[i64] = builtin [noeffect] column.from_list(val_13053 : list[i64]) 
+		val_13157 : void =  const None
+		val_13164 : function_ref(i64)->bool = function_ref bound_fn245
+		val_13165 : column[bool] = builtin [noeffect] column.apply_scalar(val_13156 : column[i64], val_13164 : function_ref(i64)->bool) 
+		val_13166 : py_object = py_import pandas
+		val_13167 : py_object = py_get_attr (val_13166 : py_object).RangeIndex
+		val_13168 : int =  const 0
+		val_13169 : py_object = builtin  scalar.int.to_python(val_13168 : int) 
+		val_13170 : int =  const 3
+		val_13171 : py_object = builtin  scalar.int.to_python(val_13170 : int) 
+		val_13172 : int =  const 1
+		val_13173 : py_object = builtin  scalar.int.to_python(val_13172 : int) 
+		val_13174 : py_object = py_call (val_13167 : py_object)(val_13169 : py_object, val_13171 : py_object, val_13173 : py_object,)
+		val_13175 : py_object = builtin  column.to_python(val_13165 : column[bool]) 
+		val_13176 : py_object = py_get_attr (val_13175 : py_object).to_pandas
+		val_13177 : py_object = py_call (val_13176 : py_object)()
+		val_13178 : void = py_set_attr (val_13177 : py_object).index = val_13174 : py_object
+		val_13179 : py_object = builtin  python.get_none() 
+		val_13180 : void = py_set_attr (val_13177 : py_object).name = val_13179 : py_object
+		val_13181 : py_object = py_import builtins
+		val_13182 : py_object = py_get_attr (val_13181 : py_object).str
+		val_13183 : py_object = py_call (val_13182 : py_object)(val_13177 : py_object,)
+		val_13184 : str = builtin  scalar.string.from_python(val_13183 : py_object) 
+		val_13185 : str =  const ''
+		val_13186 : str = builtin  scalar.string.concatenate(val_13185 : str, val_13184 : str) 
+		val_13187 : void = builtin  dbg.print(val_13186 : str) 
+		val_13188 : column[i64] = builtin [noeffect] column.from_list(val_13053 : list[i64]) 
+		val_13189 : void =  const None
+		val_13196 : function_ref(i64)->bool = function_ref bound_fn246
+		val_13197 : column[bool] = builtin [noeffect] column.apply_scalar(val_13188 : column[i64], val_13196 : function_ref(i64)->bool) 
+		val_13198 : py_object = py_import pandas
+		val_13199 : py_object = py_get_attr (val_13198 : py_object).RangeIndex
+		val_13200 : int =  const 0
+		val_13201 : py_object = builtin  scalar.int.to_python(val_13200 : int) 
+		val_13202 : int =  const 3
+		val_13203 : py_object = builtin  scalar.int.to_python(val_13202 : int) 
+		val_13204 : int =  const 1
+		val_13205 : py_object = builtin  scalar.int.to_python(val_13204 : int) 
+		val_13206 : py_object = py_call (val_13199 : py_object)(val_13201 : py_object, val_13203 : py_object, val_13205 : py_object,)
+		val_13207 : py_object = builtin  column.to_python(val_13197 : column[bool]) 
+		val_13208 : py_object = py_get_attr (val_13207 : py_object).to_pandas
+		val_13209 : py_object = py_call (val_13208 : py_object)()
+		val_13210 : void = py_set_attr (val_13209 : py_object).index = val_13206 : py_object
+		val_13211 : py_object = builtin  python.get_none() 
+		val_13212 : void = py_set_attr (val_13209 : py_object).name = val_13211 : py_object
+		val_13213 : py_object = py_import builtins
+		val_13214 : py_object = py_get_attr (val_13213 : py_object).str
+		val_13215 : py_object = py_call (val_13214 : py_object)(val_13209 : py_object,)
+		val_13216 : str = builtin  scalar.string.from_python(val_13215 : py_object) 
+		val_13217 : str =  const ''
+		val_13218 : str = builtin  scalar.string.concatenate(val_13217 : str, val_13216 : str) 
+		val_13219 : void = builtin  dbg.print(val_13218 : str) 
+		val_13220 : column[i64] = builtin [noeffect] column.from_list(val_13053 : list[i64]) 
+		val_13221 : void =  const None
+		val_13228 : function_ref(i64)->bool = function_ref bound_fn247
+		val_13229 : column[bool] = builtin [noeffect] column.apply_scalar(val_13220 : column[i64], val_13228 : function_ref(i64)->bool) 
+		val_13230 : py_object = py_import pandas
+		val_13231 : py_object = py_get_attr (val_13230 : py_object).RangeIndex
+		val_13232 : int =  const 0
+		val_13233 : py_object = builtin  scalar.int.to_python(val_13232 : int) 
+		val_13234 : int =  const 3
+		val_13235 : py_object = builtin  scalar.int.to_python(val_13234 : int) 
+		val_13236 : int =  const 1
+		val_13237 : py_object = builtin  scalar.int.to_python(val_13236 : int) 
+		val_13238 : py_object = py_call (val_13231 : py_object)(val_13233 : py_object, val_13235 : py_object, val_13237 : py_object,)
+		val_13239 : py_object = builtin  column.to_python(val_13229 : column[bool]) 
+		val_13240 : py_object = py_get_attr (val_13239 : py_object).to_pandas
+		val_13241 : py_object = py_call (val_13240 : py_object)()
+		val_13242 : void = py_set_attr (val_13241 : py_object).index = val_13238 : py_object
+		val_13243 : py_object = builtin  python.get_none() 
+		val_13244 : void = py_set_attr (val_13241 : py_object).name = val_13243 : py_object
+		val_13245 : py_object = py_import builtins
+		val_13246 : py_object = py_get_attr (val_13245 : py_object).str
+		val_13247 : py_object = py_call (val_13246 : py_object)(val_13241 : py_object,)
+		val_13248 : str = builtin  scalar.string.from_python(val_13247 : py_object) 
+		val_13249 : str =  const ''
+		val_13250 : str = builtin  scalar.string.concatenate(val_13249 : str, val_13248 : str) 
+		val_13251 : void = builtin  dbg.print(val_13250 : str) 
+		val_13252 : void =  const None
+		return val_13252 : void
+	}
+	func bound_fn242(val_13062 : i64) -> bool {
+		val_13063 : void =  const 0
+		val_13064 : void =  const 0
+		val_13065 : void =  const 0
+		val_13066 : i64 =  const 2
+		val_13067 : bool = builtin  scalar.int.compare.eq(val_13062 : i64, val_13066 : i64) 
+		return val_13067 : bool
+	}
+	func bound_fn243(val_13094 : i64) -> bool {
+		val_13095 : void =  const 0
+		val_13096 : void =  const 0
+		val_13097 : void =  const 0
+		val_13098 : i64 =  const 2
+		val_13099 : bool = builtin  scalar.int.compare.neq(val_13094 : i64, val_13098 : i64) 
+		return val_13099 : bool
+	}
+	func bound_fn244(val_13126 : i64) -> bool {
+		val_13127 : void =  const 0
+		val_13128 : void =  const 0
+		val_13129 : void =  const 0
+		val_13130 : i64 =  const 1
+		val_13131 : bool = builtin  scalar.int.compare.gt(val_13126 : i64, val_13130 : i64) 
+		return val_13131 : bool
+	}
+	func bound_fn245(val_13158 : i64) -> bool {
+		val_13159 : void =  const 0
+		val_13160 : void =  const 0
+		val_13161 : void =  const 0
+		val_13162 : i64 =  const 2
+		val_13163 : bool = builtin  scalar.int.compare.lt(val_13158 : i64, val_13162 : i64) 
+		return val_13163 : bool
+	}
+	func bound_fn246(val_13190 : i64) -> bool {
+		val_13191 : void =  const 0
+		val_13192 : void =  const 0
+		val_13193 : void =  const 0
+		val_13194 : i64 =  const 2
+		val_13195 : bool = builtin  scalar.int.compare.gte(val_13190 : i64, val_13194 : i64) 
+		return val_13195 : bool
+	}
+	func bound_fn247(val_13222 : i64) -> bool {
+		val_13223 : void =  const 0
+		val_13224 : void =  const 0
+		val_13225 : void =  const 0
+		val_13226 : i64 =  const 2
+		val_13227 : bool = builtin  scalar.int.compare.lte(val_13222 : i64, val_13226 : i64) 
+		return val_13227 : bool
+	}
+}

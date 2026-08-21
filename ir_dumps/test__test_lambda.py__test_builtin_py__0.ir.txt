@@ -1,0 +1,50 @@
+module{
+[[IMPORTS]]
+{'@py_builtins': 'builtins', '@pytest_ar': '_pytest.assertion.rewrite'}
+[[PYTHON]]
+{'pyfoo': 'def pyfoo(x:int) -> int:\n    return x+3\n'}
+[[FUNCTIONS]]
+	func fn_builtin_py() -> void {
+		val_16526 : py_object = py_import __main__
+		val_16527 : py_object = py_get_attr (val_16526 : py_object).pyfoo
+		val_16533 : function_ref(int,py_object)->int = function_ref bound_fn284[val_16527 : py_object]
+		val_16534 : int =  const 1
+		val_16535 : int = builtin  test.apply(val_16533 : function_ref(int,py_object)->int, val_16534 : int) 
+		val_16536 : str = builtin  scalar.int.to_string(val_16535 : int) 
+		val_16537 : str =  const ''
+		val_16538 : str = builtin  scalar.string.concatenate(val_16537 : str, val_16536 : str) 
+		val_16539 : str =  const ' '
+		val_16540 : str = builtin  scalar.string.concatenate(val_16538 : str, val_16539 : str) 
+		val_16541 : str =  const 'True'
+		val_16542 : str = builtin  scalar.string.concatenate(val_16540 : str, val_16541 : str) 
+		val_16543 : void = builtin  dbg.print(val_16542 : str) 
+		val_16551 : function_ref(int)->int = function_ref bound_fn285
+		val_16552 : int =  const 1
+		val_16553 : int = builtin  test.apply(val_16551 : function_ref(int)->int, val_16552 : int) 
+		val_16554 : str = builtin  scalar.int.to_string(val_16553 : int) 
+		val_16555 : str =  const ''
+		val_16556 : str = builtin  scalar.string.concatenate(val_16555 : str, val_16554 : str) 
+		val_16557 : str =  const ' '
+		val_16558 : str = builtin  scalar.string.concatenate(val_16556 : str, val_16557 : str) 
+		val_16559 : str =  const 'True'
+		val_16560 : str = builtin  scalar.string.concatenate(val_16558 : str, val_16559 : str) 
+		val_16561 : void = builtin  dbg.print(val_16560 : str) 
+		val_16562 : void =  const None
+		return val_16562 : void
+	}
+	func bound_fn284(val_16528 : int,val_16529 : py_object) -> int {
+		val_16530 : py_object = builtin  scalar.int.to_python(val_16528 : int) 
+		val_16531 : py_object = py_call (val_16529 : py_object)(val_16530 : py_object,)
+		val_16532 : int = builtin  scalar.int.from_python(val_16531 : py_object) 
+		return val_16532 : int
+	}
+	func bound_fn285(val_16544 : int) -> int {
+		val_16545 : void =  const 0
+		val_16546 : py_object = py_import __main__
+		val_16547 : py_object = py_get_attr (val_16546 : py_object).pyfoo
+		val_16548 : py_object = builtin  scalar.int.to_python(val_16544 : int) 
+		val_16549 : py_object = py_call (val_16547 : py_object)(val_16548 : py_object,)
+		val_16550 : int = builtin  scalar.int.from_python(val_16549 : py_object) 
+		return val_16550 : int
+	}
+}

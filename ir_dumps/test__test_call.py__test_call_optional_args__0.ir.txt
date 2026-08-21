@@ -1,0 +1,43 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_call_optional_args() -> void {
+		val_15273 : str =  const '---------------'
+		val_15274 : void = builtin  dbg.print(val_15273 : str) 
+		val_15275 : str =  const '1'
+		val_15276 : void = builtin  dbg.print(val_15275 : str) 
+		val_15277 : str =  const '2'
+		val_15278 : void = builtin  dbg.print(val_15277 : str) 
+		val_15279 : str =  const '3'
+		val_15280 : void = builtin  dbg.print(val_15279 : str) 
+		val_15281 : str =  const '---------------'
+		val_15282 : void = builtin  dbg.print(val_15281 : str) 
+		val_15283 : str =  const '1'
+		val_15284 : void = builtin  dbg.print(val_15283 : str) 
+		val_15285 : str =  const '2'
+		val_15286 : void = builtin  dbg.print(val_15285 : str) 
+		val_15287 : str =  const '0'
+		val_15288 : void = builtin  dbg.print(val_15287 : str) 
+		val_15289 : str =  const '---------------'
+		val_15290 : void = builtin  dbg.print(val_15289 : str) 
+		val_15291 : str =  const '1'
+		val_15292 : void = builtin  dbg.print(val_15291 : str) 
+		val_15293 : str =  const '0'
+		val_15294 : void = builtin  dbg.print(val_15293 : str) 
+		val_15295 : str =  const '0'
+		val_15296 : void = builtin  dbg.print(val_15295 : str) 
+		val_15297 : str =  const '---------------'
+		val_15298 : void = builtin  dbg.print(val_15297 : str) 
+		val_15299 : str =  const '1'
+		val_15300 : void = builtin  dbg.print(val_15299 : str) 
+		val_15301 : str =  const '0'
+		val_15302 : void = builtin  dbg.print(val_15301 : str) 
+		val_15303 : str =  const '3'
+		val_15304 : void = builtin  dbg.print(val_15303 : str) 
+		val_15305 : void =  const None
+		return val_15305 : void
+	}
+}

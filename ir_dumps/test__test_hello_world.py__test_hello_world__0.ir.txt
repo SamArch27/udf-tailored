@@ -1,0 +1,19 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_hello_world() -> void {
+		val_16210 : str =  const 'hello world'
+		val_16211 : void = builtin  dbg.print(val_16210 : str) 
+		val_16212 : str =  const 'world'
+		val_16213 : str =  const 'hello '
+		val_16214 : str = builtin  scalar.string.concatenate(val_16213 : str, val_16212 : str) 
+		val_16215 : str =  const ''
+		val_16216 : str = builtin  scalar.string.concatenate(val_16215 : str, val_16214 : str) 
+		val_16217 : void = builtin  dbg.print(val_16216 : str) 
+		val_16218 : void =  const None
+		return val_16218 : void
+	}
+}

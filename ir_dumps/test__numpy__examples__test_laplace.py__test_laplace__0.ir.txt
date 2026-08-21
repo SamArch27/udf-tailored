@@ -1,0 +1,1795 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn() -> void {
+		val_7390 : int =  const 10
+		val_7391 : int =  const 10
+		val_7392 : record[_elt0: int, _elt1: int] = make_record _elt0=val_7390 : int, _elt1=val_7391 : int
+		val_7393 : int = record_get val_7392 : record[_elt0: int, _elt1: int][_elt0]
+		val_7394 : int = record_get val_7392 : record[_elt0: int, _elt1: int][_elt1]
+		val_7395 : array[10x10xf64] = builtin  array.create_empty(val_7392 : record[_elt0: int, _elt1: int]) 
+		val_7402 : function_ref(record[_elt0: int, _elt1: int])->f64 = function_ref bound_fn67
+		val_7403 : void = builtin  array.fill(val_7395 : array[10x10xf64], val_7402 : function_ref(record[_elt0: int, _elt1: int])->f64) 
+		val_7404 : int =  const 0
+		val_7405 : int =  const 0
+		val_7406 : int =  const 10
+		val_7407 : int =  const 1
+		val_7408 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7405 : int, _elt1=val_7406 : int, _elt2=val_7407 : int
+		val_7409 : int = record_get val_7408 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7410 : int = record_get val_7408 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7411 : int = record_get val_7408 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7412 : array[?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_7404 : int, val_7408 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_7413 : int =  const 0
+		val_7414 : int = builtin [noeffect] array.dim(val_7412 : array[?xf64], val_7413 : int) 
+		val_7420 : function_ref(record[_elt0: int])->f64 = function_ref bound_fn68
+		val_7421 : void = builtin  array.fill(val_7412 : array[?xf64], val_7420 : function_ref(record[_elt0: int])->f64) 
+		val_7422 : int =  const 2
+		val_7423 : int =  const 10
+		val_7424 : int =  const 1
+		val_7425 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7422 : int, _elt1=val_7423 : int, _elt2=val_7424 : int
+		val_7426 : int = record_get val_7425 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7427 : int = record_get val_7425 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7428 : int = record_get val_7425 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7429 : int =  const 1
+		val_7430 : int =  const 9
+		val_7431 : int =  const 1
+		val_7432 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7429 : int, _elt1=val_7430 : int, _elt2=val_7431 : int
+		val_7433 : int = record_get val_7432 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7434 : int = record_get val_7432 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7435 : int = record_get val_7432 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7436 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_7425 : record[_elt0: int, _elt1: int, _elt2: int], val_7432 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_7437 : int =  const 0
+		val_7438 : int = builtin [noeffect] array.dim(val_7436 : array[?x?xf64], val_7437 : int) 
+		val_7439 : int =  const 1
+		val_7440 : int = builtin [noeffect] array.dim(val_7436 : array[?x?xf64], val_7439 : int) 
+		val_7441 : int =  const 0
+		val_7442 : int =  const 8
+		val_7443 : int =  const 1
+		val_7444 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7441 : int, _elt1=val_7442 : int, _elt2=val_7443 : int
+		val_7445 : int = record_get val_7444 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7446 : int = record_get val_7444 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7447 : int = record_get val_7444 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7448 : int =  const 1
+		val_7449 : int =  const 9
+		val_7450 : int =  const 1
+		val_7451 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7448 : int, _elt1=val_7449 : int, _elt2=val_7450 : int
+		val_7452 : int = record_get val_7451 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7453 : int = record_get val_7451 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7454 : int = record_get val_7451 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7455 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_7444 : record[_elt0: int, _elt1: int, _elt2: int], val_7451 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_7456 : int =  const 0
+		val_7457 : int = builtin [noeffect] array.dim(val_7455 : array[?x?xf64], val_7456 : int) 
+		val_7458 : int =  const 1
+		val_7459 : int = builtin [noeffect] array.dim(val_7455 : array[?x?xf64], val_7458 : int) 
+		val_7464 : function_ref(f64,f64)->f64 = function_ref bound_fn69
+		val_7465 : array[?x?xf64] = builtin [noeffect] array.binary_op(val_7436 : array[?x?xf64], val_7455 : array[?x?xf64], val_7464 : function_ref(f64,f64)->f64) 
+		val_7466 : int =  const 0
+		val_7467 : int = builtin [noeffect] array.dim(val_7465 : array[?x?xf64], val_7466 : int) 
+		val_7468 : int =  const 1
+		val_7469 : int = builtin [noeffect] array.dim(val_7465 : array[?x?xf64], val_7468 : int) 
+		val_7470 : void =  const None
+		val_7477 : function_ref(f64)->f64 = function_ref bound_fn70
+		val_7478 : array[?x?xf64] = builtin [noeffect] array.apply_scalar(val_7465 : array[?x?xf64], val_7477 : function_ref(f64)->f64) 
+		val_7479 : int =  const 0
+		val_7480 : int = builtin [noeffect] array.dim(val_7478 : array[?x?xf64], val_7479 : int) 
+		val_7481 : int =  const 1
+		val_7482 : int = builtin [noeffect] array.dim(val_7478 : array[?x?xf64], val_7481 : int) 
+		val_7483 : int =  const 1
+		val_7484 : int =  const 9
+		val_7485 : int =  const 1
+		val_7486 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7483 : int, _elt1=val_7484 : int, _elt2=val_7485 : int
+		val_7487 : int = record_get val_7486 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7488 : int = record_get val_7486 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7489 : int = record_get val_7486 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7490 : int =  const 2
+		val_7491 : int =  const 10
+		val_7492 : int =  const 1
+		val_7493 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7490 : int, _elt1=val_7491 : int, _elt2=val_7492 : int
+		val_7494 : int = record_get val_7493 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7495 : int = record_get val_7493 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7496 : int = record_get val_7493 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7497 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_7486 : record[_elt0: int, _elt1: int, _elt2: int], val_7493 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_7498 : int =  const 0
+		val_7499 : int = builtin [noeffect] array.dim(val_7497 : array[?x?xf64], val_7498 : int) 
+		val_7500 : int =  const 1
+		val_7501 : int = builtin [noeffect] array.dim(val_7497 : array[?x?xf64], val_7500 : int) 
+		val_7502 : int =  const 1
+		val_7503 : int =  const 9
+		val_7504 : int =  const 1
+		val_7505 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7502 : int, _elt1=val_7503 : int, _elt2=val_7504 : int
+		val_7506 : int = record_get val_7505 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7507 : int = record_get val_7505 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7508 : int = record_get val_7505 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7509 : int =  const 0
+		val_7510 : int =  const 8
+		val_7511 : int =  const 1
+		val_7512 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7509 : int, _elt1=val_7510 : int, _elt2=val_7511 : int
+		val_7513 : int = record_get val_7512 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7514 : int = record_get val_7512 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7515 : int = record_get val_7512 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7516 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_7505 : record[_elt0: int, _elt1: int, _elt2: int], val_7512 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_7517 : int =  const 0
+		val_7518 : int = builtin [noeffect] array.dim(val_7516 : array[?x?xf64], val_7517 : int) 
+		val_7519 : int =  const 1
+		val_7520 : int = builtin [noeffect] array.dim(val_7516 : array[?x?xf64], val_7519 : int) 
+		val_7525 : function_ref(f64,f64)->f64 = function_ref bound_fn71
+		val_7526 : array[?x?xf64] = builtin [noeffect] array.binary_op(val_7497 : array[?x?xf64], val_7516 : array[?x?xf64], val_7525 : function_ref(f64,f64)->f64) 
+		val_7527 : int =  const 0
+		val_7528 : int = builtin [noeffect] array.dim(val_7526 : array[?x?xf64], val_7527 : int) 
+		val_7529 : int =  const 1
+		val_7530 : int = builtin [noeffect] array.dim(val_7526 : array[?x?xf64], val_7529 : int) 
+		val_7531 : void =  const None
+		val_7538 : function_ref(f64)->f64 = function_ref bound_fn72
+		val_7539 : array[?x?xf64] = builtin [noeffect] array.apply_scalar(val_7526 : array[?x?xf64], val_7538 : function_ref(f64)->f64) 
+		val_7540 : int =  const 0
+		val_7541 : int = builtin [noeffect] array.dim(val_7539 : array[?x?xf64], val_7540 : int) 
+		val_7542 : int =  const 1
+		val_7543 : int = builtin [noeffect] array.dim(val_7539 : array[?x?xf64], val_7542 : int) 
+		val_7548 : function_ref(f64,f64)->f64 = function_ref bound_fn73
+		val_7549 : array[?x?xf64] = builtin [noeffect] array.binary_op(val_7478 : array[?x?xf64], val_7539 : array[?x?xf64], val_7548 : function_ref(f64,f64)->f64) 
+		val_7550 : int =  const 0
+		val_7551 : int = builtin [noeffect] array.dim(val_7549 : array[?x?xf64], val_7550 : int) 
+		val_7552 : int =  const 1
+		val_7553 : int = builtin [noeffect] array.dim(val_7549 : array[?x?xf64], val_7552 : int) 
+		val_7554 : void =  const None
+		val_7561 : function_ref(f64)->f64 = function_ref bound_fn74
+		val_7562 : array[?x?xf64] = builtin [noeffect] array.apply_scalar(val_7549 : array[?x?xf64], val_7561 : function_ref(f64)->f64) 
+		val_7563 : int =  const 0
+		val_7564 : int = builtin [noeffect] array.dim(val_7562 : array[?x?xf64], val_7563 : int) 
+		val_7565 : int =  const 1
+		val_7566 : int = builtin [noeffect] array.dim(val_7562 : array[?x?xf64], val_7565 : int) 
+		val_7567 : int =  const 1
+		val_7568 : int =  const 9
+		val_7569 : int =  const 1
+		val_7570 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7567 : int, _elt1=val_7568 : int, _elt2=val_7569 : int
+		val_7571 : int = record_get val_7570 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7572 : int = record_get val_7570 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7573 : int = record_get val_7570 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7574 : int =  const 1
+		val_7575 : int =  const 9
+		val_7576 : int =  const 1
+		val_7577 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7574 : int, _elt1=val_7575 : int, _elt2=val_7576 : int
+		val_7578 : int = record_get val_7577 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7579 : int = record_get val_7577 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7580 : int = record_get val_7577 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7581 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_7570 : record[_elt0: int, _elt1: int, _elt2: int], val_7577 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_7582 : int =  const 0
+		val_7583 : int = builtin [noeffect] array.dim(val_7581 : array[?x?xf64], val_7582 : int) 
+		val_7584 : int =  const 1
+		val_7585 : int = builtin [noeffect] array.dim(val_7581 : array[?x?xf64], val_7584 : int) 
+		val_7586 : void = builtin  array.copy(val_7581 : array[?x?xf64], val_7562 : array[?x?xf64]) 
+		val_7587 : int =  const 2
+		val_7588 : int =  const 10
+		val_7589 : int =  const 1
+		val_7590 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7587 : int, _elt1=val_7588 : int, _elt2=val_7589 : int
+		val_7591 : int = record_get val_7590 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7592 : int = record_get val_7590 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7593 : int = record_get val_7590 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7594 : int =  const 1
+		val_7595 : int =  const 9
+		val_7596 : int =  const 1
+		val_7597 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7594 : int, _elt1=val_7595 : int, _elt2=val_7596 : int
+		val_7598 : int = record_get val_7597 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7599 : int = record_get val_7597 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7600 : int = record_get val_7597 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7601 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_7590 : record[_elt0: int, _elt1: int, _elt2: int], val_7597 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_7602 : int =  const 0
+		val_7603 : int = builtin [noeffect] array.dim(val_7601 : array[?x?xf64], val_7602 : int) 
+		val_7604 : int =  const 1
+		val_7605 : int = builtin [noeffect] array.dim(val_7601 : array[?x?xf64], val_7604 : int) 
+		val_7606 : int =  const 0
+		val_7607 : int =  const 8
+		val_7608 : int =  const 1
+		val_7609 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7606 : int, _elt1=val_7607 : int, _elt2=val_7608 : int
+		val_7610 : int = record_get val_7609 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7611 : int = record_get val_7609 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7612 : int = record_get val_7609 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7613 : int =  const 1
+		val_7614 : int =  const 9
+		val_7615 : int =  const 1
+		val_7616 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7613 : int, _elt1=val_7614 : int, _elt2=val_7615 : int
+		val_7617 : int = record_get val_7616 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7618 : int = record_get val_7616 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7619 : int = record_get val_7616 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7620 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_7609 : record[_elt0: int, _elt1: int, _elt2: int], val_7616 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_7621 : int =  const 0
+		val_7622 : int = builtin [noeffect] array.dim(val_7620 : array[?x?xf64], val_7621 : int) 
+		val_7623 : int =  const 1
+		val_7624 : int = builtin [noeffect] array.dim(val_7620 : array[?x?xf64], val_7623 : int) 
+		val_7629 : function_ref(f64,f64)->f64 = function_ref bound_fn75
+		val_7630 : array[?x?xf64] = builtin [noeffect] array.binary_op(val_7601 : array[?x?xf64], val_7620 : array[?x?xf64], val_7629 : function_ref(f64,f64)->f64) 
+		val_7631 : int =  const 0
+		val_7632 : int = builtin [noeffect] array.dim(val_7630 : array[?x?xf64], val_7631 : int) 
+		val_7633 : int =  const 1
+		val_7634 : int = builtin [noeffect] array.dim(val_7630 : array[?x?xf64], val_7633 : int) 
+		val_7635 : void =  const None
+		val_7642 : function_ref(f64)->f64 = function_ref bound_fn76
+		val_7643 : array[?x?xf64] = builtin [noeffect] array.apply_scalar(val_7630 : array[?x?xf64], val_7642 : function_ref(f64)->f64) 
+		val_7644 : int =  const 0
+		val_7645 : int = builtin [noeffect] array.dim(val_7643 : array[?x?xf64], val_7644 : int) 
+		val_7646 : int =  const 1
+		val_7647 : int = builtin [noeffect] array.dim(val_7643 : array[?x?xf64], val_7646 : int) 
+		val_7648 : int =  const 1
+		val_7649 : int =  const 9
+		val_7650 : int =  const 1
+		val_7651 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7648 : int, _elt1=val_7649 : int, _elt2=val_7650 : int
+		val_7652 : int = record_get val_7651 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7653 : int = record_get val_7651 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7654 : int = record_get val_7651 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7655 : int =  const 2
+		val_7656 : int =  const 10
+		val_7657 : int =  const 1
+		val_7658 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7655 : int, _elt1=val_7656 : int, _elt2=val_7657 : int
+		val_7659 : int = record_get val_7658 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7660 : int = record_get val_7658 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7661 : int = record_get val_7658 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7662 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_7651 : record[_elt0: int, _elt1: int, _elt2: int], val_7658 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_7663 : int =  const 0
+		val_7664 : int = builtin [noeffect] array.dim(val_7662 : array[?x?xf64], val_7663 : int) 
+		val_7665 : int =  const 1
+		val_7666 : int = builtin [noeffect] array.dim(val_7662 : array[?x?xf64], val_7665 : int) 
+		val_7667 : int =  const 1
+		val_7668 : int =  const 9
+		val_7669 : int =  const 1
+		val_7670 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7667 : int, _elt1=val_7668 : int, _elt2=val_7669 : int
+		val_7671 : int = record_get val_7670 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7672 : int = record_get val_7670 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7673 : int = record_get val_7670 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7674 : int =  const 0
+		val_7675 : int =  const 8
+		val_7676 : int =  const 1
+		val_7677 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7674 : int, _elt1=val_7675 : int, _elt2=val_7676 : int
+		val_7678 : int = record_get val_7677 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7679 : int = record_get val_7677 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7680 : int = record_get val_7677 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7681 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_7670 : record[_elt0: int, _elt1: int, _elt2: int], val_7677 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_7682 : int =  const 0
+		val_7683 : int = builtin [noeffect] array.dim(val_7681 : array[?x?xf64], val_7682 : int) 
+		val_7684 : int =  const 1
+		val_7685 : int = builtin [noeffect] array.dim(val_7681 : array[?x?xf64], val_7684 : int) 
+		val_7690 : function_ref(f64,f64)->f64 = function_ref bound_fn77
+		val_7691 : array[?x?xf64] = builtin [noeffect] array.binary_op(val_7662 : array[?x?xf64], val_7681 : array[?x?xf64], val_7690 : function_ref(f64,f64)->f64) 
+		val_7692 : int =  const 0
+		val_7693 : int = builtin [noeffect] array.dim(val_7691 : array[?x?xf64], val_7692 : int) 
+		val_7694 : int =  const 1
+		val_7695 : int = builtin [noeffect] array.dim(val_7691 : array[?x?xf64], val_7694 : int) 
+		val_7696 : void =  const None
+		val_7703 : function_ref(f64)->f64 = function_ref bound_fn78
+		val_7704 : array[?x?xf64] = builtin [noeffect] array.apply_scalar(val_7691 : array[?x?xf64], val_7703 : function_ref(f64)->f64) 
+		val_7705 : int =  const 0
+		val_7706 : int = builtin [noeffect] array.dim(val_7704 : array[?x?xf64], val_7705 : int) 
+		val_7707 : int =  const 1
+		val_7708 : int = builtin [noeffect] array.dim(val_7704 : array[?x?xf64], val_7707 : int) 
+		val_7713 : function_ref(f64,f64)->f64 = function_ref bound_fn79
+		val_7714 : array[?x?xf64] = builtin [noeffect] array.binary_op(val_7643 : array[?x?xf64], val_7704 : array[?x?xf64], val_7713 : function_ref(f64,f64)->f64) 
+		val_7715 : int =  const 0
+		val_7716 : int = builtin [noeffect] array.dim(val_7714 : array[?x?xf64], val_7715 : int) 
+		val_7717 : int =  const 1
+		val_7718 : int = builtin [noeffect] array.dim(val_7714 : array[?x?xf64], val_7717 : int) 
+		val_7719 : void =  const None
+		val_7726 : function_ref(f64)->f64 = function_ref bound_fn80
+		val_7727 : array[?x?xf64] = builtin [noeffect] array.apply_scalar(val_7714 : array[?x?xf64], val_7726 : function_ref(f64)->f64) 
+		val_7728 : int =  const 0
+		val_7729 : int = builtin [noeffect] array.dim(val_7727 : array[?x?xf64], val_7728 : int) 
+		val_7730 : int =  const 1
+		val_7731 : int = builtin [noeffect] array.dim(val_7727 : array[?x?xf64], val_7730 : int) 
+		val_7732 : int =  const 1
+		val_7733 : int =  const 9
+		val_7734 : int =  const 1
+		val_7735 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7732 : int, _elt1=val_7733 : int, _elt2=val_7734 : int
+		val_7736 : int = record_get val_7735 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7737 : int = record_get val_7735 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7738 : int = record_get val_7735 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7739 : int =  const 1
+		val_7740 : int =  const 9
+		val_7741 : int =  const 1
+		val_7742 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7739 : int, _elt1=val_7740 : int, _elt2=val_7741 : int
+		val_7743 : int = record_get val_7742 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7744 : int = record_get val_7742 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7745 : int = record_get val_7742 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7746 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_7735 : record[_elt0: int, _elt1: int, _elt2: int], val_7742 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_7747 : int =  const 0
+		val_7748 : int = builtin [noeffect] array.dim(val_7746 : array[?x?xf64], val_7747 : int) 
+		val_7749 : int =  const 1
+		val_7750 : int = builtin [noeffect] array.dim(val_7746 : array[?x?xf64], val_7749 : int) 
+		val_7751 : void = builtin  array.copy(val_7746 : array[?x?xf64], val_7727 : array[?x?xf64]) 
+		val_7752 : int =  const 2
+		val_7753 : int =  const 10
+		val_7754 : int =  const 1
+		val_7755 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7752 : int, _elt1=val_7753 : int, _elt2=val_7754 : int
+		val_7756 : int = record_get val_7755 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7757 : int = record_get val_7755 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7758 : int = record_get val_7755 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7759 : int =  const 1
+		val_7760 : int =  const 9
+		val_7761 : int =  const 1
+		val_7762 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7759 : int, _elt1=val_7760 : int, _elt2=val_7761 : int
+		val_7763 : int = record_get val_7762 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7764 : int = record_get val_7762 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7765 : int = record_get val_7762 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7766 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_7755 : record[_elt0: int, _elt1: int, _elt2: int], val_7762 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_7767 : int =  const 0
+		val_7768 : int = builtin [noeffect] array.dim(val_7766 : array[?x?xf64], val_7767 : int) 
+		val_7769 : int =  const 1
+		val_7770 : int = builtin [noeffect] array.dim(val_7766 : array[?x?xf64], val_7769 : int) 
+		val_7771 : int =  const 0
+		val_7772 : int =  const 8
+		val_7773 : int =  const 1
+		val_7774 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7771 : int, _elt1=val_7772 : int, _elt2=val_7773 : int
+		val_7775 : int = record_get val_7774 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7776 : int = record_get val_7774 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7777 : int = record_get val_7774 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7778 : int =  const 1
+		val_7779 : int =  const 9
+		val_7780 : int =  const 1
+		val_7781 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7778 : int, _elt1=val_7779 : int, _elt2=val_7780 : int
+		val_7782 : int = record_get val_7781 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7783 : int = record_get val_7781 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7784 : int = record_get val_7781 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7785 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_7774 : record[_elt0: int, _elt1: int, _elt2: int], val_7781 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_7786 : int =  const 0
+		val_7787 : int = builtin [noeffect] array.dim(val_7785 : array[?x?xf64], val_7786 : int) 
+		val_7788 : int =  const 1
+		val_7789 : int = builtin [noeffect] array.dim(val_7785 : array[?x?xf64], val_7788 : int) 
+		val_7794 : function_ref(f64,f64)->f64 = function_ref bound_fn81
+		val_7795 : array[?x?xf64] = builtin [noeffect] array.binary_op(val_7766 : array[?x?xf64], val_7785 : array[?x?xf64], val_7794 : function_ref(f64,f64)->f64) 
+		val_7796 : int =  const 0
+		val_7797 : int = builtin [noeffect] array.dim(val_7795 : array[?x?xf64], val_7796 : int) 
+		val_7798 : int =  const 1
+		val_7799 : int = builtin [noeffect] array.dim(val_7795 : array[?x?xf64], val_7798 : int) 
+		val_7800 : void =  const None
+		val_7807 : function_ref(f64)->f64 = function_ref bound_fn82
+		val_7808 : array[?x?xf64] = builtin [noeffect] array.apply_scalar(val_7795 : array[?x?xf64], val_7807 : function_ref(f64)->f64) 
+		val_7809 : int =  const 0
+		val_7810 : int = builtin [noeffect] array.dim(val_7808 : array[?x?xf64], val_7809 : int) 
+		val_7811 : int =  const 1
+		val_7812 : int = builtin [noeffect] array.dim(val_7808 : array[?x?xf64], val_7811 : int) 
+		val_7813 : int =  const 1
+		val_7814 : int =  const 9
+		val_7815 : int =  const 1
+		val_7816 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7813 : int, _elt1=val_7814 : int, _elt2=val_7815 : int
+		val_7817 : int = record_get val_7816 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7818 : int = record_get val_7816 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7819 : int = record_get val_7816 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7820 : int =  const 2
+		val_7821 : int =  const 10
+		val_7822 : int =  const 1
+		val_7823 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7820 : int, _elt1=val_7821 : int, _elt2=val_7822 : int
+		val_7824 : int = record_get val_7823 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7825 : int = record_get val_7823 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7826 : int = record_get val_7823 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7827 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_7816 : record[_elt0: int, _elt1: int, _elt2: int], val_7823 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_7828 : int =  const 0
+		val_7829 : int = builtin [noeffect] array.dim(val_7827 : array[?x?xf64], val_7828 : int) 
+		val_7830 : int =  const 1
+		val_7831 : int = builtin [noeffect] array.dim(val_7827 : array[?x?xf64], val_7830 : int) 
+		val_7832 : int =  const 1
+		val_7833 : int =  const 9
+		val_7834 : int =  const 1
+		val_7835 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7832 : int, _elt1=val_7833 : int, _elt2=val_7834 : int
+		val_7836 : int = record_get val_7835 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7837 : int = record_get val_7835 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7838 : int = record_get val_7835 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7839 : int =  const 0
+		val_7840 : int =  const 8
+		val_7841 : int =  const 1
+		val_7842 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7839 : int, _elt1=val_7840 : int, _elt2=val_7841 : int
+		val_7843 : int = record_get val_7842 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7844 : int = record_get val_7842 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7845 : int = record_get val_7842 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7846 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_7835 : record[_elt0: int, _elt1: int, _elt2: int], val_7842 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_7847 : int =  const 0
+		val_7848 : int = builtin [noeffect] array.dim(val_7846 : array[?x?xf64], val_7847 : int) 
+		val_7849 : int =  const 1
+		val_7850 : int = builtin [noeffect] array.dim(val_7846 : array[?x?xf64], val_7849 : int) 
+		val_7855 : function_ref(f64,f64)->f64 = function_ref bound_fn83
+		val_7856 : array[?x?xf64] = builtin [noeffect] array.binary_op(val_7827 : array[?x?xf64], val_7846 : array[?x?xf64], val_7855 : function_ref(f64,f64)->f64) 
+		val_7857 : int =  const 0
+		val_7858 : int = builtin [noeffect] array.dim(val_7856 : array[?x?xf64], val_7857 : int) 
+		val_7859 : int =  const 1
+		val_7860 : int = builtin [noeffect] array.dim(val_7856 : array[?x?xf64], val_7859 : int) 
+		val_7861 : void =  const None
+		val_7868 : function_ref(f64)->f64 = function_ref bound_fn84
+		val_7869 : array[?x?xf64] = builtin [noeffect] array.apply_scalar(val_7856 : array[?x?xf64], val_7868 : function_ref(f64)->f64) 
+		val_7870 : int =  const 0
+		val_7871 : int = builtin [noeffect] array.dim(val_7869 : array[?x?xf64], val_7870 : int) 
+		val_7872 : int =  const 1
+		val_7873 : int = builtin [noeffect] array.dim(val_7869 : array[?x?xf64], val_7872 : int) 
+		val_7878 : function_ref(f64,f64)->f64 = function_ref bound_fn85
+		val_7879 : array[?x?xf64] = builtin [noeffect] array.binary_op(val_7808 : array[?x?xf64], val_7869 : array[?x?xf64], val_7878 : function_ref(f64,f64)->f64) 
+		val_7880 : int =  const 0
+		val_7881 : int = builtin [noeffect] array.dim(val_7879 : array[?x?xf64], val_7880 : int) 
+		val_7882 : int =  const 1
+		val_7883 : int = builtin [noeffect] array.dim(val_7879 : array[?x?xf64], val_7882 : int) 
+		val_7884 : void =  const None
+		val_7891 : function_ref(f64)->f64 = function_ref bound_fn86
+		val_7892 : array[?x?xf64] = builtin [noeffect] array.apply_scalar(val_7879 : array[?x?xf64], val_7891 : function_ref(f64)->f64) 
+		val_7893 : int =  const 0
+		val_7894 : int = builtin [noeffect] array.dim(val_7892 : array[?x?xf64], val_7893 : int) 
+		val_7895 : int =  const 1
+		val_7896 : int = builtin [noeffect] array.dim(val_7892 : array[?x?xf64], val_7895 : int) 
+		val_7897 : int =  const 1
+		val_7898 : int =  const 9
+		val_7899 : int =  const 1
+		val_7900 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7897 : int, _elt1=val_7898 : int, _elt2=val_7899 : int
+		val_7901 : int = record_get val_7900 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7902 : int = record_get val_7900 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7903 : int = record_get val_7900 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7904 : int =  const 1
+		val_7905 : int =  const 9
+		val_7906 : int =  const 1
+		val_7907 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7904 : int, _elt1=val_7905 : int, _elt2=val_7906 : int
+		val_7908 : int = record_get val_7907 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7909 : int = record_get val_7907 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7910 : int = record_get val_7907 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7911 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_7900 : record[_elt0: int, _elt1: int, _elt2: int], val_7907 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_7912 : int =  const 0
+		val_7913 : int = builtin [noeffect] array.dim(val_7911 : array[?x?xf64], val_7912 : int) 
+		val_7914 : int =  const 1
+		val_7915 : int = builtin [noeffect] array.dim(val_7911 : array[?x?xf64], val_7914 : int) 
+		val_7916 : void = builtin  array.copy(val_7911 : array[?x?xf64], val_7892 : array[?x?xf64]) 
+		val_7917 : int =  const 2
+		val_7918 : int =  const 10
+		val_7919 : int =  const 1
+		val_7920 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7917 : int, _elt1=val_7918 : int, _elt2=val_7919 : int
+		val_7921 : int = record_get val_7920 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7922 : int = record_get val_7920 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7923 : int = record_get val_7920 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7924 : int =  const 1
+		val_7925 : int =  const 9
+		val_7926 : int =  const 1
+		val_7927 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7924 : int, _elt1=val_7925 : int, _elt2=val_7926 : int
+		val_7928 : int = record_get val_7927 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7929 : int = record_get val_7927 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7930 : int = record_get val_7927 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7931 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_7920 : record[_elt0: int, _elt1: int, _elt2: int], val_7927 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_7932 : int =  const 0
+		val_7933 : int = builtin [noeffect] array.dim(val_7931 : array[?x?xf64], val_7932 : int) 
+		val_7934 : int =  const 1
+		val_7935 : int = builtin [noeffect] array.dim(val_7931 : array[?x?xf64], val_7934 : int) 
+		val_7936 : int =  const 0
+		val_7937 : int =  const 8
+		val_7938 : int =  const 1
+		val_7939 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7936 : int, _elt1=val_7937 : int, _elt2=val_7938 : int
+		val_7940 : int = record_get val_7939 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7941 : int = record_get val_7939 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7942 : int = record_get val_7939 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7943 : int =  const 1
+		val_7944 : int =  const 9
+		val_7945 : int =  const 1
+		val_7946 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7943 : int, _elt1=val_7944 : int, _elt2=val_7945 : int
+		val_7947 : int = record_get val_7946 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7948 : int = record_get val_7946 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7949 : int = record_get val_7946 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7950 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_7939 : record[_elt0: int, _elt1: int, _elt2: int], val_7946 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_7951 : int =  const 0
+		val_7952 : int = builtin [noeffect] array.dim(val_7950 : array[?x?xf64], val_7951 : int) 
+		val_7953 : int =  const 1
+		val_7954 : int = builtin [noeffect] array.dim(val_7950 : array[?x?xf64], val_7953 : int) 
+		val_7959 : function_ref(f64,f64)->f64 = function_ref bound_fn87
+		val_7960 : array[?x?xf64] = builtin [noeffect] array.binary_op(val_7931 : array[?x?xf64], val_7950 : array[?x?xf64], val_7959 : function_ref(f64,f64)->f64) 
+		val_7961 : int =  const 0
+		val_7962 : int = builtin [noeffect] array.dim(val_7960 : array[?x?xf64], val_7961 : int) 
+		val_7963 : int =  const 1
+		val_7964 : int = builtin [noeffect] array.dim(val_7960 : array[?x?xf64], val_7963 : int) 
+		val_7965 : void =  const None
+		val_7972 : function_ref(f64)->f64 = function_ref bound_fn88
+		val_7973 : array[?x?xf64] = builtin [noeffect] array.apply_scalar(val_7960 : array[?x?xf64], val_7972 : function_ref(f64)->f64) 
+		val_7974 : int =  const 0
+		val_7975 : int = builtin [noeffect] array.dim(val_7973 : array[?x?xf64], val_7974 : int) 
+		val_7976 : int =  const 1
+		val_7977 : int = builtin [noeffect] array.dim(val_7973 : array[?x?xf64], val_7976 : int) 
+		val_7978 : int =  const 1
+		val_7979 : int =  const 9
+		val_7980 : int =  const 1
+		val_7981 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7978 : int, _elt1=val_7979 : int, _elt2=val_7980 : int
+		val_7982 : int = record_get val_7981 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7983 : int = record_get val_7981 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7984 : int = record_get val_7981 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7985 : int =  const 2
+		val_7986 : int =  const 10
+		val_7987 : int =  const 1
+		val_7988 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7985 : int, _elt1=val_7986 : int, _elt2=val_7987 : int
+		val_7989 : int = record_get val_7988 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_7990 : int = record_get val_7988 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_7991 : int = record_get val_7988 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_7992 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_7981 : record[_elt0: int, _elt1: int, _elt2: int], val_7988 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_7993 : int =  const 0
+		val_7994 : int = builtin [noeffect] array.dim(val_7992 : array[?x?xf64], val_7993 : int) 
+		val_7995 : int =  const 1
+		val_7996 : int = builtin [noeffect] array.dim(val_7992 : array[?x?xf64], val_7995 : int) 
+		val_7997 : int =  const 1
+		val_7998 : int =  const 9
+		val_7999 : int =  const 1
+		val_8000 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_7997 : int, _elt1=val_7998 : int, _elt2=val_7999 : int
+		val_8001 : int = record_get val_8000 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8002 : int = record_get val_8000 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8003 : int = record_get val_8000 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8004 : int =  const 0
+		val_8005 : int =  const 8
+		val_8006 : int =  const 1
+		val_8007 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8004 : int, _elt1=val_8005 : int, _elt2=val_8006 : int
+		val_8008 : int = record_get val_8007 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8009 : int = record_get val_8007 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8010 : int = record_get val_8007 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8011 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_8000 : record[_elt0: int, _elt1: int, _elt2: int], val_8007 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_8012 : int =  const 0
+		val_8013 : int = builtin [noeffect] array.dim(val_8011 : array[?x?xf64], val_8012 : int) 
+		val_8014 : int =  const 1
+		val_8015 : int = builtin [noeffect] array.dim(val_8011 : array[?x?xf64], val_8014 : int) 
+		val_8020 : function_ref(f64,f64)->f64 = function_ref bound_fn89
+		val_8021 : array[?x?xf64] = builtin [noeffect] array.binary_op(val_7992 : array[?x?xf64], val_8011 : array[?x?xf64], val_8020 : function_ref(f64,f64)->f64) 
+		val_8022 : int =  const 0
+		val_8023 : int = builtin [noeffect] array.dim(val_8021 : array[?x?xf64], val_8022 : int) 
+		val_8024 : int =  const 1
+		val_8025 : int = builtin [noeffect] array.dim(val_8021 : array[?x?xf64], val_8024 : int) 
+		val_8026 : void =  const None
+		val_8033 : function_ref(f64)->f64 = function_ref bound_fn90
+		val_8034 : array[?x?xf64] = builtin [noeffect] array.apply_scalar(val_8021 : array[?x?xf64], val_8033 : function_ref(f64)->f64) 
+		val_8035 : int =  const 0
+		val_8036 : int = builtin [noeffect] array.dim(val_8034 : array[?x?xf64], val_8035 : int) 
+		val_8037 : int =  const 1
+		val_8038 : int = builtin [noeffect] array.dim(val_8034 : array[?x?xf64], val_8037 : int) 
+		val_8043 : function_ref(f64,f64)->f64 = function_ref bound_fn91
+		val_8044 : array[?x?xf64] = builtin [noeffect] array.binary_op(val_7973 : array[?x?xf64], val_8034 : array[?x?xf64], val_8043 : function_ref(f64,f64)->f64) 
+		val_8045 : int =  const 0
+		val_8046 : int = builtin [noeffect] array.dim(val_8044 : array[?x?xf64], val_8045 : int) 
+		val_8047 : int =  const 1
+		val_8048 : int = builtin [noeffect] array.dim(val_8044 : array[?x?xf64], val_8047 : int) 
+		val_8049 : void =  const None
+		val_8056 : function_ref(f64)->f64 = function_ref bound_fn92
+		val_8057 : array[?x?xf64] = builtin [noeffect] array.apply_scalar(val_8044 : array[?x?xf64], val_8056 : function_ref(f64)->f64) 
+		val_8058 : int =  const 0
+		val_8059 : int = builtin [noeffect] array.dim(val_8057 : array[?x?xf64], val_8058 : int) 
+		val_8060 : int =  const 1
+		val_8061 : int = builtin [noeffect] array.dim(val_8057 : array[?x?xf64], val_8060 : int) 
+		val_8062 : int =  const 1
+		val_8063 : int =  const 9
+		val_8064 : int =  const 1
+		val_8065 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8062 : int, _elt1=val_8063 : int, _elt2=val_8064 : int
+		val_8066 : int = record_get val_8065 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8067 : int = record_get val_8065 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8068 : int = record_get val_8065 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8069 : int =  const 1
+		val_8070 : int =  const 9
+		val_8071 : int =  const 1
+		val_8072 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8069 : int, _elt1=val_8070 : int, _elt2=val_8071 : int
+		val_8073 : int = record_get val_8072 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8074 : int = record_get val_8072 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8075 : int = record_get val_8072 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8076 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_8065 : record[_elt0: int, _elt1: int, _elt2: int], val_8072 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_8077 : int =  const 0
+		val_8078 : int = builtin [noeffect] array.dim(val_8076 : array[?x?xf64], val_8077 : int) 
+		val_8079 : int =  const 1
+		val_8080 : int = builtin [noeffect] array.dim(val_8076 : array[?x?xf64], val_8079 : int) 
+		val_8081 : void = builtin  array.copy(val_8076 : array[?x?xf64], val_8057 : array[?x?xf64]) 
+		val_8082 : int =  const 2
+		val_8083 : int =  const 10
+		val_8084 : int =  const 1
+		val_8085 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8082 : int, _elt1=val_8083 : int, _elt2=val_8084 : int
+		val_8086 : int = record_get val_8085 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8087 : int = record_get val_8085 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8088 : int = record_get val_8085 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8089 : int =  const 1
+		val_8090 : int =  const 9
+		val_8091 : int =  const 1
+		val_8092 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8089 : int, _elt1=val_8090 : int, _elt2=val_8091 : int
+		val_8093 : int = record_get val_8092 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8094 : int = record_get val_8092 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8095 : int = record_get val_8092 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8096 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_8085 : record[_elt0: int, _elt1: int, _elt2: int], val_8092 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_8097 : int =  const 0
+		val_8098 : int = builtin [noeffect] array.dim(val_8096 : array[?x?xf64], val_8097 : int) 
+		val_8099 : int =  const 1
+		val_8100 : int = builtin [noeffect] array.dim(val_8096 : array[?x?xf64], val_8099 : int) 
+		val_8101 : int =  const 0
+		val_8102 : int =  const 8
+		val_8103 : int =  const 1
+		val_8104 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8101 : int, _elt1=val_8102 : int, _elt2=val_8103 : int
+		val_8105 : int = record_get val_8104 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8106 : int = record_get val_8104 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8107 : int = record_get val_8104 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8108 : int =  const 1
+		val_8109 : int =  const 9
+		val_8110 : int =  const 1
+		val_8111 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8108 : int, _elt1=val_8109 : int, _elt2=val_8110 : int
+		val_8112 : int = record_get val_8111 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8113 : int = record_get val_8111 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8114 : int = record_get val_8111 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8115 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_8104 : record[_elt0: int, _elt1: int, _elt2: int], val_8111 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_8116 : int =  const 0
+		val_8117 : int = builtin [noeffect] array.dim(val_8115 : array[?x?xf64], val_8116 : int) 
+		val_8118 : int =  const 1
+		val_8119 : int = builtin [noeffect] array.dim(val_8115 : array[?x?xf64], val_8118 : int) 
+		val_8124 : function_ref(f64,f64)->f64 = function_ref bound_fn93
+		val_8125 : array[?x?xf64] = builtin [noeffect] array.binary_op(val_8096 : array[?x?xf64], val_8115 : array[?x?xf64], val_8124 : function_ref(f64,f64)->f64) 
+		val_8126 : int =  const 0
+		val_8127 : int = builtin [noeffect] array.dim(val_8125 : array[?x?xf64], val_8126 : int) 
+		val_8128 : int =  const 1
+		val_8129 : int = builtin [noeffect] array.dim(val_8125 : array[?x?xf64], val_8128 : int) 
+		val_8130 : void =  const None
+		val_8137 : function_ref(f64)->f64 = function_ref bound_fn94
+		val_8138 : array[?x?xf64] = builtin [noeffect] array.apply_scalar(val_8125 : array[?x?xf64], val_8137 : function_ref(f64)->f64) 
+		val_8139 : int =  const 0
+		val_8140 : int = builtin [noeffect] array.dim(val_8138 : array[?x?xf64], val_8139 : int) 
+		val_8141 : int =  const 1
+		val_8142 : int = builtin [noeffect] array.dim(val_8138 : array[?x?xf64], val_8141 : int) 
+		val_8143 : int =  const 1
+		val_8144 : int =  const 9
+		val_8145 : int =  const 1
+		val_8146 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8143 : int, _elt1=val_8144 : int, _elt2=val_8145 : int
+		val_8147 : int = record_get val_8146 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8148 : int = record_get val_8146 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8149 : int = record_get val_8146 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8150 : int =  const 2
+		val_8151 : int =  const 10
+		val_8152 : int =  const 1
+		val_8153 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8150 : int, _elt1=val_8151 : int, _elt2=val_8152 : int
+		val_8154 : int = record_get val_8153 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8155 : int = record_get val_8153 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8156 : int = record_get val_8153 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8157 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_8146 : record[_elt0: int, _elt1: int, _elt2: int], val_8153 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_8158 : int =  const 0
+		val_8159 : int = builtin [noeffect] array.dim(val_8157 : array[?x?xf64], val_8158 : int) 
+		val_8160 : int =  const 1
+		val_8161 : int = builtin [noeffect] array.dim(val_8157 : array[?x?xf64], val_8160 : int) 
+		val_8162 : int =  const 1
+		val_8163 : int =  const 9
+		val_8164 : int =  const 1
+		val_8165 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8162 : int, _elt1=val_8163 : int, _elt2=val_8164 : int
+		val_8166 : int = record_get val_8165 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8167 : int = record_get val_8165 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8168 : int = record_get val_8165 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8169 : int =  const 0
+		val_8170 : int =  const 8
+		val_8171 : int =  const 1
+		val_8172 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8169 : int, _elt1=val_8170 : int, _elt2=val_8171 : int
+		val_8173 : int = record_get val_8172 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8174 : int = record_get val_8172 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8175 : int = record_get val_8172 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8176 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_8165 : record[_elt0: int, _elt1: int, _elt2: int], val_8172 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_8177 : int =  const 0
+		val_8178 : int = builtin [noeffect] array.dim(val_8176 : array[?x?xf64], val_8177 : int) 
+		val_8179 : int =  const 1
+		val_8180 : int = builtin [noeffect] array.dim(val_8176 : array[?x?xf64], val_8179 : int) 
+		val_8185 : function_ref(f64,f64)->f64 = function_ref bound_fn95
+		val_8186 : array[?x?xf64] = builtin [noeffect] array.binary_op(val_8157 : array[?x?xf64], val_8176 : array[?x?xf64], val_8185 : function_ref(f64,f64)->f64) 
+		val_8187 : int =  const 0
+		val_8188 : int = builtin [noeffect] array.dim(val_8186 : array[?x?xf64], val_8187 : int) 
+		val_8189 : int =  const 1
+		val_8190 : int = builtin [noeffect] array.dim(val_8186 : array[?x?xf64], val_8189 : int) 
+		val_8191 : void =  const None
+		val_8198 : function_ref(f64)->f64 = function_ref bound_fn96
+		val_8199 : array[?x?xf64] = builtin [noeffect] array.apply_scalar(val_8186 : array[?x?xf64], val_8198 : function_ref(f64)->f64) 
+		val_8200 : int =  const 0
+		val_8201 : int = builtin [noeffect] array.dim(val_8199 : array[?x?xf64], val_8200 : int) 
+		val_8202 : int =  const 1
+		val_8203 : int = builtin [noeffect] array.dim(val_8199 : array[?x?xf64], val_8202 : int) 
+		val_8208 : function_ref(f64,f64)->f64 = function_ref bound_fn97
+		val_8209 : array[?x?xf64] = builtin [noeffect] array.binary_op(val_8138 : array[?x?xf64], val_8199 : array[?x?xf64], val_8208 : function_ref(f64,f64)->f64) 
+		val_8210 : int =  const 0
+		val_8211 : int = builtin [noeffect] array.dim(val_8209 : array[?x?xf64], val_8210 : int) 
+		val_8212 : int =  const 1
+		val_8213 : int = builtin [noeffect] array.dim(val_8209 : array[?x?xf64], val_8212 : int) 
+		val_8214 : void =  const None
+		val_8221 : function_ref(f64)->f64 = function_ref bound_fn98
+		val_8222 : array[?x?xf64] = builtin [noeffect] array.apply_scalar(val_8209 : array[?x?xf64], val_8221 : function_ref(f64)->f64) 
+		val_8223 : int =  const 0
+		val_8224 : int = builtin [noeffect] array.dim(val_8222 : array[?x?xf64], val_8223 : int) 
+		val_8225 : int =  const 1
+		val_8226 : int = builtin [noeffect] array.dim(val_8222 : array[?x?xf64], val_8225 : int) 
+		val_8227 : int =  const 1
+		val_8228 : int =  const 9
+		val_8229 : int =  const 1
+		val_8230 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8227 : int, _elt1=val_8228 : int, _elt2=val_8229 : int
+		val_8231 : int = record_get val_8230 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8232 : int = record_get val_8230 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8233 : int = record_get val_8230 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8234 : int =  const 1
+		val_8235 : int =  const 9
+		val_8236 : int =  const 1
+		val_8237 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8234 : int, _elt1=val_8235 : int, _elt2=val_8236 : int
+		val_8238 : int = record_get val_8237 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8239 : int = record_get val_8237 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8240 : int = record_get val_8237 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8241 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_8230 : record[_elt0: int, _elt1: int, _elt2: int], val_8237 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_8242 : int =  const 0
+		val_8243 : int = builtin [noeffect] array.dim(val_8241 : array[?x?xf64], val_8242 : int) 
+		val_8244 : int =  const 1
+		val_8245 : int = builtin [noeffect] array.dim(val_8241 : array[?x?xf64], val_8244 : int) 
+		val_8246 : void = builtin  array.copy(val_8241 : array[?x?xf64], val_8222 : array[?x?xf64]) 
+		val_8247 : int =  const 2
+		val_8248 : int =  const 10
+		val_8249 : int =  const 1
+		val_8250 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8247 : int, _elt1=val_8248 : int, _elt2=val_8249 : int
+		val_8251 : int = record_get val_8250 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8252 : int = record_get val_8250 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8253 : int = record_get val_8250 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8254 : int =  const 1
+		val_8255 : int =  const 9
+		val_8256 : int =  const 1
+		val_8257 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8254 : int, _elt1=val_8255 : int, _elt2=val_8256 : int
+		val_8258 : int = record_get val_8257 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8259 : int = record_get val_8257 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8260 : int = record_get val_8257 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8261 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_8250 : record[_elt0: int, _elt1: int, _elt2: int], val_8257 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_8262 : int =  const 0
+		val_8263 : int = builtin [noeffect] array.dim(val_8261 : array[?x?xf64], val_8262 : int) 
+		val_8264 : int =  const 1
+		val_8265 : int = builtin [noeffect] array.dim(val_8261 : array[?x?xf64], val_8264 : int) 
+		val_8266 : int =  const 0
+		val_8267 : int =  const 8
+		val_8268 : int =  const 1
+		val_8269 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8266 : int, _elt1=val_8267 : int, _elt2=val_8268 : int
+		val_8270 : int = record_get val_8269 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8271 : int = record_get val_8269 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8272 : int = record_get val_8269 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8273 : int =  const 1
+		val_8274 : int =  const 9
+		val_8275 : int =  const 1
+		val_8276 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8273 : int, _elt1=val_8274 : int, _elt2=val_8275 : int
+		val_8277 : int = record_get val_8276 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8278 : int = record_get val_8276 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8279 : int = record_get val_8276 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8280 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_8269 : record[_elt0: int, _elt1: int, _elt2: int], val_8276 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_8281 : int =  const 0
+		val_8282 : int = builtin [noeffect] array.dim(val_8280 : array[?x?xf64], val_8281 : int) 
+		val_8283 : int =  const 1
+		val_8284 : int = builtin [noeffect] array.dim(val_8280 : array[?x?xf64], val_8283 : int) 
+		val_8289 : function_ref(f64,f64)->f64 = function_ref bound_fn99
+		val_8290 : array[?x?xf64] = builtin [noeffect] array.binary_op(val_8261 : array[?x?xf64], val_8280 : array[?x?xf64], val_8289 : function_ref(f64,f64)->f64) 
+		val_8291 : int =  const 0
+		val_8292 : int = builtin [noeffect] array.dim(val_8290 : array[?x?xf64], val_8291 : int) 
+		val_8293 : int =  const 1
+		val_8294 : int = builtin [noeffect] array.dim(val_8290 : array[?x?xf64], val_8293 : int) 
+		val_8295 : void =  const None
+		val_8302 : function_ref(f64)->f64 = function_ref bound_fn100
+		val_8303 : array[?x?xf64] = builtin [noeffect] array.apply_scalar(val_8290 : array[?x?xf64], val_8302 : function_ref(f64)->f64) 
+		val_8304 : int =  const 0
+		val_8305 : int = builtin [noeffect] array.dim(val_8303 : array[?x?xf64], val_8304 : int) 
+		val_8306 : int =  const 1
+		val_8307 : int = builtin [noeffect] array.dim(val_8303 : array[?x?xf64], val_8306 : int) 
+		val_8308 : int =  const 1
+		val_8309 : int =  const 9
+		val_8310 : int =  const 1
+		val_8311 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8308 : int, _elt1=val_8309 : int, _elt2=val_8310 : int
+		val_8312 : int = record_get val_8311 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8313 : int = record_get val_8311 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8314 : int = record_get val_8311 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8315 : int =  const 2
+		val_8316 : int =  const 10
+		val_8317 : int =  const 1
+		val_8318 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8315 : int, _elt1=val_8316 : int, _elt2=val_8317 : int
+		val_8319 : int = record_get val_8318 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8320 : int = record_get val_8318 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8321 : int = record_get val_8318 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8322 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_8311 : record[_elt0: int, _elt1: int, _elt2: int], val_8318 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_8323 : int =  const 0
+		val_8324 : int = builtin [noeffect] array.dim(val_8322 : array[?x?xf64], val_8323 : int) 
+		val_8325 : int =  const 1
+		val_8326 : int = builtin [noeffect] array.dim(val_8322 : array[?x?xf64], val_8325 : int) 
+		val_8327 : int =  const 1
+		val_8328 : int =  const 9
+		val_8329 : int =  const 1
+		val_8330 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8327 : int, _elt1=val_8328 : int, _elt2=val_8329 : int
+		val_8331 : int = record_get val_8330 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8332 : int = record_get val_8330 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8333 : int = record_get val_8330 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8334 : int =  const 0
+		val_8335 : int =  const 8
+		val_8336 : int =  const 1
+		val_8337 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8334 : int, _elt1=val_8335 : int, _elt2=val_8336 : int
+		val_8338 : int = record_get val_8337 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8339 : int = record_get val_8337 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8340 : int = record_get val_8337 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8341 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_8330 : record[_elt0: int, _elt1: int, _elt2: int], val_8337 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_8342 : int =  const 0
+		val_8343 : int = builtin [noeffect] array.dim(val_8341 : array[?x?xf64], val_8342 : int) 
+		val_8344 : int =  const 1
+		val_8345 : int = builtin [noeffect] array.dim(val_8341 : array[?x?xf64], val_8344 : int) 
+		val_8350 : function_ref(f64,f64)->f64 = function_ref bound_fn101
+		val_8351 : array[?x?xf64] = builtin [noeffect] array.binary_op(val_8322 : array[?x?xf64], val_8341 : array[?x?xf64], val_8350 : function_ref(f64,f64)->f64) 
+		val_8352 : int =  const 0
+		val_8353 : int = builtin [noeffect] array.dim(val_8351 : array[?x?xf64], val_8352 : int) 
+		val_8354 : int =  const 1
+		val_8355 : int = builtin [noeffect] array.dim(val_8351 : array[?x?xf64], val_8354 : int) 
+		val_8356 : void =  const None
+		val_8363 : function_ref(f64)->f64 = function_ref bound_fn102
+		val_8364 : array[?x?xf64] = builtin [noeffect] array.apply_scalar(val_8351 : array[?x?xf64], val_8363 : function_ref(f64)->f64) 
+		val_8365 : int =  const 0
+		val_8366 : int = builtin [noeffect] array.dim(val_8364 : array[?x?xf64], val_8365 : int) 
+		val_8367 : int =  const 1
+		val_8368 : int = builtin [noeffect] array.dim(val_8364 : array[?x?xf64], val_8367 : int) 
+		val_8373 : function_ref(f64,f64)->f64 = function_ref bound_fn103
+		val_8374 : array[?x?xf64] = builtin [noeffect] array.binary_op(val_8303 : array[?x?xf64], val_8364 : array[?x?xf64], val_8373 : function_ref(f64,f64)->f64) 
+		val_8375 : int =  const 0
+		val_8376 : int = builtin [noeffect] array.dim(val_8374 : array[?x?xf64], val_8375 : int) 
+		val_8377 : int =  const 1
+		val_8378 : int = builtin [noeffect] array.dim(val_8374 : array[?x?xf64], val_8377 : int) 
+		val_8379 : void =  const None
+		val_8386 : function_ref(f64)->f64 = function_ref bound_fn104
+		val_8387 : array[?x?xf64] = builtin [noeffect] array.apply_scalar(val_8374 : array[?x?xf64], val_8386 : function_ref(f64)->f64) 
+		val_8388 : int =  const 0
+		val_8389 : int = builtin [noeffect] array.dim(val_8387 : array[?x?xf64], val_8388 : int) 
+		val_8390 : int =  const 1
+		val_8391 : int = builtin [noeffect] array.dim(val_8387 : array[?x?xf64], val_8390 : int) 
+		val_8392 : int =  const 1
+		val_8393 : int =  const 9
+		val_8394 : int =  const 1
+		val_8395 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8392 : int, _elt1=val_8393 : int, _elt2=val_8394 : int
+		val_8396 : int = record_get val_8395 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8397 : int = record_get val_8395 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8398 : int = record_get val_8395 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8399 : int =  const 1
+		val_8400 : int =  const 9
+		val_8401 : int =  const 1
+		val_8402 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8399 : int, _elt1=val_8400 : int, _elt2=val_8401 : int
+		val_8403 : int = record_get val_8402 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8404 : int = record_get val_8402 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8405 : int = record_get val_8402 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8406 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_8395 : record[_elt0: int, _elt1: int, _elt2: int], val_8402 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_8407 : int =  const 0
+		val_8408 : int = builtin [noeffect] array.dim(val_8406 : array[?x?xf64], val_8407 : int) 
+		val_8409 : int =  const 1
+		val_8410 : int = builtin [noeffect] array.dim(val_8406 : array[?x?xf64], val_8409 : int) 
+		val_8411 : void = builtin  array.copy(val_8406 : array[?x?xf64], val_8387 : array[?x?xf64]) 
+		val_8412 : int =  const 2
+		val_8413 : int =  const 10
+		val_8414 : int =  const 1
+		val_8415 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8412 : int, _elt1=val_8413 : int, _elt2=val_8414 : int
+		val_8416 : int = record_get val_8415 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8417 : int = record_get val_8415 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8418 : int = record_get val_8415 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8419 : int =  const 1
+		val_8420 : int =  const 9
+		val_8421 : int =  const 1
+		val_8422 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8419 : int, _elt1=val_8420 : int, _elt2=val_8421 : int
+		val_8423 : int = record_get val_8422 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8424 : int = record_get val_8422 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8425 : int = record_get val_8422 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8426 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_8415 : record[_elt0: int, _elt1: int, _elt2: int], val_8422 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_8427 : int =  const 0
+		val_8428 : int = builtin [noeffect] array.dim(val_8426 : array[?x?xf64], val_8427 : int) 
+		val_8429 : int =  const 1
+		val_8430 : int = builtin [noeffect] array.dim(val_8426 : array[?x?xf64], val_8429 : int) 
+		val_8431 : int =  const 0
+		val_8432 : int =  const 8
+		val_8433 : int =  const 1
+		val_8434 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8431 : int, _elt1=val_8432 : int, _elt2=val_8433 : int
+		val_8435 : int = record_get val_8434 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8436 : int = record_get val_8434 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8437 : int = record_get val_8434 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8438 : int =  const 1
+		val_8439 : int =  const 9
+		val_8440 : int =  const 1
+		val_8441 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8438 : int, _elt1=val_8439 : int, _elt2=val_8440 : int
+		val_8442 : int = record_get val_8441 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8443 : int = record_get val_8441 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8444 : int = record_get val_8441 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8445 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_8434 : record[_elt0: int, _elt1: int, _elt2: int], val_8441 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_8446 : int =  const 0
+		val_8447 : int = builtin [noeffect] array.dim(val_8445 : array[?x?xf64], val_8446 : int) 
+		val_8448 : int =  const 1
+		val_8449 : int = builtin [noeffect] array.dim(val_8445 : array[?x?xf64], val_8448 : int) 
+		val_8454 : function_ref(f64,f64)->f64 = function_ref bound_fn105
+		val_8455 : array[?x?xf64] = builtin [noeffect] array.binary_op(val_8426 : array[?x?xf64], val_8445 : array[?x?xf64], val_8454 : function_ref(f64,f64)->f64) 
+		val_8456 : int =  const 0
+		val_8457 : int = builtin [noeffect] array.dim(val_8455 : array[?x?xf64], val_8456 : int) 
+		val_8458 : int =  const 1
+		val_8459 : int = builtin [noeffect] array.dim(val_8455 : array[?x?xf64], val_8458 : int) 
+		val_8460 : void =  const None
+		val_8467 : function_ref(f64)->f64 = function_ref bound_fn106
+		val_8468 : array[?x?xf64] = builtin [noeffect] array.apply_scalar(val_8455 : array[?x?xf64], val_8467 : function_ref(f64)->f64) 
+		val_8469 : int =  const 0
+		val_8470 : int = builtin [noeffect] array.dim(val_8468 : array[?x?xf64], val_8469 : int) 
+		val_8471 : int =  const 1
+		val_8472 : int = builtin [noeffect] array.dim(val_8468 : array[?x?xf64], val_8471 : int) 
+		val_8473 : int =  const 1
+		val_8474 : int =  const 9
+		val_8475 : int =  const 1
+		val_8476 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8473 : int, _elt1=val_8474 : int, _elt2=val_8475 : int
+		val_8477 : int = record_get val_8476 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8478 : int = record_get val_8476 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8479 : int = record_get val_8476 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8480 : int =  const 2
+		val_8481 : int =  const 10
+		val_8482 : int =  const 1
+		val_8483 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8480 : int, _elt1=val_8481 : int, _elt2=val_8482 : int
+		val_8484 : int = record_get val_8483 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8485 : int = record_get val_8483 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8486 : int = record_get val_8483 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8487 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_8476 : record[_elt0: int, _elt1: int, _elt2: int], val_8483 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_8488 : int =  const 0
+		val_8489 : int = builtin [noeffect] array.dim(val_8487 : array[?x?xf64], val_8488 : int) 
+		val_8490 : int =  const 1
+		val_8491 : int = builtin [noeffect] array.dim(val_8487 : array[?x?xf64], val_8490 : int) 
+		val_8492 : int =  const 1
+		val_8493 : int =  const 9
+		val_8494 : int =  const 1
+		val_8495 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8492 : int, _elt1=val_8493 : int, _elt2=val_8494 : int
+		val_8496 : int = record_get val_8495 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8497 : int = record_get val_8495 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8498 : int = record_get val_8495 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8499 : int =  const 0
+		val_8500 : int =  const 8
+		val_8501 : int =  const 1
+		val_8502 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8499 : int, _elt1=val_8500 : int, _elt2=val_8501 : int
+		val_8503 : int = record_get val_8502 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8504 : int = record_get val_8502 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8505 : int = record_get val_8502 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8506 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_8495 : record[_elt0: int, _elt1: int, _elt2: int], val_8502 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_8507 : int =  const 0
+		val_8508 : int = builtin [noeffect] array.dim(val_8506 : array[?x?xf64], val_8507 : int) 
+		val_8509 : int =  const 1
+		val_8510 : int = builtin [noeffect] array.dim(val_8506 : array[?x?xf64], val_8509 : int) 
+		val_8515 : function_ref(f64,f64)->f64 = function_ref bound_fn107
+		val_8516 : array[?x?xf64] = builtin [noeffect] array.binary_op(val_8487 : array[?x?xf64], val_8506 : array[?x?xf64], val_8515 : function_ref(f64,f64)->f64) 
+		val_8517 : int =  const 0
+		val_8518 : int = builtin [noeffect] array.dim(val_8516 : array[?x?xf64], val_8517 : int) 
+		val_8519 : int =  const 1
+		val_8520 : int = builtin [noeffect] array.dim(val_8516 : array[?x?xf64], val_8519 : int) 
+		val_8521 : void =  const None
+		val_8528 : function_ref(f64)->f64 = function_ref bound_fn108
+		val_8529 : array[?x?xf64] = builtin [noeffect] array.apply_scalar(val_8516 : array[?x?xf64], val_8528 : function_ref(f64)->f64) 
+		val_8530 : int =  const 0
+		val_8531 : int = builtin [noeffect] array.dim(val_8529 : array[?x?xf64], val_8530 : int) 
+		val_8532 : int =  const 1
+		val_8533 : int = builtin [noeffect] array.dim(val_8529 : array[?x?xf64], val_8532 : int) 
+		val_8538 : function_ref(f64,f64)->f64 = function_ref bound_fn109
+		val_8539 : array[?x?xf64] = builtin [noeffect] array.binary_op(val_8468 : array[?x?xf64], val_8529 : array[?x?xf64], val_8538 : function_ref(f64,f64)->f64) 
+		val_8540 : int =  const 0
+		val_8541 : int = builtin [noeffect] array.dim(val_8539 : array[?x?xf64], val_8540 : int) 
+		val_8542 : int =  const 1
+		val_8543 : int = builtin [noeffect] array.dim(val_8539 : array[?x?xf64], val_8542 : int) 
+		val_8544 : void =  const None
+		val_8551 : function_ref(f64)->f64 = function_ref bound_fn110
+		val_8552 : array[?x?xf64] = builtin [noeffect] array.apply_scalar(val_8539 : array[?x?xf64], val_8551 : function_ref(f64)->f64) 
+		val_8553 : int =  const 0
+		val_8554 : int = builtin [noeffect] array.dim(val_8552 : array[?x?xf64], val_8553 : int) 
+		val_8555 : int =  const 1
+		val_8556 : int = builtin [noeffect] array.dim(val_8552 : array[?x?xf64], val_8555 : int) 
+		val_8557 : int =  const 1
+		val_8558 : int =  const 9
+		val_8559 : int =  const 1
+		val_8560 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8557 : int, _elt1=val_8558 : int, _elt2=val_8559 : int
+		val_8561 : int = record_get val_8560 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8562 : int = record_get val_8560 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8563 : int = record_get val_8560 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8564 : int =  const 1
+		val_8565 : int =  const 9
+		val_8566 : int =  const 1
+		val_8567 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8564 : int, _elt1=val_8565 : int, _elt2=val_8566 : int
+		val_8568 : int = record_get val_8567 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8569 : int = record_get val_8567 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8570 : int = record_get val_8567 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8571 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_8560 : record[_elt0: int, _elt1: int, _elt2: int], val_8567 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_8572 : int =  const 0
+		val_8573 : int = builtin [noeffect] array.dim(val_8571 : array[?x?xf64], val_8572 : int) 
+		val_8574 : int =  const 1
+		val_8575 : int = builtin [noeffect] array.dim(val_8571 : array[?x?xf64], val_8574 : int) 
+		val_8576 : void = builtin  array.copy(val_8571 : array[?x?xf64], val_8552 : array[?x?xf64]) 
+		val_8577 : int =  const 2
+		val_8578 : int =  const 10
+		val_8579 : int =  const 1
+		val_8580 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8577 : int, _elt1=val_8578 : int, _elt2=val_8579 : int
+		val_8581 : int = record_get val_8580 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8582 : int = record_get val_8580 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8583 : int = record_get val_8580 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8584 : int =  const 1
+		val_8585 : int =  const 9
+		val_8586 : int =  const 1
+		val_8587 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8584 : int, _elt1=val_8585 : int, _elt2=val_8586 : int
+		val_8588 : int = record_get val_8587 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8589 : int = record_get val_8587 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8590 : int = record_get val_8587 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8591 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_8580 : record[_elt0: int, _elt1: int, _elt2: int], val_8587 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_8592 : int =  const 0
+		val_8593 : int = builtin [noeffect] array.dim(val_8591 : array[?x?xf64], val_8592 : int) 
+		val_8594 : int =  const 1
+		val_8595 : int = builtin [noeffect] array.dim(val_8591 : array[?x?xf64], val_8594 : int) 
+		val_8596 : int =  const 0
+		val_8597 : int =  const 8
+		val_8598 : int =  const 1
+		val_8599 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8596 : int, _elt1=val_8597 : int, _elt2=val_8598 : int
+		val_8600 : int = record_get val_8599 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8601 : int = record_get val_8599 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8602 : int = record_get val_8599 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8603 : int =  const 1
+		val_8604 : int =  const 9
+		val_8605 : int =  const 1
+		val_8606 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8603 : int, _elt1=val_8604 : int, _elt2=val_8605 : int
+		val_8607 : int = record_get val_8606 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8608 : int = record_get val_8606 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8609 : int = record_get val_8606 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8610 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_8599 : record[_elt0: int, _elt1: int, _elt2: int], val_8606 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_8611 : int =  const 0
+		val_8612 : int = builtin [noeffect] array.dim(val_8610 : array[?x?xf64], val_8611 : int) 
+		val_8613 : int =  const 1
+		val_8614 : int = builtin [noeffect] array.dim(val_8610 : array[?x?xf64], val_8613 : int) 
+		val_8619 : function_ref(f64,f64)->f64 = function_ref bound_fn111
+		val_8620 : array[?x?xf64] = builtin [noeffect] array.binary_op(val_8591 : array[?x?xf64], val_8610 : array[?x?xf64], val_8619 : function_ref(f64,f64)->f64) 
+		val_8621 : int =  const 0
+		val_8622 : int = builtin [noeffect] array.dim(val_8620 : array[?x?xf64], val_8621 : int) 
+		val_8623 : int =  const 1
+		val_8624 : int = builtin [noeffect] array.dim(val_8620 : array[?x?xf64], val_8623 : int) 
+		val_8625 : void =  const None
+		val_8632 : function_ref(f64)->f64 = function_ref bound_fn112
+		val_8633 : array[?x?xf64] = builtin [noeffect] array.apply_scalar(val_8620 : array[?x?xf64], val_8632 : function_ref(f64)->f64) 
+		val_8634 : int =  const 0
+		val_8635 : int = builtin [noeffect] array.dim(val_8633 : array[?x?xf64], val_8634 : int) 
+		val_8636 : int =  const 1
+		val_8637 : int = builtin [noeffect] array.dim(val_8633 : array[?x?xf64], val_8636 : int) 
+		val_8638 : int =  const 1
+		val_8639 : int =  const 9
+		val_8640 : int =  const 1
+		val_8641 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8638 : int, _elt1=val_8639 : int, _elt2=val_8640 : int
+		val_8642 : int = record_get val_8641 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8643 : int = record_get val_8641 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8644 : int = record_get val_8641 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8645 : int =  const 2
+		val_8646 : int =  const 10
+		val_8647 : int =  const 1
+		val_8648 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8645 : int, _elt1=val_8646 : int, _elt2=val_8647 : int
+		val_8649 : int = record_get val_8648 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8650 : int = record_get val_8648 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8651 : int = record_get val_8648 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8652 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_8641 : record[_elt0: int, _elt1: int, _elt2: int], val_8648 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_8653 : int =  const 0
+		val_8654 : int = builtin [noeffect] array.dim(val_8652 : array[?x?xf64], val_8653 : int) 
+		val_8655 : int =  const 1
+		val_8656 : int = builtin [noeffect] array.dim(val_8652 : array[?x?xf64], val_8655 : int) 
+		val_8657 : int =  const 1
+		val_8658 : int =  const 9
+		val_8659 : int =  const 1
+		val_8660 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8657 : int, _elt1=val_8658 : int, _elt2=val_8659 : int
+		val_8661 : int = record_get val_8660 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8662 : int = record_get val_8660 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8663 : int = record_get val_8660 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8664 : int =  const 0
+		val_8665 : int =  const 8
+		val_8666 : int =  const 1
+		val_8667 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8664 : int, _elt1=val_8665 : int, _elt2=val_8666 : int
+		val_8668 : int = record_get val_8667 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8669 : int = record_get val_8667 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8670 : int = record_get val_8667 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8671 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_8660 : record[_elt0: int, _elt1: int, _elt2: int], val_8667 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_8672 : int =  const 0
+		val_8673 : int = builtin [noeffect] array.dim(val_8671 : array[?x?xf64], val_8672 : int) 
+		val_8674 : int =  const 1
+		val_8675 : int = builtin [noeffect] array.dim(val_8671 : array[?x?xf64], val_8674 : int) 
+		val_8680 : function_ref(f64,f64)->f64 = function_ref bound_fn113
+		val_8681 : array[?x?xf64] = builtin [noeffect] array.binary_op(val_8652 : array[?x?xf64], val_8671 : array[?x?xf64], val_8680 : function_ref(f64,f64)->f64) 
+		val_8682 : int =  const 0
+		val_8683 : int = builtin [noeffect] array.dim(val_8681 : array[?x?xf64], val_8682 : int) 
+		val_8684 : int =  const 1
+		val_8685 : int = builtin [noeffect] array.dim(val_8681 : array[?x?xf64], val_8684 : int) 
+		val_8686 : void =  const None
+		val_8693 : function_ref(f64)->f64 = function_ref bound_fn114
+		val_8694 : array[?x?xf64] = builtin [noeffect] array.apply_scalar(val_8681 : array[?x?xf64], val_8693 : function_ref(f64)->f64) 
+		val_8695 : int =  const 0
+		val_8696 : int = builtin [noeffect] array.dim(val_8694 : array[?x?xf64], val_8695 : int) 
+		val_8697 : int =  const 1
+		val_8698 : int = builtin [noeffect] array.dim(val_8694 : array[?x?xf64], val_8697 : int) 
+		val_8703 : function_ref(f64,f64)->f64 = function_ref bound_fn115
+		val_8704 : array[?x?xf64] = builtin [noeffect] array.binary_op(val_8633 : array[?x?xf64], val_8694 : array[?x?xf64], val_8703 : function_ref(f64,f64)->f64) 
+		val_8705 : int =  const 0
+		val_8706 : int = builtin [noeffect] array.dim(val_8704 : array[?x?xf64], val_8705 : int) 
+		val_8707 : int =  const 1
+		val_8708 : int = builtin [noeffect] array.dim(val_8704 : array[?x?xf64], val_8707 : int) 
+		val_8709 : void =  const None
+		val_8716 : function_ref(f64)->f64 = function_ref bound_fn116
+		val_8717 : array[?x?xf64] = builtin [noeffect] array.apply_scalar(val_8704 : array[?x?xf64], val_8716 : function_ref(f64)->f64) 
+		val_8718 : int =  const 0
+		val_8719 : int = builtin [noeffect] array.dim(val_8717 : array[?x?xf64], val_8718 : int) 
+		val_8720 : int =  const 1
+		val_8721 : int = builtin [noeffect] array.dim(val_8717 : array[?x?xf64], val_8720 : int) 
+		val_8722 : int =  const 1
+		val_8723 : int =  const 9
+		val_8724 : int =  const 1
+		val_8725 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8722 : int, _elt1=val_8723 : int, _elt2=val_8724 : int
+		val_8726 : int = record_get val_8725 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8727 : int = record_get val_8725 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8728 : int = record_get val_8725 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8729 : int =  const 1
+		val_8730 : int =  const 9
+		val_8731 : int =  const 1
+		val_8732 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8729 : int, _elt1=val_8730 : int, _elt2=val_8731 : int
+		val_8733 : int = record_get val_8732 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8734 : int = record_get val_8732 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8735 : int = record_get val_8732 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8736 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_8725 : record[_elt0: int, _elt1: int, _elt2: int], val_8732 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_8737 : int =  const 0
+		val_8738 : int = builtin [noeffect] array.dim(val_8736 : array[?x?xf64], val_8737 : int) 
+		val_8739 : int =  const 1
+		val_8740 : int = builtin [noeffect] array.dim(val_8736 : array[?x?xf64], val_8739 : int) 
+		val_8741 : void = builtin  array.copy(val_8736 : array[?x?xf64], val_8717 : array[?x?xf64]) 
+		val_8742 : int =  const 2
+		val_8743 : int =  const 10
+		val_8744 : int =  const 1
+		val_8745 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8742 : int, _elt1=val_8743 : int, _elt2=val_8744 : int
+		val_8746 : int = record_get val_8745 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8747 : int = record_get val_8745 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8748 : int = record_get val_8745 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8749 : int =  const 1
+		val_8750 : int =  const 9
+		val_8751 : int =  const 1
+		val_8752 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8749 : int, _elt1=val_8750 : int, _elt2=val_8751 : int
+		val_8753 : int = record_get val_8752 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8754 : int = record_get val_8752 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8755 : int = record_get val_8752 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8756 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_8745 : record[_elt0: int, _elt1: int, _elt2: int], val_8752 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_8757 : int =  const 0
+		val_8758 : int = builtin [noeffect] array.dim(val_8756 : array[?x?xf64], val_8757 : int) 
+		val_8759 : int =  const 1
+		val_8760 : int = builtin [noeffect] array.dim(val_8756 : array[?x?xf64], val_8759 : int) 
+		val_8761 : int =  const 0
+		val_8762 : int =  const 8
+		val_8763 : int =  const 1
+		val_8764 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8761 : int, _elt1=val_8762 : int, _elt2=val_8763 : int
+		val_8765 : int = record_get val_8764 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8766 : int = record_get val_8764 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8767 : int = record_get val_8764 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8768 : int =  const 1
+		val_8769 : int =  const 9
+		val_8770 : int =  const 1
+		val_8771 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8768 : int, _elt1=val_8769 : int, _elt2=val_8770 : int
+		val_8772 : int = record_get val_8771 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8773 : int = record_get val_8771 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8774 : int = record_get val_8771 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8775 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_8764 : record[_elt0: int, _elt1: int, _elt2: int], val_8771 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_8776 : int =  const 0
+		val_8777 : int = builtin [noeffect] array.dim(val_8775 : array[?x?xf64], val_8776 : int) 
+		val_8778 : int =  const 1
+		val_8779 : int = builtin [noeffect] array.dim(val_8775 : array[?x?xf64], val_8778 : int) 
+		val_8784 : function_ref(f64,f64)->f64 = function_ref bound_fn117
+		val_8785 : array[?x?xf64] = builtin [noeffect] array.binary_op(val_8756 : array[?x?xf64], val_8775 : array[?x?xf64], val_8784 : function_ref(f64,f64)->f64) 
+		val_8786 : int =  const 0
+		val_8787 : int = builtin [noeffect] array.dim(val_8785 : array[?x?xf64], val_8786 : int) 
+		val_8788 : int =  const 1
+		val_8789 : int = builtin [noeffect] array.dim(val_8785 : array[?x?xf64], val_8788 : int) 
+		val_8790 : void =  const None
+		val_8797 : function_ref(f64)->f64 = function_ref bound_fn118
+		val_8798 : array[?x?xf64] = builtin [noeffect] array.apply_scalar(val_8785 : array[?x?xf64], val_8797 : function_ref(f64)->f64) 
+		val_8799 : int =  const 0
+		val_8800 : int = builtin [noeffect] array.dim(val_8798 : array[?x?xf64], val_8799 : int) 
+		val_8801 : int =  const 1
+		val_8802 : int = builtin [noeffect] array.dim(val_8798 : array[?x?xf64], val_8801 : int) 
+		val_8803 : int =  const 1
+		val_8804 : int =  const 9
+		val_8805 : int =  const 1
+		val_8806 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8803 : int, _elt1=val_8804 : int, _elt2=val_8805 : int
+		val_8807 : int = record_get val_8806 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8808 : int = record_get val_8806 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8809 : int = record_get val_8806 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8810 : int =  const 2
+		val_8811 : int =  const 10
+		val_8812 : int =  const 1
+		val_8813 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8810 : int, _elt1=val_8811 : int, _elt2=val_8812 : int
+		val_8814 : int = record_get val_8813 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8815 : int = record_get val_8813 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8816 : int = record_get val_8813 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8817 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_8806 : record[_elt0: int, _elt1: int, _elt2: int], val_8813 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_8818 : int =  const 0
+		val_8819 : int = builtin [noeffect] array.dim(val_8817 : array[?x?xf64], val_8818 : int) 
+		val_8820 : int =  const 1
+		val_8821 : int = builtin [noeffect] array.dim(val_8817 : array[?x?xf64], val_8820 : int) 
+		val_8822 : int =  const 1
+		val_8823 : int =  const 9
+		val_8824 : int =  const 1
+		val_8825 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8822 : int, _elt1=val_8823 : int, _elt2=val_8824 : int
+		val_8826 : int = record_get val_8825 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8827 : int = record_get val_8825 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8828 : int = record_get val_8825 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8829 : int =  const 0
+		val_8830 : int =  const 8
+		val_8831 : int =  const 1
+		val_8832 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8829 : int, _elt1=val_8830 : int, _elt2=val_8831 : int
+		val_8833 : int = record_get val_8832 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8834 : int = record_get val_8832 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8835 : int = record_get val_8832 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8836 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_8825 : record[_elt0: int, _elt1: int, _elt2: int], val_8832 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_8837 : int =  const 0
+		val_8838 : int = builtin [noeffect] array.dim(val_8836 : array[?x?xf64], val_8837 : int) 
+		val_8839 : int =  const 1
+		val_8840 : int = builtin [noeffect] array.dim(val_8836 : array[?x?xf64], val_8839 : int) 
+		val_8845 : function_ref(f64,f64)->f64 = function_ref bound_fn119
+		val_8846 : array[?x?xf64] = builtin [noeffect] array.binary_op(val_8817 : array[?x?xf64], val_8836 : array[?x?xf64], val_8845 : function_ref(f64,f64)->f64) 
+		val_8847 : int =  const 0
+		val_8848 : int = builtin [noeffect] array.dim(val_8846 : array[?x?xf64], val_8847 : int) 
+		val_8849 : int =  const 1
+		val_8850 : int = builtin [noeffect] array.dim(val_8846 : array[?x?xf64], val_8849 : int) 
+		val_8851 : void =  const None
+		val_8858 : function_ref(f64)->f64 = function_ref bound_fn120
+		val_8859 : array[?x?xf64] = builtin [noeffect] array.apply_scalar(val_8846 : array[?x?xf64], val_8858 : function_ref(f64)->f64) 
+		val_8860 : int =  const 0
+		val_8861 : int = builtin [noeffect] array.dim(val_8859 : array[?x?xf64], val_8860 : int) 
+		val_8862 : int =  const 1
+		val_8863 : int = builtin [noeffect] array.dim(val_8859 : array[?x?xf64], val_8862 : int) 
+		val_8868 : function_ref(f64,f64)->f64 = function_ref bound_fn121
+		val_8869 : array[?x?xf64] = builtin [noeffect] array.binary_op(val_8798 : array[?x?xf64], val_8859 : array[?x?xf64], val_8868 : function_ref(f64,f64)->f64) 
+		val_8870 : int =  const 0
+		val_8871 : int = builtin [noeffect] array.dim(val_8869 : array[?x?xf64], val_8870 : int) 
+		val_8872 : int =  const 1
+		val_8873 : int = builtin [noeffect] array.dim(val_8869 : array[?x?xf64], val_8872 : int) 
+		val_8874 : void =  const None
+		val_8881 : function_ref(f64)->f64 = function_ref bound_fn122
+		val_8882 : array[?x?xf64] = builtin [noeffect] array.apply_scalar(val_8869 : array[?x?xf64], val_8881 : function_ref(f64)->f64) 
+		val_8883 : int =  const 0
+		val_8884 : int = builtin [noeffect] array.dim(val_8882 : array[?x?xf64], val_8883 : int) 
+		val_8885 : int =  const 1
+		val_8886 : int = builtin [noeffect] array.dim(val_8882 : array[?x?xf64], val_8885 : int) 
+		val_8887 : int =  const 1
+		val_8888 : int =  const 9
+		val_8889 : int =  const 1
+		val_8890 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8887 : int, _elt1=val_8888 : int, _elt2=val_8889 : int
+		val_8891 : int = record_get val_8890 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8892 : int = record_get val_8890 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8893 : int = record_get val_8890 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8894 : int =  const 1
+		val_8895 : int =  const 9
+		val_8896 : int =  const 1
+		val_8897 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8894 : int, _elt1=val_8895 : int, _elt2=val_8896 : int
+		val_8898 : int = record_get val_8897 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8899 : int = record_get val_8897 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8900 : int = record_get val_8897 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8901 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_8890 : record[_elt0: int, _elt1: int, _elt2: int], val_8897 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_8902 : int =  const 0
+		val_8903 : int = builtin [noeffect] array.dim(val_8901 : array[?x?xf64], val_8902 : int) 
+		val_8904 : int =  const 1
+		val_8905 : int = builtin [noeffect] array.dim(val_8901 : array[?x?xf64], val_8904 : int) 
+		val_8906 : void = builtin  array.copy(val_8901 : array[?x?xf64], val_8882 : array[?x?xf64]) 
+		val_8907 : int =  const 2
+		val_8908 : int =  const 10
+		val_8909 : int =  const 1
+		val_8910 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8907 : int, _elt1=val_8908 : int, _elt2=val_8909 : int
+		val_8911 : int = record_get val_8910 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8912 : int = record_get val_8910 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8913 : int = record_get val_8910 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8914 : int =  const 1
+		val_8915 : int =  const 9
+		val_8916 : int =  const 1
+		val_8917 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8914 : int, _elt1=val_8915 : int, _elt2=val_8916 : int
+		val_8918 : int = record_get val_8917 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8919 : int = record_get val_8917 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8920 : int = record_get val_8917 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8921 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_8910 : record[_elt0: int, _elt1: int, _elt2: int], val_8917 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_8922 : int =  const 0
+		val_8923 : int = builtin [noeffect] array.dim(val_8921 : array[?x?xf64], val_8922 : int) 
+		val_8924 : int =  const 1
+		val_8925 : int = builtin [noeffect] array.dim(val_8921 : array[?x?xf64], val_8924 : int) 
+		val_8926 : int =  const 0
+		val_8927 : int =  const 8
+		val_8928 : int =  const 1
+		val_8929 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8926 : int, _elt1=val_8927 : int, _elt2=val_8928 : int
+		val_8930 : int = record_get val_8929 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8931 : int = record_get val_8929 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8932 : int = record_get val_8929 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8933 : int =  const 1
+		val_8934 : int =  const 9
+		val_8935 : int =  const 1
+		val_8936 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8933 : int, _elt1=val_8934 : int, _elt2=val_8935 : int
+		val_8937 : int = record_get val_8936 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8938 : int = record_get val_8936 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8939 : int = record_get val_8936 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8940 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_8929 : record[_elt0: int, _elt1: int, _elt2: int], val_8936 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_8941 : int =  const 0
+		val_8942 : int = builtin [noeffect] array.dim(val_8940 : array[?x?xf64], val_8941 : int) 
+		val_8943 : int =  const 1
+		val_8944 : int = builtin [noeffect] array.dim(val_8940 : array[?x?xf64], val_8943 : int) 
+		val_8949 : function_ref(f64,f64)->f64 = function_ref bound_fn123
+		val_8950 : array[?x?xf64] = builtin [noeffect] array.binary_op(val_8921 : array[?x?xf64], val_8940 : array[?x?xf64], val_8949 : function_ref(f64,f64)->f64) 
+		val_8951 : int =  const 0
+		val_8952 : int = builtin [noeffect] array.dim(val_8950 : array[?x?xf64], val_8951 : int) 
+		val_8953 : int =  const 1
+		val_8954 : int = builtin [noeffect] array.dim(val_8950 : array[?x?xf64], val_8953 : int) 
+		val_8955 : void =  const None
+		val_8962 : function_ref(f64)->f64 = function_ref bound_fn124
+		val_8963 : array[?x?xf64] = builtin [noeffect] array.apply_scalar(val_8950 : array[?x?xf64], val_8962 : function_ref(f64)->f64) 
+		val_8964 : int =  const 0
+		val_8965 : int = builtin [noeffect] array.dim(val_8963 : array[?x?xf64], val_8964 : int) 
+		val_8966 : int =  const 1
+		val_8967 : int = builtin [noeffect] array.dim(val_8963 : array[?x?xf64], val_8966 : int) 
+		val_8968 : int =  const 1
+		val_8969 : int =  const 9
+		val_8970 : int =  const 1
+		val_8971 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8968 : int, _elt1=val_8969 : int, _elt2=val_8970 : int
+		val_8972 : int = record_get val_8971 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8973 : int = record_get val_8971 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8974 : int = record_get val_8971 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8975 : int =  const 2
+		val_8976 : int =  const 10
+		val_8977 : int =  const 1
+		val_8978 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8975 : int, _elt1=val_8976 : int, _elt2=val_8977 : int
+		val_8979 : int = record_get val_8978 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8980 : int = record_get val_8978 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8981 : int = record_get val_8978 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8982 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_8971 : record[_elt0: int, _elt1: int, _elt2: int], val_8978 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_8983 : int =  const 0
+		val_8984 : int = builtin [noeffect] array.dim(val_8982 : array[?x?xf64], val_8983 : int) 
+		val_8985 : int =  const 1
+		val_8986 : int = builtin [noeffect] array.dim(val_8982 : array[?x?xf64], val_8985 : int) 
+		val_8987 : int =  const 1
+		val_8988 : int =  const 9
+		val_8989 : int =  const 1
+		val_8990 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8987 : int, _elt1=val_8988 : int, _elt2=val_8989 : int
+		val_8991 : int = record_get val_8990 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8992 : int = record_get val_8990 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_8993 : int = record_get val_8990 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_8994 : int =  const 0
+		val_8995 : int =  const 8
+		val_8996 : int =  const 1
+		val_8997 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_8994 : int, _elt1=val_8995 : int, _elt2=val_8996 : int
+		val_8998 : int = record_get val_8997 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_8999 : int = record_get val_8997 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_9000 : int = record_get val_8997 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_9001 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_8990 : record[_elt0: int, _elt1: int, _elt2: int], val_8997 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_9002 : int =  const 0
+		val_9003 : int = builtin [noeffect] array.dim(val_9001 : array[?x?xf64], val_9002 : int) 
+		val_9004 : int =  const 1
+		val_9005 : int = builtin [noeffect] array.dim(val_9001 : array[?x?xf64], val_9004 : int) 
+		val_9010 : function_ref(f64,f64)->f64 = function_ref bound_fn125
+		val_9011 : array[?x?xf64] = builtin [noeffect] array.binary_op(val_8982 : array[?x?xf64], val_9001 : array[?x?xf64], val_9010 : function_ref(f64,f64)->f64) 
+		val_9012 : int =  const 0
+		val_9013 : int = builtin [noeffect] array.dim(val_9011 : array[?x?xf64], val_9012 : int) 
+		val_9014 : int =  const 1
+		val_9015 : int = builtin [noeffect] array.dim(val_9011 : array[?x?xf64], val_9014 : int) 
+		val_9016 : void =  const None
+		val_9023 : function_ref(f64)->f64 = function_ref bound_fn126
+		val_9024 : array[?x?xf64] = builtin [noeffect] array.apply_scalar(val_9011 : array[?x?xf64], val_9023 : function_ref(f64)->f64) 
+		val_9025 : int =  const 0
+		val_9026 : int = builtin [noeffect] array.dim(val_9024 : array[?x?xf64], val_9025 : int) 
+		val_9027 : int =  const 1
+		val_9028 : int = builtin [noeffect] array.dim(val_9024 : array[?x?xf64], val_9027 : int) 
+		val_9033 : function_ref(f64,f64)->f64 = function_ref bound_fn127
+		val_9034 : array[?x?xf64] = builtin [noeffect] array.binary_op(val_8963 : array[?x?xf64], val_9024 : array[?x?xf64], val_9033 : function_ref(f64,f64)->f64) 
+		val_9035 : int =  const 0
+		val_9036 : int = builtin [noeffect] array.dim(val_9034 : array[?x?xf64], val_9035 : int) 
+		val_9037 : int =  const 1
+		val_9038 : int = builtin [noeffect] array.dim(val_9034 : array[?x?xf64], val_9037 : int) 
+		val_9039 : void =  const None
+		val_9046 : function_ref(f64)->f64 = function_ref bound_fn128
+		val_9047 : array[?x?xf64] = builtin [noeffect] array.apply_scalar(val_9034 : array[?x?xf64], val_9046 : function_ref(f64)->f64) 
+		val_9048 : int =  const 0
+		val_9049 : int = builtin [noeffect] array.dim(val_9047 : array[?x?xf64], val_9048 : int) 
+		val_9050 : int =  const 1
+		val_9051 : int = builtin [noeffect] array.dim(val_9047 : array[?x?xf64], val_9050 : int) 
+		val_9052 : int =  const 1
+		val_9053 : int =  const 9
+		val_9054 : int =  const 1
+		val_9055 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_9052 : int, _elt1=val_9053 : int, _elt2=val_9054 : int
+		val_9056 : int = record_get val_9055 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_9057 : int = record_get val_9055 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_9058 : int = record_get val_9055 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_9059 : int =  const 1
+		val_9060 : int =  const 9
+		val_9061 : int =  const 1
+		val_9062 : record[_elt0: int, _elt1: int, _elt2: int] = make_record _elt0=val_9059 : int, _elt1=val_9060 : int, _elt2=val_9061 : int
+		val_9063 : int = record_get val_9062 : record[_elt0: int, _elt1: int, _elt2: int][_elt0]
+		val_9064 : int = record_get val_9062 : record[_elt0: int, _elt1: int, _elt2: int][_elt1]
+		val_9065 : int = record_get val_9062 : record[_elt0: int, _elt1: int, _elt2: int][_elt2]
+		val_9066 : array[?x?xf64] = builtin  array.create_view(val_7395 : array[10x10xf64], val_9055 : record[_elt0: int, _elt1: int, _elt2: int], val_9062 : record[_elt0: int, _elt1: int, _elt2: int]) 
+		val_9067 : int =  const 0
+		val_9068 : int = builtin [noeffect] array.dim(val_9066 : array[?x?xf64], val_9067 : int) 
+		val_9069 : int =  const 1
+		val_9070 : int = builtin [noeffect] array.dim(val_9066 : array[?x?xf64], val_9069 : int) 
+		val_9071 : void = builtin  array.copy(val_9066 : array[?x?xf64], val_9047 : array[?x?xf64]) 
+		val_9072 : py_object = builtin  array.to_python(val_7395 : array[10x10xf64]) 
+		val_9073 : py_object = py_import builtins
+		val_9074 : py_object = py_get_attr (val_9073 : py_object).str
+		val_9075 : py_object = py_call (val_9074 : py_object)(val_9072 : py_object,)
+		val_9076 : str = builtin  scalar.string.from_python(val_9075 : py_object) 
+		val_9077 : str =  const ''
+		val_9078 : str = builtin  scalar.string.concatenate(val_9077 : str, val_9076 : str) 
+		val_9079 : void = builtin  dbg.print(val_9078 : str) 
+		val_9080 : void =  const None
+		return val_9080 : void
+	}
+	func bound_fn67(val_7396 : record[_elt0: int, _elt1: int]) -> f64 {
+		val_7397 : int = record_get val_7396 : record[_elt0: int, _elt1: int][_elt0]
+		val_7398 : int = record_get val_7396 : record[_elt0: int, _elt1: int][_elt1]
+		val_7399 : void =  const 0
+		val_7400 : void =  const 0
+		val_7401 : f64 =  const 0.0
+		return val_7401 : f64
+	}
+	func bound_fn68(val_7415 : record[_elt0: int]) -> f64 {
+		val_7416 : int = record_get val_7415 : record[_elt0: int][_elt0]
+		val_7417 : void =  const 0
+		val_7418 : void =  const 0
+		val_7419 : f64 =  const 1.0
+		return val_7419 : f64
+	}
+	func bound_fn69(val_7460 : f64,val_7461 : f64) -> f64 {
+		val_7462 : void =  const 0
+		val_7463 : f64 = builtin  scalar.float.add(val_7460 : f64, val_7461 : f64) 
+		return val_7463 : f64
+	}
+	func bound_fn70(val_7471 : f64) -> f64 {
+		val_7472 : void =  const 0
+		val_7473 : void =  const 0
+		val_7474 : void =  const 0
+		val_7475 : f64 =  const 0.010000000000000002
+		val_7476 : f64 = builtin  scalar.float.mul(val_7471 : f64, val_7475 : f64) 
+		return val_7476 : f64
+	}
+	func bound_fn71(val_7521 : f64,val_7522 : f64) -> f64 {
+		val_7523 : void =  const 0
+		val_7524 : f64 = builtin  scalar.float.add(val_7521 : f64, val_7522 : f64) 
+		return val_7524 : f64
+	}
+	func bound_fn72(val_7532 : f64) -> f64 {
+		val_7533 : void =  const 0
+		val_7534 : void =  const 0
+		val_7535 : void =  const 0
+		val_7536 : f64 =  const 0.010000000000000002
+		val_7537 : f64 = builtin  scalar.float.mul(val_7532 : f64, val_7536 : f64) 
+		return val_7537 : f64
+	}
+	func bound_fn73(val_7544 : f64,val_7545 : f64) -> f64 {
+		val_7546 : void =  const 0
+		val_7547 : f64 = builtin  scalar.float.add(val_7544 : f64, val_7545 : f64) 
+		return val_7547 : f64
+	}
+	func bound_fn74(val_7555 : f64) -> f64 {
+		val_7556 : void =  const 0
+		val_7557 : void =  const 0
+		val_7558 : void =  const 0
+		val_7559 : f64 =  const 0.04000000000000001
+		val_7560 : f64 = builtin  scalar.float.div(val_7555 : f64, val_7559 : f64) 
+		return val_7560 : f64
+	}
+	func bound_fn75(val_7625 : f64,val_7626 : f64) -> f64 {
+		val_7627 : void =  const 0
+		val_7628 : f64 = builtin  scalar.float.add(val_7625 : f64, val_7626 : f64) 
+		return val_7628 : f64
+	}
+	func bound_fn76(val_7636 : f64) -> f64 {
+		val_7637 : void =  const 0
+		val_7638 : void =  const 0
+		val_7639 : void =  const 0
+		val_7640 : f64 =  const 0.010000000000000002
+		val_7641 : f64 = builtin  scalar.float.mul(val_7636 : f64, val_7640 : f64) 
+		return val_7641 : f64
+	}
+	func bound_fn77(val_7686 : f64,val_7687 : f64) -> f64 {
+		val_7688 : void =  const 0
+		val_7689 : f64 = builtin  scalar.float.add(val_7686 : f64, val_7687 : f64) 
+		return val_7689 : f64
+	}
+	func bound_fn78(val_7697 : f64) -> f64 {
+		val_7698 : void =  const 0
+		val_7699 : void =  const 0
+		val_7700 : void =  const 0
+		val_7701 : f64 =  const 0.010000000000000002
+		val_7702 : f64 = builtin  scalar.float.mul(val_7697 : f64, val_7701 : f64) 
+		return val_7702 : f64
+	}
+	func bound_fn79(val_7709 : f64,val_7710 : f64) -> f64 {
+		val_7711 : void =  const 0
+		val_7712 : f64 = builtin  scalar.float.add(val_7709 : f64, val_7710 : f64) 
+		return val_7712 : f64
+	}
+	func bound_fn80(val_7720 : f64) -> f64 {
+		val_7721 : void =  const 0
+		val_7722 : void =  const 0
+		val_7723 : void =  const 0
+		val_7724 : f64 =  const 0.04000000000000001
+		val_7725 : f64 = builtin  scalar.float.div(val_7720 : f64, val_7724 : f64) 
+		return val_7725 : f64
+	}
+	func bound_fn81(val_7790 : f64,val_7791 : f64) -> f64 {
+		val_7792 : void =  const 0
+		val_7793 : f64 = builtin  scalar.float.add(val_7790 : f64, val_7791 : f64) 
+		return val_7793 : f64
+	}
+	func bound_fn82(val_7801 : f64) -> f64 {
+		val_7802 : void =  const 0
+		val_7803 : void =  const 0
+		val_7804 : void =  const 0
+		val_7805 : f64 =  const 0.010000000000000002
+		val_7806 : f64 = builtin  scalar.float.mul(val_7801 : f64, val_7805 : f64) 
+		return val_7806 : f64
+	}
+	func bound_fn83(val_7851 : f64,val_7852 : f64) -> f64 {
+		val_7853 : void =  const 0
+		val_7854 : f64 = builtin  scalar.float.add(val_7851 : f64, val_7852 : f64) 
+		return val_7854 : f64
+	}
+	func bound_fn84(val_7862 : f64) -> f64 {
+		val_7863 : void =  const 0
+		val_7864 : void =  const 0
+		val_7865 : void =  const 0
+		val_7866 : f64 =  const 0.010000000000000002
+		val_7867 : f64 = builtin  scalar.float.mul(val_7862 : f64, val_7866 : f64) 
+		return val_7867 : f64
+	}
+	func bound_fn85(val_7874 : f64,val_7875 : f64) -> f64 {
+		val_7876 : void =  const 0
+		val_7877 : f64 = builtin  scalar.float.add(val_7874 : f64, val_7875 : f64) 
+		return val_7877 : f64
+	}
+	func bound_fn86(val_7885 : f64) -> f64 {
+		val_7886 : void =  const 0
+		val_7887 : void =  const 0
+		val_7888 : void =  const 0
+		val_7889 : f64 =  const 0.04000000000000001
+		val_7890 : f64 = builtin  scalar.float.div(val_7885 : f64, val_7889 : f64) 
+		return val_7890 : f64
+	}
+	func bound_fn87(val_7955 : f64,val_7956 : f64) -> f64 {
+		val_7957 : void =  const 0
+		val_7958 : f64 = builtin  scalar.float.add(val_7955 : f64, val_7956 : f64) 
+		return val_7958 : f64
+	}
+	func bound_fn88(val_7966 : f64) -> f64 {
+		val_7967 : void =  const 0
+		val_7968 : void =  const 0
+		val_7969 : void =  const 0
+		val_7970 : f64 =  const 0.010000000000000002
+		val_7971 : f64 = builtin  scalar.float.mul(val_7966 : f64, val_7970 : f64) 
+		return val_7971 : f64
+	}
+	func bound_fn89(val_8016 : f64,val_8017 : f64) -> f64 {
+		val_8018 : void =  const 0
+		val_8019 : f64 = builtin  scalar.float.add(val_8016 : f64, val_8017 : f64) 
+		return val_8019 : f64
+	}
+	func bound_fn90(val_8027 : f64) -> f64 {
+		val_8028 : void =  const 0
+		val_8029 : void =  const 0
+		val_8030 : void =  const 0
+		val_8031 : f64 =  const 0.010000000000000002
+		val_8032 : f64 = builtin  scalar.float.mul(val_8027 : f64, val_8031 : f64) 
+		return val_8032 : f64
+	}
+	func bound_fn91(val_8039 : f64,val_8040 : f64) -> f64 {
+		val_8041 : void =  const 0
+		val_8042 : f64 = builtin  scalar.float.add(val_8039 : f64, val_8040 : f64) 
+		return val_8042 : f64
+	}
+	func bound_fn92(val_8050 : f64) -> f64 {
+		val_8051 : void =  const 0
+		val_8052 : void =  const 0
+		val_8053 : void =  const 0
+		val_8054 : f64 =  const 0.04000000000000001
+		val_8055 : f64 = builtin  scalar.float.div(val_8050 : f64, val_8054 : f64) 
+		return val_8055 : f64
+	}
+	func bound_fn93(val_8120 : f64,val_8121 : f64) -> f64 {
+		val_8122 : void =  const 0
+		val_8123 : f64 = builtin  scalar.float.add(val_8120 : f64, val_8121 : f64) 
+		return val_8123 : f64
+	}
+	func bound_fn94(val_8131 : f64) -> f64 {
+		val_8132 : void =  const 0
+		val_8133 : void =  const 0
+		val_8134 : void =  const 0
+		val_8135 : f64 =  const 0.010000000000000002
+		val_8136 : f64 = builtin  scalar.float.mul(val_8131 : f64, val_8135 : f64) 
+		return val_8136 : f64
+	}
+	func bound_fn95(val_8181 : f64,val_8182 : f64) -> f64 {
+		val_8183 : void =  const 0
+		val_8184 : f64 = builtin  scalar.float.add(val_8181 : f64, val_8182 : f64) 
+		return val_8184 : f64
+	}
+	func bound_fn96(val_8192 : f64) -> f64 {
+		val_8193 : void =  const 0
+		val_8194 : void =  const 0
+		val_8195 : void =  const 0
+		val_8196 : f64 =  const 0.010000000000000002
+		val_8197 : f64 = builtin  scalar.float.mul(val_8192 : f64, val_8196 : f64) 
+		return val_8197 : f64
+	}
+	func bound_fn97(val_8204 : f64,val_8205 : f64) -> f64 {
+		val_8206 : void =  const 0
+		val_8207 : f64 = builtin  scalar.float.add(val_8204 : f64, val_8205 : f64) 
+		return val_8207 : f64
+	}
+	func bound_fn98(val_8215 : f64) -> f64 {
+		val_8216 : void =  const 0
+		val_8217 : void =  const 0
+		val_8218 : void =  const 0
+		val_8219 : f64 =  const 0.04000000000000001
+		val_8220 : f64 = builtin  scalar.float.div(val_8215 : f64, val_8219 : f64) 
+		return val_8220 : f64
+	}
+	func bound_fn99(val_8285 : f64,val_8286 : f64) -> f64 {
+		val_8287 : void =  const 0
+		val_8288 : f64 = builtin  scalar.float.add(val_8285 : f64, val_8286 : f64) 
+		return val_8288 : f64
+	}
+	func bound_fn100(val_8296 : f64) -> f64 {
+		val_8297 : void =  const 0
+		val_8298 : void =  const 0
+		val_8299 : void =  const 0
+		val_8300 : f64 =  const 0.010000000000000002
+		val_8301 : f64 = builtin  scalar.float.mul(val_8296 : f64, val_8300 : f64) 
+		return val_8301 : f64
+	}
+	func bound_fn101(val_8346 : f64,val_8347 : f64) -> f64 {
+		val_8348 : void =  const 0
+		val_8349 : f64 = builtin  scalar.float.add(val_8346 : f64, val_8347 : f64) 
+		return val_8349 : f64
+	}
+	func bound_fn102(val_8357 : f64) -> f64 {
+		val_8358 : void =  const 0
+		val_8359 : void =  const 0
+		val_8360 : void =  const 0
+		val_8361 : f64 =  const 0.010000000000000002
+		val_8362 : f64 = builtin  scalar.float.mul(val_8357 : f64, val_8361 : f64) 
+		return val_8362 : f64
+	}
+	func bound_fn103(val_8369 : f64,val_8370 : f64) -> f64 {
+		val_8371 : void =  const 0
+		val_8372 : f64 = builtin  scalar.float.add(val_8369 : f64, val_8370 : f64) 
+		return val_8372 : f64
+	}
+	func bound_fn104(val_8380 : f64) -> f64 {
+		val_8381 : void =  const 0
+		val_8382 : void =  const 0
+		val_8383 : void =  const 0
+		val_8384 : f64 =  const 0.04000000000000001
+		val_8385 : f64 = builtin  scalar.float.div(val_8380 : f64, val_8384 : f64) 
+		return val_8385 : f64
+	}
+	func bound_fn105(val_8450 : f64,val_8451 : f64) -> f64 {
+		val_8452 : void =  const 0
+		val_8453 : f64 = builtin  scalar.float.add(val_8450 : f64, val_8451 : f64) 
+		return val_8453 : f64
+	}
+	func bound_fn106(val_8461 : f64) -> f64 {
+		val_8462 : void =  const 0
+		val_8463 : void =  const 0
+		val_8464 : void =  const 0
+		val_8465 : f64 =  const 0.010000000000000002
+		val_8466 : f64 = builtin  scalar.float.mul(val_8461 : f64, val_8465 : f64) 
+		return val_8466 : f64
+	}
+	func bound_fn107(val_8511 : f64,val_8512 : f64) -> f64 {
+		val_8513 : void =  const 0
+		val_8514 : f64 = builtin  scalar.float.add(val_8511 : f64, val_8512 : f64) 
+		return val_8514 : f64
+	}
+	func bound_fn108(val_8522 : f64) -> f64 {
+		val_8523 : void =  const 0
+		val_8524 : void =  const 0
+		val_8525 : void =  const 0
+		val_8526 : f64 =  const 0.010000000000000002
+		val_8527 : f64 = builtin  scalar.float.mul(val_8522 : f64, val_8526 : f64) 
+		return val_8527 : f64
+	}
+	func bound_fn109(val_8534 : f64,val_8535 : f64) -> f64 {
+		val_8536 : void =  const 0
+		val_8537 : f64 = builtin  scalar.float.add(val_8534 : f64, val_8535 : f64) 
+		return val_8537 : f64
+	}
+	func bound_fn110(val_8545 : f64) -> f64 {
+		val_8546 : void =  const 0
+		val_8547 : void =  const 0
+		val_8548 : void =  const 0
+		val_8549 : f64 =  const 0.04000000000000001
+		val_8550 : f64 = builtin  scalar.float.div(val_8545 : f64, val_8549 : f64) 
+		return val_8550 : f64
+	}
+	func bound_fn111(val_8615 : f64,val_8616 : f64) -> f64 {
+		val_8617 : void =  const 0
+		val_8618 : f64 = builtin  scalar.float.add(val_8615 : f64, val_8616 : f64) 
+		return val_8618 : f64
+	}
+	func bound_fn112(val_8626 : f64) -> f64 {
+		val_8627 : void =  const 0
+		val_8628 : void =  const 0
+		val_8629 : void =  const 0
+		val_8630 : f64 =  const 0.010000000000000002
+		val_8631 : f64 = builtin  scalar.float.mul(val_8626 : f64, val_8630 : f64) 
+		return val_8631 : f64
+	}
+	func bound_fn113(val_8676 : f64,val_8677 : f64) -> f64 {
+		val_8678 : void =  const 0
+		val_8679 : f64 = builtin  scalar.float.add(val_8676 : f64, val_8677 : f64) 
+		return val_8679 : f64
+	}
+	func bound_fn114(val_8687 : f64) -> f64 {
+		val_8688 : void =  const 0
+		val_8689 : void =  const 0
+		val_8690 : void =  const 0
+		val_8691 : f64 =  const 0.010000000000000002
+		val_8692 : f64 = builtin  scalar.float.mul(val_8687 : f64, val_8691 : f64) 
+		return val_8692 : f64
+	}
+	func bound_fn115(val_8699 : f64,val_8700 : f64) -> f64 {
+		val_8701 : void =  const 0
+		val_8702 : f64 = builtin  scalar.float.add(val_8699 : f64, val_8700 : f64) 
+		return val_8702 : f64
+	}
+	func bound_fn116(val_8710 : f64) -> f64 {
+		val_8711 : void =  const 0
+		val_8712 : void =  const 0
+		val_8713 : void =  const 0
+		val_8714 : f64 =  const 0.04000000000000001
+		val_8715 : f64 = builtin  scalar.float.div(val_8710 : f64, val_8714 : f64) 
+		return val_8715 : f64
+	}
+	func bound_fn117(val_8780 : f64,val_8781 : f64) -> f64 {
+		val_8782 : void =  const 0
+		val_8783 : f64 = builtin  scalar.float.add(val_8780 : f64, val_8781 : f64) 
+		return val_8783 : f64
+	}
+	func bound_fn118(val_8791 : f64) -> f64 {
+		val_8792 : void =  const 0
+		val_8793 : void =  const 0
+		val_8794 : void =  const 0
+		val_8795 : f64 =  const 0.010000000000000002
+		val_8796 : f64 = builtin  scalar.float.mul(val_8791 : f64, val_8795 : f64) 
+		return val_8796 : f64
+	}
+	func bound_fn119(val_8841 : f64,val_8842 : f64) -> f64 {
+		val_8843 : void =  const 0
+		val_8844 : f64 = builtin  scalar.float.add(val_8841 : f64, val_8842 : f64) 
+		return val_8844 : f64
+	}
+	func bound_fn120(val_8852 : f64) -> f64 {
+		val_8853 : void =  const 0
+		val_8854 : void =  const 0
+		val_8855 : void =  const 0
+		val_8856 : f64 =  const 0.010000000000000002
+		val_8857 : f64 = builtin  scalar.float.mul(val_8852 : f64, val_8856 : f64) 
+		return val_8857 : f64
+	}
+	func bound_fn121(val_8864 : f64,val_8865 : f64) -> f64 {
+		val_8866 : void =  const 0
+		val_8867 : f64 = builtin  scalar.float.add(val_8864 : f64, val_8865 : f64) 
+		return val_8867 : f64
+	}
+	func bound_fn122(val_8875 : f64) -> f64 {
+		val_8876 : void =  const 0
+		val_8877 : void =  const 0
+		val_8878 : void =  const 0
+		val_8879 : f64 =  const 0.04000000000000001
+		val_8880 : f64 = builtin  scalar.float.div(val_8875 : f64, val_8879 : f64) 
+		return val_8880 : f64
+	}
+	func bound_fn123(val_8945 : f64,val_8946 : f64) -> f64 {
+		val_8947 : void =  const 0
+		val_8948 : f64 = builtin  scalar.float.add(val_8945 : f64, val_8946 : f64) 
+		return val_8948 : f64
+	}
+	func bound_fn124(val_8956 : f64) -> f64 {
+		val_8957 : void =  const 0
+		val_8958 : void =  const 0
+		val_8959 : void =  const 0
+		val_8960 : f64 =  const 0.010000000000000002
+		val_8961 : f64 = builtin  scalar.float.mul(val_8956 : f64, val_8960 : f64) 
+		return val_8961 : f64
+	}
+	func bound_fn125(val_9006 : f64,val_9007 : f64) -> f64 {
+		val_9008 : void =  const 0
+		val_9009 : f64 = builtin  scalar.float.add(val_9006 : f64, val_9007 : f64) 
+		return val_9009 : f64
+	}
+	func bound_fn126(val_9017 : f64) -> f64 {
+		val_9018 : void =  const 0
+		val_9019 : void =  const 0
+		val_9020 : void =  const 0
+		val_9021 : f64 =  const 0.010000000000000002
+		val_9022 : f64 = builtin  scalar.float.mul(val_9017 : f64, val_9021 : f64) 
+		return val_9022 : f64
+	}
+	func bound_fn127(val_9029 : f64,val_9030 : f64) -> f64 {
+		val_9031 : void =  const 0
+		val_9032 : f64 = builtin  scalar.float.add(val_9029 : f64, val_9030 : f64) 
+		return val_9032 : f64
+	}
+	func bound_fn128(val_9040 : f64) -> f64 {
+		val_9041 : void =  const 0
+		val_9042 : void =  const 0
+		val_9043 : void =  const 0
+		val_9044 : f64 =  const 0.04000000000000001
+		val_9045 : f64 = builtin  scalar.float.div(val_9040 : f64, val_9044 : f64) 
+		return val_9045 : f64
+	}
+}

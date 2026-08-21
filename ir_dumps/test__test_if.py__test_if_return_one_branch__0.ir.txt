@@ -1,0 +1,39 @@
+module{
+[[IMPORTS]]
+{'@py_builtins': 'builtins', '@pytest_ar': '_pytest.assertion.rewrite', 'pytest': 'pytest'}
+[[PYTHON]]
+{'fn_if_return_one_branch_': 'def fn_if_return_one_branch_(b):\n    if b:\n        return True\n    else:\n        pass\n    return False'}
+[[FUNCTIONS]]
+	func fn_if_return_one_branch() -> void {
+		val_16298 : bool =  const True
+		val_16299 : py_object = py_import __main__
+		val_16300 : py_object = py_get_attr (val_16299 : py_object).fn_if_return_one_branch_
+		val_16301 : py_object = builtin  scalar.bool.to_python(val_16298 : bool) 
+		val_16302 : py_object = py_call (val_16300 : py_object)(val_16301 : py_object,)
+		val_16303 : bool =  const False
+		val_16304 : py_object = py_import __main__
+		val_16305 : py_object = py_get_attr (val_16304 : py_object).fn_if_return_one_branch_
+		val_16306 : py_object = builtin  scalar.bool.to_python(val_16303 : bool) 
+		val_16307 : py_object = py_call (val_16305 : py_object)(val_16306 : py_object,)
+		val_16308 : py_object = py_import builtins
+		val_16309 : py_object = py_get_attr (val_16308 : py_object).str
+		val_16310 : py_object = py_call (val_16309 : py_object)(val_16302 : py_object,)
+		val_16311 : str = builtin  scalar.string.from_python(val_16310 : py_object) 
+		val_16312 : str =  const ''
+		val_16313 : str = builtin  scalar.string.concatenate(val_16312 : str, val_16311 : str) 
+		val_16314 : void = builtin  dbg.print(val_16313 : str) 
+		val_16315 : py_object = py_import builtins
+		val_16316 : py_object = py_get_attr (val_16315 : py_object).str
+		val_16317 : py_object = py_call (val_16316 : py_object)(val_16307 : py_object,)
+		val_16318 : str = builtin  scalar.string.from_python(val_16317 : py_object) 
+		val_16319 : str =  const ''
+		val_16320 : str = builtin  scalar.string.concatenate(val_16319 : str, val_16318 : str) 
+		val_16321 : void = builtin  dbg.print(val_16320 : str) 
+		val_16322 : str =  const 'native? False'
+		val_16323 : void = builtin  dbg.print(val_16322 : str) 
+		val_16324 : str =  const 'native? False'
+		val_16325 : void = builtin  dbg.print(val_16324 : str) 
+		val_16326 : void =  const None
+		return val_16326 : void
+	}
+}

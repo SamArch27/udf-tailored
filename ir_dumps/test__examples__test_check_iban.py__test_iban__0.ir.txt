@@ -1,0 +1,295 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn() -> void {
+		val_0 : str =  const 'DE91100000000123456789'
+		val_1 : str =  const ' '
+		val_2 : str =  const ''
+		val_3 : str = builtin  scalar.string.replace(val_0 : str, val_1 : str, val_2 : str) 
+		val_4 : str =  const '-'
+		val_5 : str =  const ''
+		val_6 : str = builtin  scalar.string.replace(val_3 : str, val_4 : str, val_5 : str) 
+		val_7 : str =  const '.'
+		val_8 : str =  const ''
+		val_9 : str = builtin  scalar.string.replace(val_6 : str, val_7 : str, val_8 : str) 
+		val_10 : str = builtin  scalar.string.upper(val_9 : str) 
+		val_11 : int = builtin  scalar.string.length(val_10 : str) 
+		val_12 : int =  const 0
+		val_13 : bool = builtin  scalar.int.compare.gte(val_11 : int, val_12 : int) 
+		val_15 : int = if val_13 : bool  -> int {
+			yield val_11 : int
+		} else {
+			val_14 : int = builtin  scalar.int.add(val_11 : int, val_11 : int) 
+			yield val_14 : int
+		}
+		val_16 : int =  const 4
+		val_17 : str = builtin  scalar.string.substr(val_10 : str, val_16 : int, val_15 : int) 
+		val_18 : int = builtin  scalar.string.length(val_10 : str) 
+		val_19 : int =  const 0
+		val_20 : int =  const 4
+		val_21 : str = builtin  scalar.string.substr(val_10 : str, val_19 : int, val_20 : int) 
+		val_22 : str = builtin  scalar.string.concatenate(val_17 : str, val_21 : str) 
+		val_23 : int =  const 0
+		val_74 : record[] = make_record 
+		val_75 : record[val0: int] = make_record val0=val_23 : int
+		val_76 : function_ref(record[],record[val0: int],str)->record[val0: int] = function_ref loop_fn0
+		val_77 : record[val0: int] = builtin  scalar.string.iter(val_76 : function_ref(record[],record[val0: int],str)->record[val0: int], val_74 : record[], val_75 : record[val0: int], val_22 : str) 
+		val_78 : int = record_get val_77 : record[val0: int][val0]
+		val_79 : int =  const 97
+		val_80 : int = builtin  scalar.int.mod(val_78 : int, val_79 : int) 
+		val_81 : int =  const 1
+		val_82 : bool = builtin  scalar.int.compare.eq(val_80 : int, val_81 : int) 
+		val_83 : str = builtin  scalar.bool.to_string(val_82 : bool) 
+		val_84 : str =  const ''
+		val_85 : str = builtin  scalar.string.concatenate(val_84 : str, val_83 : str) 
+		val_86 : void = builtin  dbg.print(val_85 : str) 
+		val_87 : str =  const 'DE91100000000123456788'
+		val_88 : str =  const ' '
+		val_89 : str =  const ''
+		val_90 : str = builtin  scalar.string.replace(val_87 : str, val_88 : str, val_89 : str) 
+		val_91 : str =  const '-'
+		val_92 : str =  const ''
+		val_93 : str = builtin  scalar.string.replace(val_90 : str, val_91 : str, val_92 : str) 
+		val_94 : str =  const '.'
+		val_95 : str =  const ''
+		val_96 : str = builtin  scalar.string.replace(val_93 : str, val_94 : str, val_95 : str) 
+		val_97 : str = builtin  scalar.string.upper(val_96 : str) 
+		val_98 : int = builtin  scalar.string.length(val_97 : str) 
+		val_99 : int =  const 0
+		val_100 : bool = builtin  scalar.int.compare.gte(val_98 : int, val_99 : int) 
+		val_102 : int = if val_100 : bool  -> int {
+			yield val_98 : int
+		} else {
+			val_101 : int = builtin  scalar.int.add(val_98 : int, val_98 : int) 
+			yield val_101 : int
+		}
+		val_103 : int =  const 4
+		val_104 : str = builtin  scalar.string.substr(val_97 : str, val_103 : int, val_102 : int) 
+		val_105 : int = builtin  scalar.string.length(val_97 : str) 
+		val_106 : int =  const 0
+		val_107 : int =  const 4
+		val_108 : str = builtin  scalar.string.substr(val_97 : str, val_106 : int, val_107 : int) 
+		val_109 : str = builtin  scalar.string.concatenate(val_104 : str, val_108 : str) 
+		val_110 : int =  const 0
+		val_161 : record[] = make_record 
+		val_162 : record[val0: int] = make_record val0=val_110 : int
+		val_163 : function_ref(record[],record[val0: int],str)->record[val0: int] = function_ref loop_fn1
+		val_164 : record[val0: int] = builtin  scalar.string.iter(val_163 : function_ref(record[],record[val0: int],str)->record[val0: int], val_161 : record[], val_162 : record[val0: int], val_109 : str) 
+		val_165 : int = record_get val_164 : record[val0: int][val0]
+		val_166 : int =  const 97
+		val_167 : int = builtin  scalar.int.mod(val_165 : int, val_166 : int) 
+		val_168 : int =  const 1
+		val_169 : bool = builtin  scalar.int.compare.eq(val_167 : int, val_168 : int) 
+		val_170 : str = builtin  scalar.bool.to_string(val_169 : bool) 
+		val_171 : str =  const ''
+		val_172 : str = builtin  scalar.string.concatenate(val_171 : str, val_170 : str) 
+		val_173 : void = builtin  dbg.print(val_172 : str) 
+		val_174 : str =  const 'DE91100000000123456789'
+		val_175 : str =  const ' '
+		val_176 : str =  const ''
+		val_177 : str = builtin  scalar.string.replace(val_174 : str, val_175 : str, val_176 : str) 
+		val_178 : str =  const '-'
+		val_179 : str =  const ''
+		val_180 : str = builtin  scalar.string.replace(val_177 : str, val_178 : str, val_179 : str) 
+		val_181 : str =  const '.'
+		val_182 : str =  const ''
+		val_183 : str = builtin  scalar.string.replace(val_180 : str, val_181 : str, val_182 : str) 
+		val_184 : str = builtin  scalar.string.upper(val_183 : str) 
+		val_185 : int = builtin  scalar.string.length(val_184 : str) 
+		val_186 : int =  const 0
+		val_187 : bool = builtin  scalar.int.compare.gte(val_185 : int, val_186 : int) 
+		val_189 : int = if val_187 : bool  -> int {
+			yield val_185 : int
+		} else {
+			val_188 : int = builtin  scalar.int.add(val_185 : int, val_185 : int) 
+			yield val_188 : int
+		}
+		val_190 : int =  const 4
+		val_191 : str = builtin  scalar.string.substr(val_184 : str, val_190 : int, val_189 : int) 
+		val_192 : int = builtin  scalar.string.length(val_184 : str) 
+		val_193 : int =  const 0
+		val_194 : int =  const 4
+		val_195 : str = builtin  scalar.string.substr(val_184 : str, val_193 : int, val_194 : int) 
+		val_196 : str = builtin  scalar.string.concatenate(val_191 : str, val_195 : str) 
+		val_197 : int =  const 0
+		val_248 : record[] = make_record 
+		val_249 : record[val0: int] = make_record val0=val_197 : int
+		val_250 : function_ref(record[],record[val0: int],str)->record[val0: int] = function_ref loop_fn2
+		val_251 : record[val0: int] = builtin  scalar.string.iter(val_250 : function_ref(record[],record[val0: int],str)->record[val0: int], val_248 : record[], val_249 : record[val0: int], val_196 : str) 
+		val_252 : int = record_get val_251 : record[val0: int][val0]
+		val_253 : int =  const 97
+		val_254 : int = builtin  scalar.int.mod(val_252 : int, val_253 : int) 
+		val_255 : int =  const 1
+		val_256 : bool = builtin  scalar.int.compare.eq(val_254 : int, val_255 : int) 
+		val_257 : str = builtin  scalar.bool.to_string(val_256 : bool) 
+		val_258 : str =  const ''
+		val_259 : str = builtin  scalar.string.concatenate(val_258 : str, val_257 : str) 
+		val_260 : void = builtin  dbg.print(val_259 : str) 
+		val_261 : str =  const 'DE91100000000123456788'
+		val_262 : str =  const ' '
+		val_263 : str =  const ''
+		val_264 : str = builtin  scalar.string.replace(val_261 : str, val_262 : str, val_263 : str) 
+		val_265 : str =  const '-'
+		val_266 : str =  const ''
+		val_267 : str = builtin  scalar.string.replace(val_264 : str, val_265 : str, val_266 : str) 
+		val_268 : str =  const '.'
+		val_269 : str =  const ''
+		val_270 : str = builtin  scalar.string.replace(val_267 : str, val_268 : str, val_269 : str) 
+		val_271 : str = builtin  scalar.string.upper(val_270 : str) 
+		val_272 : int = builtin  scalar.string.length(val_271 : str) 
+		val_273 : int =  const 0
+		val_274 : bool = builtin  scalar.int.compare.gte(val_272 : int, val_273 : int) 
+		val_276 : int = if val_274 : bool  -> int {
+			yield val_272 : int
+		} else {
+			val_275 : int = builtin  scalar.int.add(val_272 : int, val_272 : int) 
+			yield val_275 : int
+		}
+		val_277 : int =  const 4
+		val_278 : str = builtin  scalar.string.substr(val_271 : str, val_277 : int, val_276 : int) 
+		val_279 : int = builtin  scalar.string.length(val_271 : str) 
+		val_280 : int =  const 0
+		val_281 : int =  const 4
+		val_282 : str = builtin  scalar.string.substr(val_271 : str, val_280 : int, val_281 : int) 
+		val_283 : str = builtin  scalar.string.concatenate(val_278 : str, val_282 : str) 
+		val_284 : int =  const 0
+		val_335 : record[] = make_record 
+		val_336 : record[val0: int] = make_record val0=val_284 : int
+		val_337 : function_ref(record[],record[val0: int],str)->record[val0: int] = function_ref loop_fn3
+		val_338 : record[val0: int] = builtin  scalar.string.iter(val_337 : function_ref(record[],record[val0: int],str)->record[val0: int], val_335 : record[], val_336 : record[val0: int], val_283 : str) 
+		val_339 : int = record_get val_338 : record[val0: int][val0]
+		val_340 : int =  const 97
+		val_341 : int = builtin  scalar.int.mod(val_339 : int, val_340 : int) 
+		val_342 : int =  const 1
+		val_343 : bool = builtin  scalar.int.compare.eq(val_341 : int, val_342 : int) 
+		val_344 : str = builtin  scalar.bool.to_string(val_343 : bool) 
+		val_345 : str =  const ''
+		val_346 : str = builtin  scalar.string.concatenate(val_345 : str, val_344 : str) 
+		val_347 : void = builtin  dbg.print(val_346 : str) 
+		val_348 : void =  const None
+		return val_348 : void
+	}
+	func loop_fn0(val_47 : record[],val_48 : record[val0: int],val_49 : str) -> record[val0: int] {
+		val_50 : int = record_get val_48 : record[val0: int][val0]
+		val_51 : int = builtin  scalar.string.ord(val_49 : str) 
+		val_52 : int =  const 48
+		val_53 : bool = builtin  scalar.int.compare.lte(val_52 : int, val_51 : int) 
+		val_54 : int = builtin  scalar.string.ord(val_49 : str) 
+		val_55 : int =  const 57
+		val_56 : bool = builtin  scalar.int.compare.lte(val_54 : int, val_55 : int) 
+		val_57 : bool = builtin  scalar.bool.and(val_53 : bool, val_56 : bool) 
+		val_68 : int, val_69 : int = if val_57 : bool  -> int, int {
+			val_58 : int = builtin  scalar.int.from_string(val_49 : str) 
+			val_59 : int =  const 10
+			val_60 : int = builtin  scalar.int.mul(val_50 : int, val_59 : int) 
+			yield val_58 : int,val_60 : int
+		} else {
+			val_61 : int = builtin  scalar.string.ord(val_49 : str) 
+			val_62 : int =  const 65
+			val_63 : int = builtin  scalar.int.sub(val_61 : int, val_62 : int) 
+			val_64 : int =  const 10
+			val_65 : int = builtin  scalar.int.add(val_63 : int, val_64 : int) 
+			val_66 : int =  const 100
+			val_67 : int = builtin  scalar.int.mul(val_50 : int, val_66 : int) 
+			yield val_65 : int,val_67 : int
+		}
+		val_70 : int = builtin  scalar.int.add(val_69 : int, val_68 : int) 
+		val_71 : int =  const 97
+		val_72 : int = builtin  scalar.int.mod(val_70 : int, val_71 : int) 
+		val_73 : record[val0: int] = make_record val0=val_72 : int
+		return val_73 : record[val0: int]
+	}
+	func loop_fn1(val_134 : record[],val_135 : record[val0: int],val_136 : str) -> record[val0: int] {
+		val_137 : int = record_get val_135 : record[val0: int][val0]
+		val_138 : int = builtin  scalar.string.ord(val_136 : str) 
+		val_139 : int =  const 48
+		val_140 : bool = builtin  scalar.int.compare.lte(val_139 : int, val_138 : int) 
+		val_141 : int = builtin  scalar.string.ord(val_136 : str) 
+		val_142 : int =  const 57
+		val_143 : bool = builtin  scalar.int.compare.lte(val_141 : int, val_142 : int) 
+		val_144 : bool = builtin  scalar.bool.and(val_140 : bool, val_143 : bool) 
+		val_155 : int, val_156 : int = if val_144 : bool  -> int, int {
+			val_145 : int = builtin  scalar.int.from_string(val_136 : str) 
+			val_146 : int =  const 10
+			val_147 : int = builtin  scalar.int.mul(val_137 : int, val_146 : int) 
+			yield val_145 : int,val_147 : int
+		} else {
+			val_148 : int = builtin  scalar.string.ord(val_136 : str) 
+			val_149 : int =  const 65
+			val_150 : int = builtin  scalar.int.sub(val_148 : int, val_149 : int) 
+			val_151 : int =  const 10
+			val_152 : int = builtin  scalar.int.add(val_150 : int, val_151 : int) 
+			val_153 : int =  const 100
+			val_154 : int = builtin  scalar.int.mul(val_137 : int, val_153 : int) 
+			yield val_152 : int,val_154 : int
+		}
+		val_157 : int = builtin  scalar.int.add(val_156 : int, val_155 : int) 
+		val_158 : int =  const 97
+		val_159 : int = builtin  scalar.int.mod(val_157 : int, val_158 : int) 
+		val_160 : record[val0: int] = make_record val0=val_159 : int
+		return val_160 : record[val0: int]
+	}
+	func loop_fn2(val_221 : record[],val_222 : record[val0: int],val_223 : str) -> record[val0: int] {
+		val_224 : int = record_get val_222 : record[val0: int][val0]
+		val_225 : int = builtin  scalar.string.ord(val_223 : str) 
+		val_226 : int =  const 48
+		val_227 : bool = builtin  scalar.int.compare.lte(val_226 : int, val_225 : int) 
+		val_228 : int = builtin  scalar.string.ord(val_223 : str) 
+		val_229 : int =  const 57
+		val_230 : bool = builtin  scalar.int.compare.lte(val_228 : int, val_229 : int) 
+		val_231 : bool = builtin  scalar.bool.and(val_227 : bool, val_230 : bool) 
+		val_242 : int, val_243 : int = if val_231 : bool  -> int, int {
+			val_232 : int = builtin  scalar.int.from_string(val_223 : str) 
+			val_233 : int =  const 10
+			val_234 : int = builtin  scalar.int.mul(val_224 : int, val_233 : int) 
+			yield val_232 : int,val_234 : int
+		} else {
+			val_235 : int = builtin  scalar.string.ord(val_223 : str) 
+			val_236 : int =  const 65
+			val_237 : int = builtin  scalar.int.sub(val_235 : int, val_236 : int) 
+			val_238 : int =  const 10
+			val_239 : int = builtin  scalar.int.add(val_237 : int, val_238 : int) 
+			val_240 : int =  const 100
+			val_241 : int = builtin  scalar.int.mul(val_224 : int, val_240 : int) 
+			yield val_239 : int,val_241 : int
+		}
+		val_244 : int = builtin  scalar.int.add(val_243 : int, val_242 : int) 
+		val_245 : int =  const 97
+		val_246 : int = builtin  scalar.int.mod(val_244 : int, val_245 : int) 
+		val_247 : record[val0: int] = make_record val0=val_246 : int
+		return val_247 : record[val0: int]
+	}
+	func loop_fn3(val_308 : record[],val_309 : record[val0: int],val_310 : str) -> record[val0: int] {
+		val_311 : int = record_get val_309 : record[val0: int][val0]
+		val_312 : int = builtin  scalar.string.ord(val_310 : str) 
+		val_313 : int =  const 48
+		val_314 : bool = builtin  scalar.int.compare.lte(val_313 : int, val_312 : int) 
+		val_315 : int = builtin  scalar.string.ord(val_310 : str) 
+		val_316 : int =  const 57
+		val_317 : bool = builtin  scalar.int.compare.lte(val_315 : int, val_316 : int) 
+		val_318 : bool = builtin  scalar.bool.and(val_314 : bool, val_317 : bool) 
+		val_329 : int, val_330 : int = if val_318 : bool  -> int, int {
+			val_319 : int = builtin  scalar.int.from_string(val_310 : str) 
+			val_320 : int =  const 10
+			val_321 : int = builtin  scalar.int.mul(val_311 : int, val_320 : int) 
+			yield val_319 : int,val_321 : int
+		} else {
+			val_322 : int = builtin  scalar.string.ord(val_310 : str) 
+			val_323 : int =  const 65
+			val_324 : int = builtin  scalar.int.sub(val_322 : int, val_323 : int) 
+			val_325 : int =  const 10
+			val_326 : int = builtin  scalar.int.add(val_324 : int, val_325 : int) 
+			val_327 : int =  const 100
+			val_328 : int = builtin  scalar.int.mul(val_311 : int, val_327 : int) 
+			yield val_326 : int,val_328 : int
+		}
+		val_331 : int = builtin  scalar.int.add(val_330 : int, val_329 : int) 
+		val_332 : int =  const 97
+		val_333 : int = builtin  scalar.int.mod(val_331 : int, val_332 : int) 
+		val_334 : record[val0: int] = make_record val0=val_333 : int
+		return val_334 : record[val0: int]
+	}
+}

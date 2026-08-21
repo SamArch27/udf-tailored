@@ -1,0 +1,48 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_const_lookup() -> void {
+		val_13695 : list[str] = builtin  list.create() 
+		val_13696 : str =  const 'a'
+		val_13697 : void = builtin  list.append(val_13695 : list[str], val_13696 : str) 
+		val_13698 : str =  const 'b'
+		val_13699 : void = builtin  list.append(val_13695 : list[str], val_13698 : str) 
+		val_13700 : str =  const 'c'
+		val_13701 : void = builtin  list.append(val_13695 : list[str], val_13700 : str) 
+		val_13702 : column[str] = builtin [noeffect] column.from_list(val_13695 : list[str]) 
+		val_13703 : i64 =  const 1
+		val_13704 : str = builtin  scalar.int.to_string(val_13703 : i64) 
+		val_13705 : str =  const ''
+		val_13706 : str = builtin  scalar.string.concatenate(val_13705 : str, val_13704 : str) 
+		val_13707 : void = builtin  dbg.print(val_13706 : str) 
+		val_13708 : i64 =  const 2
+		val_13709 : str = builtin  scalar.int.to_string(val_13708 : i64) 
+		val_13710 : str =  const ''
+		val_13711 : str = builtin  scalar.string.concatenate(val_13710 : str, val_13709 : str) 
+		val_13712 : void = builtin  dbg.print(val_13711 : str) 
+		val_13713 : i64 =  const 3
+		val_13714 : str = builtin  scalar.int.to_string(val_13713 : i64) 
+		val_13715 : str =  const ''
+		val_13716 : str = builtin  scalar.string.concatenate(val_13715 : str, val_13714 : str) 
+		val_13717 : void = builtin  dbg.print(val_13716 : str) 
+		val_13718 : list[str] = builtin  list.create() 
+		val_13719 : str =  const 'a'
+		val_13720 : void = builtin  list.append(val_13718 : list[str], val_13719 : str) 
+		val_13721 : str =  const 'b'
+		val_13722 : void = builtin  list.append(val_13718 : list[str], val_13721 : str) 
+		val_13723 : str =  const 'c'
+		val_13724 : void = builtin  list.append(val_13718 : list[str], val_13723 : str) 
+		val_13725 : column[str] = builtin [noeffect] column.from_list(val_13718 : list[str]) 
+		val_13726 : str =  const '1'
+		val_13727 : void = builtin  dbg.print(val_13726 : str) 
+		val_13728 : str =  const 'x'
+		val_13729 : void = builtin  dbg.print(val_13728 : str) 
+		val_13730 : str =  const 'False'
+		val_13731 : void = builtin  dbg.print(val_13730 : str) 
+		val_13732 : void =  const None
+		return val_13732 : void
+	}
+}

@@ -1,0 +1,23 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_rec() -> void {
+		val_15332 : str =  const 'rec True 0'
+		val_15333 : void = builtin  dbg.print(val_15332 : str) 
+		val_15334 : str =  const 'rec False 1'
+		val_15335 : void = builtin  dbg.print(val_15334 : str) 
+		val_15336 : str =  const 'False True'
+		val_15337 : void = builtin  dbg.print(val_15336 : str) 
+		val_15338 : str =  const '----------------'
+		val_15339 : void = builtin  dbg.print(val_15338 : str) 
+		val_15340 : str =  const 'rec False 0'
+		val_15341 : void = builtin  dbg.print(val_15340 : str) 
+		val_15342 : str =  const 'False True'
+		val_15343 : void = builtin  dbg.print(val_15342 : str) 
+		val_15344 : void =  const None
+		return val_15344 : void
+	}
+}

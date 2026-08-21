@@ -1,0 +1,13 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_to_list() -> void {
+		val_20233 : str =  const '[1, 2, 3, 4]'
+		val_20234 : void = builtin  dbg.print(val_20233 : str) 
+		val_20235 : void =  const None
+		return val_20235 : void
+	}
+}

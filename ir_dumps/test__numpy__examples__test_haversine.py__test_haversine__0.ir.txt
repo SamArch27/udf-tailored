@@ -1,0 +1,217 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func run_haversine() -> void {
+		val_7220 : int =  const 10
+		val_7221 : record[_elt0: int] = make_record _elt0=val_7220 : int
+		val_7222 : int = record_get val_7221 : record[_elt0: int][_elt0]
+		val_7223 : array[10xf64] = builtin  array.create_empty(val_7221 : record[_elt0: int]) 
+		val_7229 : function_ref(record[_elt0: int])->f64 = function_ref bound_fn47
+		val_7230 : void = builtin  array.fill(val_7223 : array[10xf64], val_7229 : function_ref(record[_elt0: int])->f64) 
+		val_7231 : void =  const None
+		val_7238 : function_ref(f64)->f64 = function_ref bound_fn48
+		val_7239 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_7223 : array[10xf64], val_7238 : function_ref(f64)->f64) 
+		val_7240 : int =  const 10
+		val_7241 : record[_elt0: int] = make_record _elt0=val_7240 : int
+		val_7242 : int = record_get val_7241 : record[_elt0: int][_elt0]
+		val_7243 : array[10xf64] = builtin  array.create_empty(val_7241 : record[_elt0: int]) 
+		val_7249 : function_ref(record[_elt0: int])->f64 = function_ref bound_fn49
+		val_7250 : void = builtin  array.fill(val_7243 : array[10xf64], val_7249 : function_ref(record[_elt0: int])->f64) 
+		val_7251 : void =  const None
+		val_7258 : function_ref(f64)->f64 = function_ref bound_fn50
+		val_7259 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_7243 : array[10xf64], val_7258 : function_ref(f64)->f64) 
+		val_7260 : void =  const None
+		val_7267 : function_ref(f64)->f64 = function_ref bound_fn51
+		val_7268 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_7239 : array[10xf64], val_7267 : function_ref(f64)->f64) 
+		val_7269 : void =  const None
+		val_7276 : function_ref(f64)->f64 = function_ref bound_fn52
+		val_7277 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_7259 : array[10xf64], val_7276 : function_ref(f64)->f64) 
+		val_7278 : void =  const None
+		val_7285 : function_ref(f64)->f64 = function_ref bound_fn53
+		val_7286 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_7268 : array[10xf64], val_7285 : function_ref(f64)->f64) 
+		val_7291 : function_ref(f64)->f64 = function_ref bound_fn54
+		val_7292 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_7286 : array[10xf64], val_7291 : function_ref(f64)->f64) 
+		val_7293 : void =  const None
+		val_7299 : function_ref(f64)->f64 = function_ref bound_fn55
+		val_7300 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_7292 : array[10xf64], val_7299 : function_ref(f64)->f64) 
+		val_7301 : f64 =  const 0.70984286
+		val_7302 : f64 = builtin  scalar.float.cos(val_7301 : f64) 
+		val_7307 : function_ref(f64)->f64 = function_ref bound_fn56
+		val_7308 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_7239 : array[10xf64], val_7307 : function_ref(f64)->f64) 
+		val_7309 : void =  const None
+		val_7314 : function_ref(f64,f64)->f64 = function_ref bound_fn57[val_7302 : f64]
+		val_7315 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_7308 : array[10xf64], val_7314 : function_ref(f64,f64)->f64) 
+		val_7316 : void =  const None
+		val_7323 : function_ref(f64)->f64 = function_ref bound_fn58
+		val_7324 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_7277 : array[10xf64], val_7323 : function_ref(f64)->f64) 
+		val_7329 : function_ref(f64)->f64 = function_ref bound_fn59
+		val_7330 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_7324 : array[10xf64], val_7329 : function_ref(f64)->f64) 
+		val_7331 : void =  const None
+		val_7337 : function_ref(f64)->f64 = function_ref bound_fn60
+		val_7338 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_7330 : array[10xf64], val_7337 : function_ref(f64)->f64) 
+		val_7343 : function_ref(f64,f64)->f64 = function_ref bound_fn61
+		val_7344 : array[10xf64] = builtin [noeffect] array.binary_op(val_7315 : array[10xf64], val_7338 : array[10xf64], val_7343 : function_ref(f64,f64)->f64) 
+		val_7349 : function_ref(f64,f64)->f64 = function_ref bound_fn62
+		val_7350 : array[10xf64] = builtin [noeffect] array.binary_op(val_7300 : array[10xf64], val_7344 : array[10xf64], val_7349 : function_ref(f64,f64)->f64) 
+		val_7355 : function_ref(f64)->f64 = function_ref bound_fn63
+		val_7356 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_7350 : array[10xf64], val_7355 : function_ref(f64)->f64) 
+		val_7361 : function_ref(f64)->f64 = function_ref bound_fn64
+		val_7362 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_7356 : array[10xf64], val_7361 : function_ref(f64)->f64) 
+		val_7363 : void =  const None
+		val_7370 : function_ref(f64)->f64 = function_ref bound_fn65
+		val_7371 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_7362 : array[10xf64], val_7370 : function_ref(f64)->f64) 
+		val_7372 : void =  const None
+		val_7379 : function_ref(f64)->f64 = function_ref bound_fn66
+		val_7380 : array[10xf64] = builtin [noeffect] array.apply_scalar(val_7371 : array[10xf64], val_7379 : function_ref(f64)->f64) 
+		val_7381 : py_object = builtin  array.to_python(val_7380 : array[10xf64]) 
+		val_7382 : py_object = py_import builtins
+		val_7383 : py_object = py_get_attr (val_7382 : py_object).str
+		val_7384 : py_object = py_call (val_7383 : py_object)(val_7381 : py_object,)
+		val_7385 : str = builtin  scalar.string.from_python(val_7384 : py_object) 
+		val_7386 : str =  const ''
+		val_7387 : str = builtin  scalar.string.concatenate(val_7386 : str, val_7385 : str) 
+		val_7388 : void = builtin  dbg.print(val_7387 : str) 
+		val_7389 : void =  const None
+		return val_7389 : void
+	}
+	func bound_fn47(val_7224 : record[_elt0: int]) -> f64 {
+		val_7225 : int = record_get val_7224 : record[_elt0: int][_elt0]
+		val_7226 : void =  const 0
+		val_7227 : void =  const 0
+		val_7228 : f64 =  const 1.0
+		return val_7228 : f64
+	}
+	func bound_fn48(val_7232 : f64) -> f64 {
+		val_7233 : void =  const 0
+		val_7234 : void =  const 0
+		val_7235 : void =  const 0
+		val_7236 : f64 =  const 0.0698132
+		val_7237 : f64 = builtin  scalar.float.mul(val_7232 : f64, val_7236 : f64) 
+		return val_7237 : f64
+	}
+	func bound_fn49(val_7244 : record[_elt0: int]) -> f64 {
+		val_7245 : int = record_get val_7244 : record[_elt0: int][_elt0]
+		val_7246 : void =  const 0
+		val_7247 : void =  const 0
+		val_7248 : f64 =  const 1.0
+		return val_7248 : f64
+	}
+	func bound_fn50(val_7252 : f64) -> f64 {
+		val_7253 : void =  const 0
+		val_7254 : void =  const 0
+		val_7255 : void =  const 0
+		val_7256 : f64 =  const 0.0698132
+		val_7257 : f64 = builtin  scalar.float.mul(val_7252 : f64, val_7256 : f64) 
+		return val_7257 : f64
+	}
+	func bound_fn51(val_7261 : f64) -> f64 {
+		val_7262 : void =  const 0
+		val_7263 : void =  const 0
+		val_7264 : void =  const 0
+		val_7265 : f64 =  const 0.70984286
+		val_7266 : f64 = builtin  scalar.float.sub(val_7261 : f64, val_7265 : f64) 
+		return val_7266 : f64
+	}
+	func bound_fn52(val_7270 : f64) -> f64 {
+		val_7271 : void =  const 0
+		val_7272 : void =  const 0
+		val_7273 : void =  const 0
+		val_7274 : f64 =  const 1.2389197
+		val_7275 : f64 = builtin  scalar.float.sub(val_7270 : f64, val_7274 : f64) 
+		return val_7275 : f64
+	}
+	func bound_fn53(val_7279 : f64) -> f64 {
+		val_7280 : void =  const 0
+		val_7281 : void =  const 0
+		val_7282 : void =  const 0
+		val_7283 : f64 =  const 2.0
+		val_7284 : f64 = builtin  scalar.float.div(val_7279 : f64, val_7283 : f64) 
+		return val_7284 : f64
+	}
+	func bound_fn54(val_7287 : f64) -> f64 {
+		val_7288 : void =  const 0
+		val_7289 : void =  const 0
+		val_7290 : f64 = builtin  scalar.float.sin(val_7287 : f64) 
+		return val_7290 : f64
+	}
+	func bound_fn55(val_7294 : f64) -> f64 {
+		val_7295 : void =  const 0
+		val_7296 : void =  const 0
+		val_7297 : void =  const 0
+		val_7298 : f64 = builtin  scalar.float.mul(val_7294 : f64, val_7294 : f64) 
+		return val_7298 : f64
+	}
+	func bound_fn56(val_7303 : f64) -> f64 {
+		val_7304 : void =  const 0
+		val_7305 : void =  const 0
+		val_7306 : f64 = builtin  scalar.float.cos(val_7303 : f64) 
+		return val_7306 : f64
+	}
+	func bound_fn57(val_7310 : f64,val_7311 : f64) -> f64 {
+		val_7312 : void =  const 0
+		val_7313 : f64 = builtin  scalar.float.mul(val_7311 : f64, val_7310 : f64) 
+		return val_7313 : f64
+	}
+	func bound_fn58(val_7317 : f64) -> f64 {
+		val_7318 : void =  const 0
+		val_7319 : void =  const 0
+		val_7320 : void =  const 0
+		val_7321 : f64 =  const 2.0
+		val_7322 : f64 = builtin  scalar.float.div(val_7317 : f64, val_7321 : f64) 
+		return val_7322 : f64
+	}
+	func bound_fn59(val_7325 : f64) -> f64 {
+		val_7326 : void =  const 0
+		val_7327 : void =  const 0
+		val_7328 : f64 = builtin  scalar.float.sin(val_7325 : f64) 
+		return val_7328 : f64
+	}
+	func bound_fn60(val_7332 : f64) -> f64 {
+		val_7333 : void =  const 0
+		val_7334 : void =  const 0
+		val_7335 : void =  const 0
+		val_7336 : f64 = builtin  scalar.float.mul(val_7332 : f64, val_7332 : f64) 
+		return val_7336 : f64
+	}
+	func bound_fn61(val_7339 : f64,val_7340 : f64) -> f64 {
+		val_7341 : void =  const 0
+		val_7342 : f64 = builtin  scalar.float.mul(val_7339 : f64, val_7340 : f64) 
+		return val_7342 : f64
+	}
+	func bound_fn62(val_7345 : f64,val_7346 : f64) -> f64 {
+		val_7347 : void =  const 0
+		val_7348 : f64 = builtin  scalar.float.add(val_7345 : f64, val_7346 : f64) 
+		return val_7348 : f64
+	}
+	func bound_fn63(val_7351 : f64) -> f64 {
+		val_7352 : void =  const 0
+		val_7353 : void =  const 0
+		val_7354 : f64 = builtin  scalar.float.sqrt(val_7351 : f64) 
+		return val_7354 : f64
+	}
+	func bound_fn64(val_7357 : f64) -> f64 {
+		val_7358 : void =  const 0
+		val_7359 : void =  const 0
+		val_7360 : f64 = builtin  scalar.float.arcsin(val_7357 : f64) 
+		return val_7360 : f64
+	}
+	func bound_fn65(val_7364 : f64) -> f64 {
+		val_7365 : void =  const 0
+		val_7366 : void =  const 0
+		val_7367 : void =  const 0
+		val_7368 : f64 =  const 2.0
+		val_7369 : f64 = builtin  scalar.float.mul(val_7368 : f64, val_7364 : f64) 
+		return val_7369 : f64
+	}
+	func bound_fn66(val_7373 : f64) -> f64 {
+		val_7374 : void =  const 0
+		val_7375 : void =  const 0
+		val_7376 : void =  const 0
+		val_7377 : f64 =  const 3959.0
+		val_7378 : f64 = builtin  scalar.float.mul(val_7377 : f64, val_7373 : f64) 
+		return val_7378 : f64
+	}
+}

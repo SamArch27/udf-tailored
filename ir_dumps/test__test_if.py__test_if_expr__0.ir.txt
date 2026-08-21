@@ -1,0 +1,39 @@
+module{
+[[IMPORTS]]
+{}
+[[PYTHON]]
+{}
+[[FUNCTIONS]]
+	func fn_if_expr() -> void {
+		val_16246 : bool =  const True
+		val_16247 : bool =  const False
+		val_16250 : bool = if val_16246 : bool  -> bool {
+			val_16248 : bool =  const True
+			yield val_16248 : bool
+		} else {
+			val_16249 : bool =  const False
+			yield val_16249 : bool
+		}
+		val_16251 : str = builtin  scalar.bool.to_string(val_16250 : bool) 
+		val_16252 : str =  const ''
+		val_16253 : str = builtin  scalar.string.concatenate(val_16252 : str, val_16251 : str) 
+		val_16254 : void = builtin  dbg.print(val_16253 : str) 
+		val_16257 : bool = if val_16247 : bool  -> bool {
+			val_16255 : bool =  const True
+			yield val_16255 : bool
+		} else {
+			val_16256 : bool =  const False
+			yield val_16256 : bool
+		}
+		val_16258 : str = builtin  scalar.bool.to_string(val_16257 : bool) 
+		val_16259 : str =  const ''
+		val_16260 : str = builtin  scalar.string.concatenate(val_16259 : str, val_16258 : str) 
+		val_16261 : void = builtin  dbg.print(val_16260 : str) 
+		val_16262 : str =  const 'True'
+		val_16263 : void = builtin  dbg.print(val_16262 : str) 
+		val_16264 : str =  const 'False'
+		val_16265 : void = builtin  dbg.print(val_16264 : str) 
+		val_16266 : void =  const None
+		return val_16266 : void
+	}
+}
