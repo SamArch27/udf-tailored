@@ -3,8 +3,12 @@ import sys
 from graphviz import Digraph
 
 
+# ---------------------------------------------------------------------------
+# Data dependency graph (original functionality, unchanged)
+# ---------------------------------------------------------------------------
+
 def parse_ast_to_pdf(json_data: dict, output_filename: str = "dependency_graph"):
-    """Parses JSON AST data and generates a PDF dependency graph."""
+    """Parses JSON AST data and generates a PDF data-dependency graph."""
     dot = Digraph(comment="AST Dependency Graph", format="pdf")
     dot.attr(rankdir="LR", size="16,10")
 
@@ -200,12 +204,259 @@ def parse_ast_to_pdf(json_data: dict, output_filename: str = "dependency_graph")
     print(f"Successfully generated dependency graph: {output_filename}.pdf")
 
 
+# ---------------------------------------------------------------------------
+# Control flow graph (new functionality)
+#
+# Basic blocks are maximal straight-line runs of statements. A new block
+# boundary is introduced at every IfElse (which becomes a diamond decision
+# node with "true"/"false" edges into the two branch bodies) and every
+# Yield (a terminator that jumps straight to the function's exit node).
+# Branches that fall through past the end of an IfElse are wired into
+# whatever block comes next; branches that end in a Yield are not, since
+# control never returns from them.
+# ---------------------------------------------------------------------------
+
+def _val_ref(val_dict) -> str:
+    """Renders a value/argument dict as a short '%id' style reference."""
+    if isinstance(val_dict, dict) and val_dict.get("kind") == "value":
+        return f"%{val_dict.get('id')}"
+    return "?"
+
+
+def _stmt_summary(stmt: dict) -> str:
+    """One-line human readable summary of a statement, for block labels."""
+    kind = stmt.get("kind")
+    res = _val_ref(stmt["result"]) if "result" in stmt else None
+    prefix = f"{res} = " if res else ""
+
+    if kind == "Constant":
+        return f"{prefix}Const {json.dumps(stmt.get('value'))}"
+    elif kind == "CallBuiltin":
+        name = stmt.get("name", "?")
+        args = ", ".join(_val_ref(a) for a in stmt.get("args", []))
+        return f"{prefix}Call {name}({args})"
+    elif kind == "MakeRecord":
+        fields = ", ".join(f"{k}={_val_ref(v)}" for k, v in stmt.get("values", {}).items())
+        return f"{prefix}MakeRecord{{{fields}}}"
+    elif kind == "RecordGet":
+        member = stmt.get("member", "")
+        return f"{prefix}{_val_ref(stmt.get('record'))}.{member}"
+    elif kind == "FunctionRef":
+        return f"{prefix}FnRef {stmt.get('name', '')}"
+    elif kind == "Yield":
+        vals = ", ".join(_val_ref(v) for v in stmt.get("values", []))
+        return f"yield {vals}"
+    else:
+        return f"{prefix}{kind}"
+
+
+# Block node sizing: fixed width + a per-instruction line height, so that
+# two blocks with the same number of instructions always render at the same
+# size regardless of how long any individual instruction's text happens to
+# be. Long lines are truncated (with '…') rather than allowed to stretch
+# the box.
+_BLOCK_WIDTH_IN = 2.6
+_BLOCK_MAX_CHARS = 30
+_BLOCK_LINE_HEIGHT_IN = 0.28
+_BLOCK_MIN_HEIGHT_IN = 0.45
+
+
+def _truncate(text: str, max_len: int = _BLOCK_MAX_CHARS) -> str:
+    if len(text) <= max_len:
+        return text
+    return text[: max_len - 1] + "…"
+
+
+def _format_block_label(stmts) -> str:
+    if not stmts:
+        return "(empty)"
+    # '\l' left-justifies each line in Graphviz box labels.
+    lines = [_truncate(_stmt_summary(s)) for s in stmts]
+    return "\\l".join(lines) + "\\l"
+
+
+def _block_size(num_stmts: int):
+    """Returns (width, height) in inches, a pure function of instruction
+    count so identical-length blocks are always identically sized."""
+    height = _BLOCK_MIN_HEIGHT_IN + _BLOCK_LINE_HEIGHT_IN * num_stmts
+    return _BLOCK_WIDTH_IN, height
+
+
+class _BlockCounter:
+    def __init__(self):
+        self._n = 0
+
+    def next_id(self, prefix: str) -> str:
+        self._n += 1
+        return f"{prefix}_{self._n}"
+
+
+def _build_cfg(body, subgraph, counter: "_BlockCounter", prefix: str, exit_id: str):
+    """
+    Builds the control flow graph for one straight-line statement list
+    (a function body, or an if/else branch body), recursing into nested
+    IfElse branches.
+
+    Returns (entry_id, open_exits):
+      entry_id   -- node id of this body's first basic block
+      open_exits -- block ids whose control falls through past the end of
+                    this body (empty if every path terminates in a Yield)
+    """
+    blk_id = counter.next_id(f"{prefix}_blk")
+    entry_id = blk_id
+    stmts_in_block = []
+
+    def flush_current():
+        width, height = _block_size(len(stmts_in_block))
+        subgraph.node(
+            blk_id,
+            label=_format_block_label(stmts_in_block),
+            shape="box",
+            style="filled,rounded",
+            fillcolor="#E3F2FD",
+            fontname="Courier",
+            fontsize="9",
+            width=f"{width:.2f}",
+            height=f"{height:.2f}",
+            fixedsize="true",
+        )
+
+    i = 0
+    n = len(body)
+    while i < n:
+        stmt = body[i]
+        kind = stmt.get("kind")
+
+        if kind == "IfElse":
+            flush_current()
+            pred_id = blk_id
+
+            cond_id = counter.next_id(f"{prefix}_cond")
+            subgraph.node(
+                cond_id,
+                label=f"if {_val_ref(stmt.get('cond'))}",
+                shape="diamond",
+                style="filled",
+                fillcolor="#FFCC80",
+            )
+            subgraph.edge(pred_id, cond_id)
+
+            true_entry, true_open = _build_cfg(
+                stmt.get("ifBody", []), subgraph, counter, f"{prefix}_t{i}", exit_id
+            )
+            subgraph.edge(cond_id, true_entry, label="true")
+
+            false_entry, false_open = _build_cfg(
+                stmt.get("elseBody", []), subgraph, counter, f"{prefix}_e{i}", exit_id
+            )
+            subgraph.edge(cond_id, false_entry, label="false")
+
+            remaining = body[i + 1:]
+            if remaining:
+                next_id, next_open = _build_cfg(
+                    remaining, subgraph, counter, f"{prefix}_n{i}", exit_id
+                )
+                for p in true_open + false_open:
+                    subgraph.edge(p, next_id)
+                return entry_id, next_open
+            else:
+                return entry_id, true_open + false_open
+
+        elif kind == "Yield":
+            stmts_in_block.append(stmt)
+            flush_current()
+            subgraph.edge(blk_id, exit_id)
+            # Terminator: nothing after this can be reached, so it's dropped.
+            return entry_id, []
+
+        else:
+            stmts_in_block.append(stmt)
+            i += 1
+
+    # Ran off the end of the body without hitting a terminator: falls through.
+    flush_current()
+    return entry_id, [blk_id]
+
+
+def _format_fn_args(fn: dict) -> str:
+    parts = []
+    for arg in fn.get("args", []):
+        if isinstance(arg, dict):
+            if arg.get("kind") == "value":
+                parts.append(_val_ref(arg))
+            elif "result" in arg:
+                parts.append(_val_ref(arg["result"]))
+    return ", ".join(parts)
+
+
+def parse_ast_to_cfg_pdf(json_data: dict, output_filename: str = "control_flow_graph"):
+    """Parses JSON AST data and generates a PDF control-flow graph."""
+    dot = Digraph(comment="AST Control Flow Graph", format="pdf")
+    dot.attr(rankdir="TB", size="16,12")
+
+    dot.attr("node", fontname="Helvetica", fontsize="10")
+    dot.attr("edge", fontname="Helvetica", fontsize="9")
+
+    for fn_idx, fn in enumerate(json_data.get("functions", [])):
+        fn_name = fn.get("name", f"anon_fn_{fn_idx}")
+        prefix = f"fn{fn_idx}"
+
+        with dot.subgraph(name=f"cluster_{prefix}") as sub:
+            sub.attr(label=f"Function: {fn_name}", style="dashed", color="#9E9E9E")
+
+            start_id = f"{prefix}_start"
+            exit_id = f"{prefix}_exit"
+            sub.node(
+                start_id,
+                label=f"entry({_format_fn_args(fn)})",
+                shape="circle",
+                style="filled",
+                fillcolor="#66BB6A",
+                fontcolor="white",
+            )
+            sub.node(
+                exit_id,
+                label="exit",
+                shape="doublecircle",
+                style="filled",
+                fillcolor="#EF5350",
+                fontcolor="white",
+            )
+
+            body = fn.get("body", [])
+            if body:
+                counter = _BlockCounter()
+                entry_id, open_exits = _build_cfg(body, sub, counter, prefix, exit_id)
+                sub.edge(start_id, entry_id)
+                for oe in open_exits:
+                    # Dashed = implicit fall-off-the-end termination, as
+                    # opposed to a solid edge from an explicit Yield.
+                    sub.edge(oe, exit_id, style="dashed")
+            else:
+                sub.edge(start_id, exit_id)
+
+    dot.render(output_filename, cleanup=True)
+    print(f"Successfully generated control flow graph: {output_filename}.pdf")
+
+
 if __name__ == "__main__":
-    if len(sys.argv) > 1:
-        with open(sys.argv[1], "r") as f:
+    args = sys.argv[1:]
+    mode = "both"
+    file_arg = None
+    for a in args:
+        if a in ("--data", "--cfg", "--both"):
+            mode = a.lstrip("-")
+        else:
+            file_arg = a
+
+    if file_arg:
+        with open(file_arg, "r") as f:
             data = json.load(f)
     else:
         # Load directly from stdin if piped
         data = json.load(sys.stdin)
 
-    parse_ast_to_pdf(data, "dependency_graph")
+    if mode in ("data", "both"):
+        parse_ast_to_pdf(data, "dependency_graph")
+    if mode in ("cfg", "both"):
+        parse_ast_to_cfg_pdf(data, "control_flow_graph")
