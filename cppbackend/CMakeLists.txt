@@ -47,8 +47,10 @@ message(STATUS "Pybind11_DIR: ${Pybind11_DIR}")
 message(STATUS "PYARROW_LIB_PATH: ${PYARROW_LIB_PATH}")
 
 find_package(pybind11 REQUIRED PATHS ${Pybind11_DIR})
+find_package(ICU REQUIRED COMPONENTS uc)
 
 add_executable(standalone standalone.cpp)
+target_link_libraries(standalone PRIVATE ICU::uc)
 target_include_directories(standalone PRIVATE ${PYARROW_INCLUDE_PATH})
 if(APPLE)
 # Apple's ld has no --no-as-needed; it does not drop unreferenced libs anyway.
@@ -70,5 +72,5 @@ endif()
 
 add_executable(clean_bench ${CMAKE_CURRENT_SOURCE_DIR}/../benchmarking/UDFBench/clean_bench.cpp)
 target_include_directories(clean_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PYARROW_INCLUDE_PATH})
-target_link_libraries(clean_bench PRIVATE ${DUCKDB_LIB})
+target_link_libraries(clean_bench PRIVATE ${DUCKDB_LIB} ICU::uc)
 set_target_properties(clean_bench PROPERTIES BUILD_RPATH "${CMAKE_CURRENT_SOURCE_DIR}")

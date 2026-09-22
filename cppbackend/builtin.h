@@ -3,6 +3,7 @@
 #include "json.h"
 #include "builtin_commons.h"
 #include "builtin_date.h"
+#include "builtin_unicode.h"
 #include <iostream>
 #include <iomanip>
 #include <sstream>
@@ -108,6 +109,24 @@ namespace builtin {
 
         inline std::string lower(std::string s) {
             std::transform(s.begin(), s.end(), s.begin(), ::tolower);
+            return s;
+        }
+
+        inline std::string lower_simd(std::string s) {
+            //determining if every byte is ASCII (they should have all their most significant bit cleared)
+            unsigned int bits = 0;
+            for (unsigned char c : s) {
+                bits |= c;
+            }
+            if ((bits & 0x80u) != 0) {
+                return lower_unicode(s);
+            }
+
+            for (char &ch : s) {
+                const auto c = static_cast<unsigned char>(ch);
+                const unsigned int is_upper = (c >= 'A' && c <= 'Z');
+                ch = static_cast<char>(c + is_upper * 32u);
+            }
             return s;
         }
 
