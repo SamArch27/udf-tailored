@@ -291,6 +291,32 @@ class ListType:
                 }
 
 
+class SetType:
+    def __init__(self, element_type):
+        self.element_type = element_type
+
+    def __str__(self):
+        return f'set[{self.element_type}]'
+
+    def mangle(self):
+        return f"set_{self.element_type.mangle()}" if self.element_type is not None else "set"
+
+    def __hash__(self):
+        return hash(self.mangle())
+
+    def __eq__(self, other):
+        return isinstance(other, SetType) and self.mangle() == other.mangle()
+
+    def get_generic(self):
+        return SetType(None)
+
+    def serialize(self):
+        return {"kind": "type",
+                "name": "set",
+                "element_type": self.element_type.serialize(),
+                }
+
+
 class TableType:
     def __init__(self, members: List[Tuple[str, Any]]):
         self.members = members
@@ -394,6 +420,16 @@ class Module:
         self.block = Block()
         self.imports = {}
         self.py_functions = {}
+        # (mangled_fn_name -> (python_module_name, python_attr_name)) for
+        # the top-level compiled entry point(s), so the C++ backend can
+        # generate a fallback that re-imports and re-runs the original,
+        # uncompiled Python function when a compiled call hits an error
+        # with no enclosing try/except. Populated by
+        # compiler.compile_function; empty for nested/helper functions
+        # (if/for/try bodies, lambdas), which never fall back on their
+        # own - their errors just bubble up to whichever entry point
+        # called them.
+        self.entry_fn_pyinfo = {}
 
     def funcs(self):
         return self.block.ops
@@ -426,6 +462,7 @@ class Module:
         self.block.ops.extend(other.block.ops)
         self.imports.update(other.imports)
         self.py_functions.update(other.py_functions)
+        self.entry_fn_pyinfo.update(other.entry_fn_pyinfo)
 
 
 class Function:

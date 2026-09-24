@@ -13,6 +13,23 @@ from hipy.value import Type, ValueHolder, CValue, HLCClassValue, raw_module
 hipy.register(sys.modules[__name__])
 
 import collections
+
+
+@hipy.compiled_function
+def Counter(items):
+    """Narrow stand-in for collections.Counter: takes an iterable and
+    returns a plain dict[T, int] of occurrence counts. Not a real Counter
+    object (no .most_common(), no arithmetic on Counters, no update()) --
+    just enough for frequentterms, which only ever reads it back out via
+    heapq.nlargest(n, counts, key=counts.get).
+    """
+    counts = {}
+    for item in items:
+        if item in counts:
+            counts[item] = counts[item] + 1
+        else:
+            counts[item] = 1
+    return counts
 @hipy.raw
 def namedtuple(typename, field_names, _context):
     match typename:

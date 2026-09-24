@@ -26,6 +26,18 @@ def loads(s):
     return intrinsics.call_builtin("json.loads_list_str", intrinsics.create_type(list, str), [s])
 
 @hipy.compiled_function
+def loads_dict_str_str(s):
+    """Specialized json.loads for a flat JSON object with string values,
+    e.g. {"a": "b"}. Companion to loads() above (which is specialized to
+    list[str]) -- not part of real json's API, this is HiPy's hardcoded
+    dict[str,str] shape, for UDFs (like jsonparse) that need an object
+    rather than an array. Raises (sets an error) if the JSON is malformed,
+    the top-level value isn't an object, or any value isn't a string.
+    """
+    return intrinsics.call_builtin("json.loads_dict_str_str", intrinsics.create_type(dict, str, str), [s])
+
+
+@hipy.compiled_function
 def dumps(obj):
     """Specialized compiled json.dumps.
 

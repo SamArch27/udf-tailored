@@ -24,6 +24,17 @@ class Type(ABC):
     def get_cls(self):
         return None
 
+    def default_value(self, context):
+        """A default-constructed ValueHolder of this type (e.g. "" for
+        str, 0 for int, an empty list for list[T]). Used to materialize a
+        real, concretely-typed value in place of Python's `None` when it
+        merges with this type -- see VoidValue.__merge__. Not every type
+        needs to support this (raises NotImplementedError by default);
+        only ones that show up on the "real" side of such a merge need
+        to.
+        """
+        raise NotImplementedError()
+
 
 class AnyType(Type):
     def ir_type(self):
@@ -59,6 +70,18 @@ class SimpleType(Type):
 
     def get_cls(self):
         return self.cls
+
+    def default_value(self, context):
+        # Lazy import: hipy.lib.builtins imports from this module, so a
+        # top-level import here would be circular. Comparing self.cls
+        # against Python's own bool/int/float/str (which is what bare
+        # names would resolve to in this module's own namespace) would
+        # never match -- self.cls is always the hipy.lib.builtins class.
+        import hipy.lib.builtins as builtins
+        defaults = {builtins.bool: False, builtins.int: 0, builtins.float: 0.0, builtins.str: ""}
+        if self.cls in defaults:
+            return context.constant(defaults[self.cls])
+        raise NotImplementedError()
 
 
 
@@ -258,7 +281,35 @@ class VoidValue(Value):
             # todo: optimization potential
             return self, other, lambda val: VoidValue(val)
         else:
-            raise NotImplementedError()
+            # A common Python idiom this supports: a helper that returns
+            # either a real value or None as a "no match"/"nothing to
+            # report" sentinel, typically checked by the caller via
+            # truthiness (`attempt = helper(...); if attempt: return
+            # attempt`) -- e.g. stem.py's step_2_helper/step_3_helper.
+            # HiPy has no Optional/nullable type, so merging VoidValue
+            # (from `return None`) against a genuinely-typed branch would
+            # otherwise fall all the way back to boxing both sides as an
+            # opaque, untyped object -- silently breaking anything
+            # downstream that needs a real value of the proper type.
+            #
+            # Instead: substitute a default-constructed value of the
+            # other branch's type for the void side (so the merged type
+            # stays that concrete type, not object), and record that this
+            # substitution happened via the sticky, thread-local null
+            # flag (builtin::hipy_null_flag / hipy_set_null(), mirroring
+            # the existing sticky error-flag convention) so the
+            # information "this was really None" isn't just silently
+            # dropped -- anything that cares can check
+            # builtin::hipy_is_null() afterwards.
+            other_type = other.value.__hipy_get_type__()
+
+            def make_default_and_mark_null(context):
+                default = other_type.default_value(context)  # may raise NotImplementedError; must
+                                                               # happen before any side effect below
+                context.call_builtin("null.set", None, [])
+                return default
+
+            return self_fn(make_default_and_mark_null), other, lambda val: other_type.construct(val, context)
 
     class VoidType(Type):
         def ir_type(self):

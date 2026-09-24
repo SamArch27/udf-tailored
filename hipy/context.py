@@ -316,6 +316,13 @@ class Context:
                     return self.constant(val)
                 case str() | bytes():
                     return self.constant(val)
+                case set() | frozenset():
+                    # A module-level `_foo = set([...])` global: build it as
+                    # a HiPy list-of-constants, then run it through set's
+                    # own __create__ exactly as `set(some_list)` would be
+                    # staged inside a compiled function body.
+                    lst = self.create_list([self.constant(e) for e in val])
+                    return self.perform_call(self.get_by_name(lib.builtins.set, "set"), [lst])
                 case _:
                     if inspect.isclass(val) and hasattr(val, "__hipy__"):
                         return self.wrap(HLCClassValue(val))

@@ -932,6 +932,21 @@ def stage_stmt(stmt, context: StageContext):
                         lineno=lineno, col_offset=col_offset)
             )
 
+        case ast.Continue():
+            # By the time a bare `continue` reaches here, rewrite_loop_break /
+            # rewrite_continue_in_loop_body have already converted every
+            # continue that has real code *after* it (within its own
+            # immediate block) into proper nested if/else form -- the only
+            # ones left are trailing, i.e. genuinely the last statement in
+            # whatever block they're in, with nothing left to skip. That
+            # can still be true even when the block that continue ends up
+            # in was hoisted into a synthesized if/else's `orelse` (which
+            # then gets staged as its own independent function body,
+            # outside the lexical for/while node rewrite_loop_break
+            # revisits) -- so staging nothing for it here is correct
+            # regardless of how it got here.
+            pass
+
         case ast.Pass():
             context.block.append(stmt)
 
@@ -1015,12 +1030,53 @@ def stage_block(block, context: StageContext):
         stage_stmt(stmt, context)
 
 
+def _block_always_returns(stmts):
+    """Conservative check: does executing this list of statements to
+    completion guarantee a return (or raise) has already happened, i.e.
+    is anything physically after this block unreachable? More general
+    than checking whether the literal last statement is `return X` --
+    also recognizes e.g. an if/else where *both* branches return, or a
+    try/except where both sides do, as a block's own last statement.
+    Used only to decide where rewrite_if_return needs to synthesize/absorb
+    an else, not for any kind of dead-code elimination.
+    """
+    return bool(stmts) and _stmt_always_returns(stmts[-1])
+
+
+def _stmt_always_returns(stmt):
+    match stmt:
+        case ast.Return() | ast.Raise():
+            return True
+        case ast.If(body=body, orelse=orelse):
+            if not _block_always_returns(body):
+                return False
+            if not orelse:
+                # rewrite_if_return will force this into always-returning
+                # shape anyway (synthesizing an implicit `else: return
+                # None`, or absorbing whatever follows, once this if's own
+                # body gets processed as its own scope) -- so treat it as
+                # such now, rather than only after that's happened. Safe
+                # because any loop-embedded `if cond: return X` has
+                # already been rewritten away by rewrite_loop_return by
+                # the time this runs (rewrite_func runs it first), so this
+                # is never mistaken for "falls through to the next loop
+                # iteration".
+                return True
+            return _block_always_returns(orelse)
+        case ast.Try(body=body, handlers=[ast.ExceptHandler(body=except_body)], orelse=[], finalbody=[]):
+            return _block_always_returns(body) and _block_always_returns(except_body)
+        case ast.With(body=body):
+            return _block_always_returns(body)
+        case _:
+            return False
+
+
 def rewrite_if_return(body):
     res_body = []
     for i, stmt in enumerate(body):
         match stmt:
             case ast.If(test=test, body=ifBody, orelse=[], lineno=lineno, col_offset=col_offset):
-                if isinstance(ifBody[-1], ast.Return):
+                if _block_always_returns(ifBody):
                     remainder = body[i + 1:]
                     if len(remainder) == 0 or not isinstance(remainder[-1], ast.Return):
                         remainder.append(ast.Return(value=None, lineno=lineno, col_offset=col_offset))
@@ -1046,15 +1102,31 @@ def flatten(l):
 
 
 def rewrite_continue_in_loop_body(body):
+    """Rewrites trailing `continue` statements (in an if with no else)
+    into proper nested if/else form, the same way rewrite_if_return does
+    for trailing returns. Recurses into nested if-bodies (but stops at a
+    further-nested loop or function def, which have their own
+    continue/return scope) because a single loop iteration can end up
+    with several, differently-nested continues -- e.g. rewrite_loop_break
+    converting multiple break statements (including ones rewrite_loop_return
+    synthesizes from returns at different nesting depths within the same
+    iteration) each produces its own continue, and a single top-level-only
+    pass would miss the ones nested inside an inner if.
+    """
     res_body = []
     for stmt in reversed(body):
         match stmt:
-            case ast.If(test=test, body=ifBody, orelse=[], lineno=lineno, col_offset=col_offset):
-                if isinstance(ifBody[-1], ast.Continue):
+            case ast.For() | ast.While() | ast.FunctionDef():
+                res_body = [stmt] + res_body
+            case ast.If(test=test, body=ifBody, orelse=orelse, lineno=lineno, col_offset=col_offset):
+                ifBody = rewrite_continue_in_loop_body(ifBody)
+                orelse = rewrite_continue_in_loop_body(orelse)
+                if not orelse and ifBody and isinstance(ifBody[-1], ast.Continue):
                     res_body = [
                         ast.If(test=test, body=ifBody[:-1], orelse=res_body, lineno=lineno, col_offset=col_offset)]
                 else:
-                    res_body = [stmt] + res_body
+                    res_body = [ast.If(test=test, body=ifBody, orelse=orelse, lineno=lineno,
+                                       col_offset=col_offset)] + res_body
             case _:
                 res_body = [stmt] + res_body
     return res_body
@@ -1132,7 +1204,203 @@ def rewrite_loop_if_continue(body):
     return [rewriter.visit(stmt) for stmt in body]
 
 
+def _collect_stored_names(stmts):
+    """Names assigned (Store context) anywhere in these statements, not
+    crossing into a nested loop/def (their own separate scope). Used to
+    tell which names are safe to reference, before a loop even starts, as
+    an already-bound placeholder of the "right" type -- see handle_loop's
+    use of this below.
+    """
+    names = set()
+
+    class Collector(ast.NodeVisitor):
+        def visit_For(self, node):
+            self.visit(node.target)
+            # deliberately does not descend into the loop's own body --
+            # a nested loop is its own scope, handled by its own,
+            # separate rewrite_loop_return pass when it gets staged
+
+        def visit_While(self, node):
+            pass
+
+        def visit_FunctionDef(self, node):
+            pass
+
+        def visit_Lambda(self, node):
+            pass
+
+        def visit_Name(self, node):
+            if isinstance(node.ctx, ast.Store):
+                names.add(node.id)
+
+        def visit_ExceptHandler(self, node):
+            if node.name:
+                names.add(node.name)
+            self.generic_visit(node)
+
+    collector = Collector()
+    for stmt in stmts:
+        collector.visit(stmt)
+    return names
+
+
+def rewrite_loop_return(body):
+    """Hoists `return` statements found anywhere inside a for/while loop's
+    body (nested arbitrarily deep through if/try, but not into a
+    further-nested loop or function def -- each of those has its own
+    return/break scope, left untouched here and handled by their own,
+    separate pass when *they* get staged) out of the loop, turning
+
+        for x in xs:
+            if cond:
+                return EXPR
+            ...
+        after()
+
+    into the semantically equivalent
+
+        return_var_N = False
+        return_val_N = <placeholder, see below>
+        for x in xs:
+            if cond:
+                return_val_N = EXPR
+                return_var_N = True
+                break
+            ...
+        if return_var_N:
+            return return_val_N
+        after()
+
+    This deliberately reuses two pieces of *already-correct* machinery
+    rather than inventing new runtime semantics: the synthesized `break`
+    is handled by rewrite_loop_break (which runs right after this in
+    rewrite_func) exactly like a break the user wrote themselves; the
+    synthesized `if return_var_N: return return_val_N` right after the
+    loop is an ordinary guard clause, handled by rewrite_if_return the
+    same way any other early return is.
+
+    Without this, a return nested inside a loop hits Context._if's "early
+    return in only one branch" limitation: the loop-body statement
+    containing it has nothing following it *within that same block* for
+    the ordinary guard-clause handling to absorb into an else -- the
+    asymmetry is really "stop the whole loop" vs "keep iterating", not a
+    same-block sequencing question, so it needs this loop-level rewrite
+    instead.
+
+    The placeholder matters more than it looks: return_val_N needs *some*
+    value before the loop starts, for the same reason every "changed
+    variable" does in this tracer -- Context._if merges a variable's type
+    across both branches of every if it stages, including the synthetic
+    "matched this iteration" vs "didn't match, still whatever it was
+    before" branch created here. HiPy has no dedicated NoneType -- a
+    literal `None` stages as the generic opaque/boxed object type -- so
+    initializing return_val_N = None would make that its type *before*
+    the loop, and merging that against the real (e.g. str) return value
+    permanently widens return_val_N to an opaque boxed object for the
+    rest of the function, silently breaking anything downstream that
+    needs a real value of the proper type (observed via stem.py's
+    step_1c: word ended up boxed, and word[-2] on a boxed value isn't a
+    real str any more). So instead, prefer initializing it from a bare
+    name already being returned somewhere in the loop (e.g. `return
+    word`) that isn't itself assigned anywhere inside the loop -- such a
+    name is guaranteed already bound, before the loop, with the correct
+    type, since it has to come from an enclosing scope. Only when no such
+    name exists does this fall back to the (occasionally
+    object-widening) None placeholder.
+    """
+    return_vars = 0
+
+    class RewriteReturnInLoop(ast.NodeTransformer):
+        def __init__(self):
+            nonlocal return_vars
+            super().__init__()
+            self.flag_name = f"return_var_{return_vars}"
+            self.val_name = f"return_val_{return_vars}"
+            return_vars += 1
+            self.rewrote = False
+            self.name_candidates = []
+
+        def visit_For(self, node):
+            return node
+
+        def visit_While(self, node):
+            return node
+
+        def visit_FunctionDef(self, node):
+            return node
+
+        def visit_Lambda(self, node):
+            return node
+
+        def visit_Return(self, node):
+            self.rewrote = True
+            lineno, col_offset = node.lineno, node.col_offset
+            value = node.value if node.value is not None else ast.Constant(value=None, lineno=lineno,
+                                                                            col_offset=col_offset)
+            if isinstance(value, ast.Name):
+                self.name_candidates.append(value.id)
+            return [
+                ast.Assign(
+                    targets=[ast.Name(id=self.val_name, ctx=ast.Store(), lineno=lineno, col_offset=col_offset)],
+                    value=value, lineno=lineno, col_offset=col_offset),
+                ast.Assign(
+                    targets=[ast.Name(id=self.flag_name, ctx=ast.Store(), lineno=lineno, col_offset=col_offset)],
+                    value=ast.Constant(value=True, lineno=lineno, col_offset=col_offset),
+                    lineno=lineno, col_offset=col_offset),
+                ast.Break(lineno=lineno, col_offset=col_offset),
+            ]
+
+    def handle_loop(node):
+        stored_names = _collect_stored_names(node.body)
+        rewriter = RewriteReturnInLoop()
+        new_body = []
+        for stmt in node.body:
+            rewritten = rewriter.visit(stmt)
+            match rewritten:
+                case list():
+                    new_body += rewritten
+                case None:
+                    pass
+                case _:
+                    new_body.append(rewritten)
+        node.body = new_body
+        if not rewriter.rewrote:
+            return node
+        lineno, col_offset = node.lineno, node.col_offset
+        safe_candidates = [n for n in rewriter.name_candidates if n not in stored_names]
+        init_value = (ast.Name(id=safe_candidates[0], ctx=ast.Load(), lineno=lineno, col_offset=col_offset)
+                      if safe_candidates
+                      else ast.Constant(value=None, lineno=lineno, col_offset=col_offset))
+        return [
+            ast.Assign(
+                targets=[ast.Name(id=rewriter.flag_name, ctx=ast.Store(), lineno=lineno, col_offset=col_offset)],
+                value=ast.Constant(value=False, lineno=lineno, col_offset=col_offset),
+                lineno=lineno, col_offset=col_offset),
+            ast.Assign(
+                targets=[ast.Name(id=rewriter.val_name, ctx=ast.Store(), lineno=lineno, col_offset=col_offset)],
+                value=init_value,
+                lineno=lineno, col_offset=col_offset),
+            node,
+            ast.If(test=ast.Name(id=rewriter.flag_name, ctx=ast.Load(), lineno=lineno, col_offset=col_offset),
+                  body=[ast.Return(
+                      value=ast.Name(id=rewriter.val_name, ctx=ast.Load(), lineno=lineno, col_offset=col_offset),
+                      lineno=lineno, col_offset=col_offset)],
+                  orelse=[], lineno=lineno, col_offset=col_offset),
+        ]
+
+    class RewriteLoopWithReturn(ast.NodeTransformer):
+        def visit_For(self, node):
+            return handle_loop(node)
+
+        def visit_While(self, node):
+            return handle_loop(node)
+
+    rewriter = RewriteLoopWithReturn()
+    return flatten([rewriter.visit(stmt) for stmt in body])
+
+
 def rewrite_func(body):
+    body = rewrite_loop_return(body)
     body = rewrite_if_return(body)
     body = rewrite_loop_break(body)
     body = rewrite_loop_if_continue(body)
@@ -1237,6 +1505,10 @@ def compile_function(hlc_function, arg_types, kw_types, module, fallback, debug)
     compiled_fn= hlc_function.get_compiled_fn()
     base_module=hlc_function.pyfunc.__module__
     mangled_func_name = compiled_fn.__name__  # todo: mangle_func_name(fn_node.name, [arg_types[n] for n in arg_order]) + "_".join(arg_order)
+    # Record how to reach the original, uncompiled Python function for
+    # this entry point, so the C++ backend can wire up a runtime fallback
+    # (re-run interpreted) for errors that escape every try/except.
+    module.entry_fn_pyinfo[mangled_func_name] = (hlc_function.pyfunc.__module__, hlc_function.get_fallback_name())
     # todo: check if function already exists
     # todo: real function signature
     problematic = []

@@ -1,5 +1,6 @@
 #ifndef BUILTIN_NUMPY_H
 #define BUILTIN_NUMPY_H
+#include "builtin_commons.h"
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 namespace py = pybind11;
@@ -26,14 +27,18 @@ namespace builtin {
     template<typename T, size_t D>
     void dimensions_from_nested_list_helper(const T& list, size_t pos, std::array<int64_t, D>& dimensions) {
         if (dimensions[pos] >= 0) {
-            if (dimensions[pos] != list.size()) {
-                throw std::runtime_error("Inconsistent shape");
+            if (dimensions[pos] != (int64_t) list.size()) {
+                hipy_set_error(ErrorCode::ShapeError, "Inconsistent shape");
+                return;
             }
         }
         dimensions[pos] = list.size();
         for (const auto& v : list) {
             if (pos + 1 < D) {
                 dimensions_from_nested_list(v, pos + 1, dimensions);
+                if (hipy_has_error()) {
+                    return; // propagate without unwinding
+                }
             }
         }
     }

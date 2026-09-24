@@ -90,7 +90,8 @@ namespace builtin::tabular {
                 }
                 chunk_offset += array->length();
             }
-            throw std::runtime_error("Index out of bounds");
+            hipy_set_error(ErrorCode::IndexOutOfBounds, "Index out of bounds");
+            return typename AccessorT::element_type{};
         }
     };
 

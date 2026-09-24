@@ -728,8 +728,20 @@ class str(Value):
             intrinsics.not_implemented()
 
     @hipy.compiled_function
+    def count(self, sub):
+        return intrinsics.call_builtin("scalar.string.count", int, [self, sub])
+
+    @hipy.compiled_function
     def __getitem__(self, item):
         if intrinsics.isa(item, int):
+            # Normalize negative indices (word[-2], etc.) the same way
+            # the slice branch below already does -- scalar.string.at's
+            # own bounds check treats any negative position as
+            # out-of-bounds (it doesn't know the string's length), so an
+            # un-normalized negative index would always be rejected at
+            # runtime even though it's valid, ordinary Python indexing.
+            if item < 0:
+                item = len(self) + item
             return intrinsics.call_builtin("scalar.string.at", str, [self, item])
         elif intrinsics.isa(item, slice):
             length = len(self)
@@ -778,9 +790,13 @@ class str(Value):
         return intrinsics.call_builtin("scalar.string.length", int, [self])
 
     @hipy.compiled_function
-    def split(self, pattern, maxsplit=-1):
-        return intrinsics.call_builtin("scalar.string.split", intrinsics.create_type(list, str),
-                                       [self, pattern, maxsplit])
+    def split(self, pattern=None, maxsplit=-1):
+        if pattern is None:
+            return intrinsics.call_builtin("scalar.string.split_whitespace", intrinsics.create_type(list, str),
+                                           [self, maxsplit])
+        else:
+            return intrinsics.call_builtin("scalar.string.split", intrinsics.create_type(list, str),
+                                           [self, pattern, maxsplit])
 
     @hipy.classdef
     class _iterator(Value):
@@ -833,6 +849,14 @@ class str(Value):
     @hipy.compiled_function
     def isdigit(self):
         return ord('0') <= ord(self) <= ord('9')
+
+    @hipy.compiled_function
+    def startswith(self, prefix):
+        return intrinsics.call_builtin("scalar.string.startswith", bool, [self, prefix])
+
+    @hipy.compiled_function
+    def endswith(self, suffix):
+        return intrinsics.call_builtin("scalar.string.endswith", bool, [self, suffix])
 
     @hipy.compiled_function
     def isascii(self):
@@ -907,6 +931,9 @@ class list(Value):
 
         def get_cls(self):
             return list
+
+        def default_value(self, context):
+            return context.wrap(context.call_builtin("list.create", self, []))
 
     @staticmethod
     def __hipy_create_type__(*args) -> Type:
@@ -987,6 +1014,12 @@ class list(Value):
     @hipy.compiled_function
     def __getitem__(self, item):
         if intrinsics.isa(item, int):
+            # Normalize negative indices (lst[-2], etc.) -- see
+            # str.__getitem__'s identical fix for why this is needed:
+            # list.at's own bounds check treats any negative position as
+            # out-of-bounds.
+            if item < 0:
+                item = len(self) + item
             return intrinsics.call_builtin("list.at", self._element_type, [self, item])
         elif intrinsics.isa(item, slice):
             start = item.start if item.start is not None else 0
@@ -1172,6 +1205,33 @@ class _concrete_list(list):
             case _:
                 raise NotImplementedError()
 
+    @hipy.raw
+    def __eq__(self, other, _context):
+        # Narrow, compile-time-only equality: both sides' item counts (and,
+        # transitively, their own __eq__) are resolved while tracing, since
+        # _concrete_list only ever represents a list whose *contents* are
+        # already known then (e.g. a literal list/tuple element from a
+        # constant-folded structure). Added for stem.py's `prev == []`
+        # checks (prev comes from a compile-time-constant tuple of
+        # suffix/replacement/exceptions triples). Not a general dynamic
+        # list comparison.
+        match other.value:
+            case _concrete_list(items=other_items):
+                self_items = self.value.items
+                if len(self_items) != len(other_items):
+                    return _context.constant(False)
+                result = _context.constant(True)
+                for a, b in zip(self_items, other_items):
+                    eq = _context.perform_call(_context.get_attr(a, "__eq__"), [b])
+                    result = _context.bool_and(result, eq)
+                return result
+            case _:
+                raise NotImplementedError()
+
+    @hipy.compiled_function
+    def __ne__(self, other):
+        return not (self == other)
+
 
 @hipy.classdef
 class dict(Value):
@@ -1203,6 +1263,9 @@ class dict(Value):
                 return self.key_type == other.key_type and self.value_type == other.value_type
             else:
                 return False
+
+        def default_value(self, context):
+            return context.wrap(context.call_builtin("dict.create", self, []))
 
     @staticmethod
     def __hipy_create_type__(*args) -> Type:
@@ -1416,6 +1479,119 @@ class dict(Value):
     def items(self, _context):
         return _context.wrap(dict._items(self.as_abstract(_context)))
 
+
+@hipy.classdef
+class set(Value):
+    """A hash set, backed by std::unordered_set<T> in the C++ runtime.
+
+    Deliberately narrow compared to Python's set: built only from an
+    existing list[T] (no set-literal/comprehension staging support, no
+    mutation methods), plus `in`, `&`, `|` and `len` -- exactly what
+    filterstopwords (`in`, construction from a list literal) and jaccard
+    (`&`, `|`, `len`) need. Extend the same way if another UDF needs more.
+    """
+    __HIPY_MUTABLE__ = False
+
+    def __init__(self, value, element_type):
+        super().__init__(value)
+        self._element_type = element_type
+
+    @staticmethod
+    @hipy.raw
+    def __create__(value, _context):
+        match value.value:
+            case set():
+                return value
+            case list() as inner:
+                return _context.wrap(
+                    _context.call_builtin("set.from_list", set.SetType(inner._element_type), [value]))
+            case _:
+                raise NotImplementedError()
+
+    class SetType(Type):
+        def __init__(self, element_type: Type):
+            self.element_type = element_type
+
+        def ir_type(self):
+            return ir.SetType(self.element_type.ir_type())
+
+        def construct(self, value, context):
+            return set(value, self.element_type)
+
+        def __eq__(self, other):
+            if isinstance(other, set.SetType):
+                return self.element_type == other.element_type
+            else:
+                return False
+
+        def __repr__(self):
+            return f"set.SetType({self.element_type})"
+
+        def get_cls(self):
+            return set
+
+    @staticmethod
+    def __hipy_create_type__(*args) -> Type:
+        t = args[0]
+        if isinstance(t, builtins.list):
+            t = t[0]
+        return set.SetType(t)
+
+    def __hipy_get_type__(self):
+        return set.SetType(self._element_type)
+
+    @hipy.compiled_function
+    def __len__(self):
+        return intrinsics.call_builtin("set.length", int, [self])
+
+    @hipy.compiled_function
+    def __contains__(self, item):
+        intrinsics.try_narrow(item, self._element_type)
+        if intrinsics.isa(item, self._element_type):
+            return intrinsics.call_builtin("set.contains", bool, [self, item])
+        else:
+            intrinsics.not_implemented()
+
+    @hipy.raw
+    def __and__(self, other, _context):
+        match other.value:
+            case set() as o if self.value._element_type == o._element_type:
+                return _context.wrap(
+                    _context.call_builtin("set.intersect", self.value.__hipy_get_type__(), [self, other]))
+            case _:
+                raise NotImplementedError()
+
+    @hipy.raw
+    def __or__(self, other, _context):
+        match other.value:
+            case set() as o if self.value._element_type == o._element_type:
+                return _context.wrap(
+                    _context.call_builtin("set.union", self.value.__hipy_get_type__(), [self, other]))
+            case _:
+                raise NotImplementedError()
+
+    @hipy.compiled_function
+    def __topython__(self):
+        # Materializes via list.__topython__ rather than iterating self
+        # directly (this set type deliberately has no __iter__ -- neither
+        # of the UDFs it was added for need it). Returns a plain python
+        # list, not a real python set: sufficient for anything that just
+        # needs to inspect the contents (e.g. the runtime error fallback
+        # boxing this value), but not a faithful round-trip.
+        items = intrinsics.call_builtin("set.to_list", intrinsics.create_type(list, self._element_type), [self])
+        return items.__topython__()
+
+
+# `hipy.lib.builtins` doesn't define frozenset elsewhere, so code compiled
+# with it as __builtins__ would otherwise have `frozenset(...)` silently
+# fall through to genuine Python's frozenset (module attribute lookup
+# doesn't stop at this module) -- producing an opaque boxed Python object
+# rather than a real, native HiPy value. Aliasing it to the same set type
+# (already immutable -- __HIPY_MUTABLE__ = False, no mutation methods)
+# routes frozenset(...) through set.__create__ like any other HiPy value.
+frozenset = set
+
+
 def _type_of_constant(cval):
     match cval:
         case builtins.bool():
@@ -1522,8 +1698,8 @@ class _concrete_dict(dict):
             case ValueHolder(value=CValue(cval=item)):
                 return _context.constant(item in self.value.c_dict)
             case _:
-                _context.perform_call(_context.get_attr(self.as_abstract(_context), "__contains__"),
-                                      [item])
+                return _context.perform_call(_context.get_attr(self.as_abstract(_context), "__contains__"),
+                                             [item])
 
     def __hipy_get_type__(self):
         self.update_types()
