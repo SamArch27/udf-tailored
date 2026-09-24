@@ -1,9 +1,8 @@
-# UDF Pipelining
+# UDF Adaptivity
 
-Although UDFs are normally considered to be procedural code, with fewer optimization
-opportunities compared to declarative SQL, we observe that many UDF operations can be
-lifted to a declarative query-plan style IR for additional optimizations. By applying
-database-style optimizations to UDFs, we can significantly improve improve the performance of UDF-centric analytical query processing.
+Instead of compiling a single static version of a UDF which may be sub-optimal for its input data, we 
+instead choose to compiler multiple specializations for a given UDF and adapt between them at run-time.
+By tailoring the UDF code to the data at run-time, our approach can yield improved performance over static compilation approaches.
 
 ## Building HiPy 
 
