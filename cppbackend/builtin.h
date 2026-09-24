@@ -12,7 +12,9 @@
 #include <unordered_set>
 #include <cctype>
 #include <random>
-#include <regex>
+#define PCRE2_CODE_UNIT_WIDTH 8
+#include <pcre2.h>
+#include <optional>
 
 #include "datastructures.h"
 
@@ -172,6 +174,85 @@ namespace builtin {
         return result;
     }
 
+    // Specialized json.loads: a JSON *array of objects*, each object's
+    // values all strings -- e.g. [{"a": "b"}, {"c": "d"}] -- i.e.
+    // list[dict[str,str]]. Companion to json_loads_list_str and
+    // json_loads_dict_str_str above (same rationale: a static type is
+    // all HiPy can give this without a much larger variant/union-typing
+    // effort), added for jsonparse's `isinstance(data, list)` branch,
+    // where each list element is itself treated as a dict.
+    inline std::shared_ptr<std::vector<std::shared_ptr<std::unordered_map<std::string, std::string>>>>
+    json_loads_list_dict_str_str(const std::string& s) {
+        nlohmann::json parsed;
+        try {
+            parsed = nlohmann::json::parse(s);
+        } catch (const nlohmann::json::parse_error&) {
+            hipy_set_error(ErrorCode::JsonParseError, "json.loads: malformed JSON");
+            return std::make_shared<std::vector<std::shared_ptr<std::unordered_map<std::string, std::string>>>>();
+        }
+        if (!parsed.is_array()) {
+            hipy_set_error(ErrorCode::JsonTypeError, "json.loads: expected a JSON array, got a different JSON type");
+            return std::make_shared<std::vector<std::shared_ptr<std::unordered_map<std::string, std::string>>>>();
+        }
+        auto result = std::make_shared<std::vector<std::shared_ptr<std::unordered_map<std::string, std::string>>>>();
+        result->reserve(parsed.size());
+        for (const auto& element : parsed) {
+            if (!element.is_object()) {
+                hipy_set_error(ErrorCode::JsonTypeError, "json.loads: expected every array element to be a JSON object");
+                return std::make_shared<std::vector<std::shared_ptr<std::unordered_map<std::string, std::string>>>>();
+            }
+            auto obj = std::make_shared<std::unordered_map<std::string, std::string>>();
+            for (auto& [key, value] : element.items()) {
+                if (!value.is_string()) {
+                    hipy_set_error(ErrorCode::JsonTypeError, "json.loads: expected every object value to be a JSON string");
+                    return std::make_shared<std::vector<std::shared_ptr<std::unordered_map<std::string, std::string>>>>();
+                }
+                (*obj)[key] = value.get<std::string>();
+            }
+            result->push_back(obj);
+        }
+        return result;
+    }
+
+    // Specialized json.loads: a JSON array of arrays, each inner array's
+    // elements all strings -- e.g. [["a","1"],["b","2"]] -- i.e.
+    // list[list[str]]. Companion to json_loads_list_str above (same
+    // rationale), added for jaccard's `type(x) == list` branch, where
+    // each outer-array element is itself treated as a nested list.
+    inline std::shared_ptr<std::vector<std::shared_ptr<std::vector<std::string>>>>
+    json_loads_list_list_str(const std::string& s) {
+        nlohmann::json parsed;
+        try {
+            parsed = nlohmann::json::parse(s);
+        } catch (const nlohmann::json::parse_error&) {
+            hipy_set_error(ErrorCode::JsonParseError, "json.loads: malformed JSON");
+            return std::make_shared<std::vector<std::shared_ptr<std::vector<std::string>>>>();
+        }
+        if (!parsed.is_array()) {
+            hipy_set_error(ErrorCode::JsonTypeError, "json.loads: expected a JSON array, got a different JSON type");
+            return std::make_shared<std::vector<std::shared_ptr<std::vector<std::string>>>>();
+        }
+        auto result = std::make_shared<std::vector<std::shared_ptr<std::vector<std::string>>>>();
+        result->reserve(parsed.size());
+        for (const auto& element : parsed) {
+            if (!element.is_array()) {
+                hipy_set_error(ErrorCode::JsonTypeError, "json.loads: expected every array element to be a JSON array");
+                return std::make_shared<std::vector<std::shared_ptr<std::vector<std::string>>>>();
+            }
+            auto inner = std::make_shared<std::vector<std::string>>();
+            inner->reserve(element.size());
+            for (const auto& item : element) {
+                if (!item.is_string()) {
+                    hipy_set_error(ErrorCode::JsonTypeError, "json.loads: expected every inner array element to be a JSON string");
+                    return std::make_shared<std::vector<std::shared_ptr<std::vector<std::string>>>>();
+                }
+                inner->push_back(item.get<std::string>());
+            }
+            result->push_back(inner);
+        }
+        return result;
+    }
+
     namespace string {
         inline std::string strip(const std::string& arg) {
             return std::string(trim(arg));
@@ -245,74 +326,154 @@ namespace builtin {
             return s.size() >= suffix.size() && s.compare(s.size() - suffix.size(), suffix.size(), suffix) == 0;
         }
 
-        // Hardcoded specialization for extractprojectid's
-        // re.findall(r"(?<!\d)[0-9]{6}(?!\d)", s)[0]: finds the first run
-        // of exactly `n` consecutive digits that isn't itself adjacent to
-        // more digits on either side. Implemented directly rather than
-        // through the `re` module because std::regex's ECMAScript grammar
-        // doesn't support lookbehind, which this pattern needs.
-        inline std::string find_isolated_digit_run(const std::string& s, int64_t n) {
-            size_t len = s.size();
-            for (size_t i = 0; i < len; ) {
-                if (!std::isdigit((unsigned char) s[i])) {
-                    i++;
-                    continue;
-                }
-                size_t start = i;
-                while (i < len && std::isdigit((unsigned char) s[i])) i++;
-                size_t run_len = i - start;
-                if ((int64_t) run_len == n) {
-                    return s.substr(start, run_len);
-                }
-                // else: this run (of some other length) is entirely
-                // skipped, same as the lookbehind/lookahead would do --
-                // none of its digits can start a fresh isolated run.
-            }
-            hipy_set_error(ErrorCode::IndexOutOfBounds, "no isolated digit run found");
-            return std::string();
-        }
-
         // ---------------------------------------------------------------
-        // Bounded `re` module support. See hipy/lib/re.py for exactly
-        // what's covered. The regex object passed in is a function-local
-        // `static const std::regex` at the call site (compiled once, on
-        // first use), constructed by the generated code with ECMAScript
-        // (std::regex's default) grammar -- no lookahead/lookbehind.
+        // `re` module support, backed by PCRE2 (a real backtracking regex
+        // engine -- supports lookahead, lookbehind, backreferences, etc.,
+        // unlike std::regex's ECMAScript grammar in this libstdc++ build,
+        // which was used here previously and doesn't support lookbehind).
+        // See hipy/lib/re.py for exactly what's covered API-wise. The
+        // pattern is always a compile-time constant (see hipy/lib/re.py);
+        // the generated code constructs one `static const CompiledPattern`
+        // per call site, compiled once on first execution and reused.
         // ---------------------------------------------------------------
-        inline std::shared_ptr<std::vector<std::string>> re_findall_group1(const std::string& s, const std::regex& re) {
-            std::vector<std::string> result;
-            for (auto it = std::sregex_iterator(s.begin(), s.end(), re); it != std::sregex_iterator(); ++it) {
-                const auto& m = *it;
-                if (m.size() > 1) {
-                    result.push_back(m[1].str());
-                } else {
-                    result.push_back(m[0].str());
+        class CompiledPattern {
+        public:
+            explicit CompiledPattern(const char* pattern) {
+                int errornumber;
+                PCRE2_SIZE erroroffset;
+                code_ = pcre2_compile((PCRE2_SPTR) pattern, PCRE2_ZERO_TERMINATED, 0,
+                                      &errornumber, &erroroffset, nullptr);
+                if (!code_) {
+                    PCRE2_UCHAR buf[256];
+                    pcre2_get_error_message(errornumber, buf, sizeof(buf));
+                    throw std::runtime_error(std::string("regex compile error at offset ") +
+                                             std::to_string(erroroffset) + ": " + (char*) buf +
+                                             " (pattern: " + pattern + ")");
                 }
+                // Best-effort JIT compile; if it fails (e.g. JIT not
+                // supported on this platform) pcre2_match still works
+                // fine via the interpreter, just slower.
+                pcre2_jit_compile(code_, PCRE2_JIT_COMPLETE);
             }
-            return std::make_shared<std::vector<std::string>>(std::move(result));
+            ~CompiledPattern() { pcre2_code_free(code_); }
+            CompiledPattern(const CompiledPattern&) = delete;
+            CompiledPattern& operator=(const CompiledPattern&) = delete;
+
+            pcre2_code* code() const { return code_; }
+
+        private:
+            pcre2_code* code_;
+        };
+
+        namespace detail {
+            // Group 1's [start, end) offsets for the match currently held
+            // in match_data, or std::nullopt if the pattern has no group
+            // 1 or it didn't participate in this match (e.g. inside an
+            // alternation branch that wasn't taken).
+            inline std::optional<std::pair<PCRE2_SIZE, PCRE2_SIZE>> group1_span(pcre2_match_data* match_data) {
+                uint32_t ovec_count = pcre2_get_ovector_count(match_data);
+                PCRE2_SIZE* ovector = pcre2_get_ovector_pointer(match_data);
+                if (ovec_count > 1 && ovector[2] != PCRE2_UNSET) {
+                    return std::make_pair(ovector[2], ovector[3]);
+                }
+                return std::nullopt;
+            }
         }
 
-        inline bool re_test(const std::string& s, const std::regex& re) {
-            return std::regex_search(s, re);
+        inline bool re_test(const std::string& s, const CompiledPattern& pat) {
+            pcre2_match_data* match_data = pcre2_match_data_create_from_pattern(pat.code(), nullptr);
+            int rc = pcre2_match(pat.code(), (PCRE2_SPTR) s.data(), s.size(), 0, 0, match_data, nullptr);
+            pcre2_match_data_free(match_data);
+            return rc > 0;
         }
 
-        inline int64_t re_match_group1_start(const std::string& s, int64_t pos, const std::regex& re) {
+        inline int64_t re_match_group1_start(const std::string& s, int64_t pos, const CompiledPattern& pat) {
             if (pos < 0 || (size_t) pos > s.size()) {
                 return -1;
             }
-            std::smatch m;
-            auto begin = s.cbegin() + pos;
-            if (std::regex_search(begin, s.cend(), m, re, std::regex_constants::match_continuous)) {
-                if (m.size() > 1 && m[1].matched) {
-                    return pos + std::distance(begin, m[1].first);
+            pcre2_match_data* match_data = pcre2_match_data_create_from_pattern(pat.code(), nullptr);
+            // PCRE2_ANCHORED forces the match to begin exactly at `pos`,
+            // matching Python's Pattern.match(text, pos) semantics (as
+            // opposed to search(), which tries every later position too).
+            int rc = pcre2_match(pat.code(), (PCRE2_SPTR) s.data(), s.size(), (PCRE2_SIZE) pos,
+                                 PCRE2_ANCHORED, match_data, nullptr);
+            int64_t result = -1;
+            if (rc > 0) {
+                if (auto span = detail::group1_span(match_data)) {
+                    result = (int64_t) span->first;
                 }
-                return -1;  // matched, but the pattern has no group 1
+                // else: matched, but the pattern has no group 1 (or it
+                // didn't participate) -- same -1 as the old std::regex
+                // version returned in that case.
             }
-            return -1;
+            pcre2_match_data_free(match_data);
+            return result;
         }
 
-        inline std::string re_sub_group1(const std::string& s, const std::regex& re, const std::string& ecma_fmt) {
-            return std::regex_replace(s, re, ecma_fmt);
+        inline std::string re_sub_group1(const std::string& s, const CompiledPattern& pat, const std::string& repl) {
+            // PCRE2_SUBSTITUTE_GLOBAL replaces every match, matching
+            // Python's re.sub default (count=0, i.e. unlimited). PCRE2's
+            // own replacement syntax ($1, ${1}, $$ for a literal '$') is
+            // what hipy/cppbackend/__init__.py's _python_repl_to_ecma
+            // already translates Python's \g<1>/\1 style into (it was
+            // originally written for std::regex_replace's identical
+            // ECMAScript $1 syntax, and PCRE2 uses the same syntax here).
+            //
+            // Starts with a reasonably-sized stack buffer and retries
+            // with a heap buffer sized to fit if PCRE2 reports the output
+            // didn't fit (PCRE2_SUBSTITUTE_OVERFLOW_LENGTH makes it report
+            // the *required* length in that case rather than just
+            // failing), rather than assuming a fixed size is always
+            // enough.
+            PCRE2_UCHAR stackbuf[4096];
+            PCRE2_SIZE outlen = sizeof(stackbuf) / sizeof(PCRE2_UCHAR);
+            uint32_t options = PCRE2_SUBSTITUTE_GLOBAL | PCRE2_SUBSTITUTE_OVERFLOW_LENGTH;
+            int rc = pcre2_substitute(pat.code(), (PCRE2_SPTR) s.data(), s.size(), 0, options,
+                                      nullptr, nullptr, (PCRE2_SPTR) repl.data(), repl.size(),
+                                      stackbuf, &outlen);
+            if (rc == PCRE2_ERROR_NOMEMORY) {
+                std::vector<PCRE2_UCHAR> heapbuf(outlen);
+                rc = pcre2_substitute(pat.code(), (PCRE2_SPTR) s.data(), s.size(), 0, options,
+                                      nullptr, nullptr, (PCRE2_SPTR) repl.data(), repl.size(),
+                                      heapbuf.data(), &outlen);
+                if (rc < 0) {
+                    hipy_set_error(ErrorCode::ValueError, "regex substitution failed");
+                    return std::string();
+                }
+                return std::string((char*) heapbuf.data(), outlen);
+            }
+            if (rc < 0) {
+                hipy_set_error(ErrorCode::ValueError, "regex substitution failed");
+                return std::string();
+            }
+            return std::string((char*) stackbuf, outlen);
+        }
+
+        inline std::shared_ptr<std::vector<std::string>> re_findall_group1(const std::string& s, const CompiledPattern& pat) {
+            // Mirrors Python's re.findall with zero or one capture group:
+            // with one group, yields the captured text per match; with
+            // none, yields the whole match per match. Advances past each
+            // match the same way Python's own findall/finditer do,
+            // including the "step forward by one code unit after a
+            // zero-length match" rule that keeps it from looping forever
+            // on a pattern like `x*`.
+            std::vector<std::string> result;
+            pcre2_match_data* match_data = pcre2_match_data_create_from_pattern(pat.code(), nullptr);
+            PCRE2_SIZE offset = 0;
+            while (offset <= s.size()) {
+                int rc = pcre2_match(pat.code(), (PCRE2_SPTR) s.data(), s.size(), offset, 0, match_data, nullptr);
+                if (rc <= 0) break;
+                PCRE2_SIZE* ovector = pcre2_get_ovector_pointer(match_data);
+                if (auto span = detail::group1_span(match_data)) {
+                    result.push_back(s.substr(span->first, span->second - span->first));
+                } else {
+                    result.push_back(s.substr(ovector[0], ovector[1] - ovector[0]));
+                }
+                PCRE2_SIZE match_end = ovector[1];
+                offset = (match_end == offset) ? match_end + 1 : match_end;
+            }
+            pcre2_match_data_free(match_data);
+            return std::make_shared<std::vector<std::string>>(std::move(result));
         }
 
         inline std::string lower(std::string s) {

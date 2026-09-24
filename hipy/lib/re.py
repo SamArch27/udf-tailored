@@ -11,8 +11,9 @@ hipy.register(sys.modules[__name__])
 
 # Flags exist for source compatibility with real `re` (so `re.UNICODE` etc.
 # type-check when passed to compile()) but aren't wired into anything --
-# std::regex's ECMAScript grammar this is built on doesn't have a direct
-# equivalent for most of them anyway.
+# PCRE2 (cppbackend/builtin.h) isn't configured to use any of them, so a
+# UDF passing one (e.g. re.UNICODE) gets accepted for source fidelity but
+# has no actual effect.
 UNICODE = 0
 IGNORECASE = 1
 DOTALL = 2
@@ -137,3 +138,11 @@ def compile(pattern, flags=None, _context=None):
         case _:
             raise NotImplementedError("re.compile() requires a compile-time constant pattern string")
     return _context.wrap(Pattern(pat_str))
+
+
+@hipy.compiled_function
+def findall(pattern, text):
+    # Module-level shortcut matching real re.findall(pattern, text) --
+    # equivalent to re.compile(pattern).findall(text). Requires the
+    # pattern to be a compile-time constant, same as compile() above.
+    return compile(pattern).findall(text)

@@ -298,6 +298,27 @@ class Context:
     def get_recursive_raw(self, func,module, _action_id=None):
         with self.handle_action(_action_id):
             return self.get_attr(self.get_by_name(sys.modules[module],"module"), func)
+
+    def isa(self, value, cls, _action_id=None):
+        # Backs stage_expr's special-cased handling of `isinstance(x, T)`
+        # in traced source (see hipy/compiler.py) -- kept as a genuine
+        # Context method (like get_by_name, create_list, ...) rather than
+        # a name resolved out of hipy.lib.builtins, because that module
+        # doubles as __builtins__ while tracing: any name defined at its
+        # module level would also shadow the real `isinstance` for its
+        # own internal, non-traced Python code (e.g. DictType.__eq__),
+        # which relies on the implicit real-builtins fallback. Mirrors
+        # intrinsics.isa's own logic (kept there too, since existing
+        # traced code already calls intrinsics.isa(...) directly).
+        with self.handle_action(_action_id):
+            match value, cls:
+                case ValueHolder(value=v), ValueHolder(value=HLCClassValue(cls=cls)):
+                    return self.constant(isinstance(v, cls), 0)
+                case ValueHolder(value=v), ValueHolder(value=TypeValue(type=type)):
+                    return self.constant(v.__hipy_get_type__() == type, 0)
+                case _:
+                    raise RuntimeError(f"Invalid arguments for isinstance: {value}, {cls}")
+
     def get_by_name(self, val, name, _action_id=None):
         with self.handle_action(_action_id):
             match val:
@@ -403,6 +424,14 @@ class Context:
                         return self.wrap(attr_val)
                     case Type():
                         return self.wrap(TypeValue(attr_val))
+                    case bool() | int() | float() | str() | bytes() | None:
+                        # A bare Python constant defined at a registered
+                        # module's top level (e.g. hipy/lib/re.py's
+                        # UNICODE = 0, kept for source compatibility with
+                        # real re.UNICODE etc.) isn't any of the
+                        # HiPy-aware cases above -- wrap it the same way
+                        # a literal in traced source would be.
+                        return self.constant(attr_val)
             if hasattr(val, "__hipy_getattr__") and val.__hipy_getattr__ is not None:
                 try:
                     return self.perform_call(self.get_attr(val_holder, "__hipy_getattr__"),
@@ -1059,7 +1088,33 @@ class Context:
                 return ir.RecordType(
                     [(f"val{i}", val.value.__hipy_get_type__().ir_type()) for i, val in enumerate(vals)])
                         # for x, y in zip(iter_vals, iter_vals_args):
-            read_only_input_ir_types = record_type(read_only_inputs)
+
+            # A read-only-input might be a plain function/closure value
+            # referenced (not assigned) inside the loop body -- e.g. a
+            # nested helper called from within a list comprehension, like
+            # `[porter2(x) for x in words]`. Such a value has no runtime
+            # C++ representation at all: calling it just becomes a direct
+            # C++ call to its own, already-separately-compiled function,
+            # so there's nothing to thread through as data the way a
+            # genuine value (str, int, ...) needs to be -- attempting to
+            # pack it into the read-only-inputs record via ir_type()
+            # fails, since a function value doesn't have one (it's a
+            # compile-time-only reference, not a runtime SSA value).
+            # Split it out here and pass it through unchanged (same
+            # ValueHolder, reused across every call to body below) rather
+            # than through the record-pack/unpack machinery, which is
+            # only for genuine runtime values.
+            def has_runtime_type(val):
+                try:
+                    val.value.__hipy_get_type__().ir_type()
+                    return True
+                except NotImplementedError:
+                    return False
+
+            runtime_indices = [i for i, v in enumerate(read_only_inputs) if has_runtime_type(v)]
+            runtime_read_only_inputs = [read_only_inputs[i] for i in runtime_indices]
+
+            read_only_input_ir_types = record_type(runtime_read_only_inputs)
             iter_val_ir_types = record_type(iter_vals)
 
             func = ir.Function(self.module, f"loop_fn{self.loop_fn_counter}",
@@ -1068,14 +1123,21 @@ class Context:
             self.loop_fn_counter += 1
 
             with self.use_block(func.body):
-                read_only_inputs_args = [
-                    ir.RecordGet(func.body, read_only_inputs[i].value.__hipy_get_type__().ir_type(),
+                runtime_read_only_inputs_args = [
+                    ir.RecordGet(func.body, runtime_read_only_inputs[j].value.__hipy_get_type__().ir_type(),
                                  func.args[0],
-                                 f"val{i}").result for i in
-                    range(len(read_only_inputs))]
-                read_only_inputs_args = [
+                                 f"val{j}").result for j in
+                    range(len(runtime_read_only_inputs))]
+                runtime_read_only_inputs_args = [
                     self.wrap(o.value.__hipy_get_type__().construct(arg, self)) for
-                    o, arg in zip(read_only_inputs, read_only_inputs_args)]
+                    o, arg in zip(runtime_read_only_inputs, runtime_read_only_inputs_args)]
+                # Reassemble in the original read_only_inputs order:
+                # freshly-extracted runtime values where applicable, the
+                # original (compile-time-only) ValueHolder unchanged
+                # everywhere else.
+                read_only_inputs_args = list(read_only_inputs)
+                for j, i in enumerate(runtime_indices):
+                    read_only_inputs_args[i] = runtime_read_only_inputs_args[j]
                 iter_vals_args = [
                     ir.RecordGet(func.body, iter_vals[i].value.__hipy_get_type__().ir_type(), func.args[1],
                                  f"val{i}").result for i in
@@ -1087,7 +1149,7 @@ class Context:
                 iter_arg = self.wrap(iter_type.construct(func.args[2], self))
                 for x, y in zip(iter_vals, iter_vals_args):
                     self.track_same(x, y)
-                for x, y in zip(read_only_inputs, read_only_inputs_args):
+                for x, y in zip(runtime_read_only_inputs, runtime_read_only_inputs_args):
                     self.track_same(x, y)
                 iter_val.value.__track__(iter_arg, self)
                 res_vals=body(*(read_only_inputs_args + iter_vals_args + [iter_arg]), _context=self)
@@ -1096,9 +1158,9 @@ class Context:
                                     {f"val{i}": val.get_ir_value(self) for i, val in enumerate(res_vals)}).result
                 ir.Return(func.body, [res])
 
-            packed_read_only_inputs = ir.MakeRecord(self.block, record_type(read_only_inputs),
-                                                    {f"val{i}": val.get_ir_value(self) for i, val in
-                                                     enumerate(read_only_inputs)}).result
+            packed_read_only_inputs = ir.MakeRecord(self.block, record_type(runtime_read_only_inputs),
+                                                    {f"val{j}": val.get_ir_value(self) for j, val in
+                                                     enumerate(runtime_read_only_inputs)}).result
             packed_iter_vals = ir.MakeRecord(self.block, record_type(iter_vals),
                                              {f"val{i}": val.get_ir_value(self) for i, val in enumerate(iter_vals)}).result
             func_ref = ir.FunctionRef(self.block, func).result

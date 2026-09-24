@@ -1328,7 +1328,7 @@ class dict(Value):
             return default
 
     @hipy.compiled_function
-    def get(self, key, default):
+    def get(self, key, default=None):
         if key in self:
             return self[key]
         else:

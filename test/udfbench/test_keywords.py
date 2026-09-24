@@ -6,13 +6,15 @@ import hipy.lib.re
 import re
 # NOTE: except is unreachable: re.findall()/' '.join() on a str input can't fail here.
 @hipy.compiled_function
-def keywords(input:str):
+def keywords(input:str)->str:
 
-    text_tokens = re.compile(r'([\d.]+\b|\w+)')
+    text_tokens = re.compile(r'([\d.]+\b|\w+)', re.UNICODE)
+
     if input:
         try:
-            res = text_tokens.findall(input)
-            return ' '.join([x for x in res if x != '.'])
+            res=text_tokens.findall(input)
+
+            return ' '.join((x for x in res if x != '.' ))
         except:
             return ''
     else:

@@ -395,24 +395,358 @@ ab
 """, debug=False)
 
 
-# NOTE: no "without except" variant for stem.py. Removing the outer
-# try/except (which is genuinely part of the original algorithm here, not
-# an artificially-added one the way it is in some other udfbench UDFs)
-# exposes a separate, pre-existing limitation, unrelated to today's
-# early-return/null-flag work: the for-loop in `' '.join([porter2(x) for
-# x in list_string])` iterates a genuinely dynamic (non-compile-time-
-# constant) list, and porter2 -- a nested closure referenced but not
-# assigned inside that loop -- gets classified as a "read-only input"
-# that must be threaded through the loop's per-iteration function
-# (hipy/context.py's _for). Computing that input's IR type
-# (val.value.__hipy_get_type__().ir_type()) fails with NotImplementedError
-# for a function/closure value. Oddly, the exact same list comprehension
-# compiles and runs correctly when it sits inside a try block (as it does
-# in stem's own with-except version above) -- something about try/except
-# staging avoids hitting this path, which wasn't tracked down further
-# given time constraints. Since stem's own try/except is part of the
-# algorithm as written upstream, there's no way to meaningfully test a
-# without-except variant here without deviating from "unmodified except
-# for renames" anyway, so it's omitted (see test_addnoise.py for the
-# established precedent of omitting without_except when there's nothing
-# meaningful to test).
+# --- without except: the runtime "no try/except anywhere -> call back
+# into the interpreter" fallback path. Removing the outer try/except
+# (which is genuinely part of the original algorithm here, not an
+# artificially-added one the way it is in some other udfbench UDFs)
+# used to expose a separate, pre-existing compiler limitation: the
+# for-loop in `' '.join([porter2(x) for x in list_string])` iterates a
+# genuinely dynamic (non-compile-time-constant) list, and porter2 -- a
+# nested closure referenced but not assigned inside that loop -- was
+# incorrectly classified as needing a runtime ir_type() to thread it
+# through the generated loop function's read-only-inputs record, which
+# a function/closure value doesn't have. Fixed at the Context._for
+# level (hipy/context.py) by excluding compile-time-only read-only-
+# inputs (like porter2 here) from that record entirely: calling one is
+# just a direct C++ call to its own already-compiled function, nothing
+# to pass as runtime data.
+
+
+def stem_no_except(input:str)->str:
+    
+    def porter2(word):
+        # Copyright (c) 2008 Michael Dirolf (mike at dirolf dot com)
+    
+        # Permission is hereby granted, free of charge, to any person
+        # obtaining a copy of this software and associated documentation
+        # files (the "Software"), to deal in the Software without
+        # restriction, including without limitation the rights to use,
+        # copy, modify, merge, publish, distribute, sublicense, and/or sell
+        # copies of the Software, and to permit persons to whom the
+        # Software is furnished to do so, subject to the following
+        # conditions:
+        
+        # The above copyright notice and this permission notice shall be
+        # included in all copies or substantial portions of the Software.
+        
+        # THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+        # EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+        # OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+        # NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+        # HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+        # WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+        # FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+        # OTHER DEALINGS IN THE SOFTWARE.
+        
+        """An implementation of the Porter2 stemming algorithm.
+        See http://snowball.tartarus.org/algorithms/english/stemmer.html
+
+        Adapted from pyporter2 by Michael Dirolf.
+
+        This algorithm is more correct but (at least in this implementation)
+        several times slower than the original porter algorithm as implemented
+        in whoosh.lang.porter.
+        """
+
+        
+        r_exp = re.compile(r"[^aeiouy]*[aeiouy]+[^aeiouy](\w*)")
+        ewss_exp1 = re.compile(r"^[aeiouy][^aeiouy]$")
+        ewss_exp2 = re.compile(r".*[^aeiouy][aeiouy][^aeiouywxY]$")
+        ccy_exp = re.compile(r"([aeiouy])y")
+        s1a_exp = re.compile(r"[aeiouy].")
+        s1b_exp = re.compile(r"[aeiouy]")
+
+        def get_r1(word):
+            # exceptional forms
+            if word.startswith('gener') or word.startswith('arsen'):
+                return 5
+            if word.startswith('commun'):
+                return 6
+        
+            # normal form
+            pos = r_exp.match_group1_start(word, 0)
+            if pos != -1:
+                return pos
+            return len(word)
+        
+        def get_r2(word):
+            pos = r_exp.match_group1_start(word, get_r1(word))
+            if pos != -1:
+                return pos
+            return len(word)
+        
+        def ends_with_short_syllable(word):
+            if len(word) == 2:
+                if ewss_exp1.test(word):
+                    return True
+            if ewss_exp2.test(word):
+                return True
+            return False
+        
+        def is_short_word(word):
+            if ends_with_short_syllable(word):
+                if get_r1(word) == len(word):
+                    return True
+            return False
+        
+        def remove_initial_apostrophe(word):
+            if word.startswith("'"):
+                return word[1:]
+            return word
+        
+        def capitalize_consonant_ys(word):
+            if word.startswith('y'):
+                word = 'Y' + word[1:]
+            return ccy_exp.sub('\g<1>Y', word)
+        
+        def step_0(word):
+            if word.endswith("'s'"):
+                return word[:-3]
+            if word.endswith("'s"):
+                return word[:-2]
+            if word.endswith("'"):
+                return word[:-1]
+            return word
+        
+        def step_1a(word):
+            if word.endswith('sses'):
+                return word[:-4] + 'ss'
+            if word.endswith('ied') or word.endswith('ies'):
+                if len(word) > 4:
+                    return word[:-3] + 'i'
+                else:
+                    return word[:-3] + 'ie'
+            if word.endswith('us') or word.endswith('ss'):
+                return word
+            if word.endswith('s'):
+                preceding = word[:-1]
+                if s1a_exp.search(preceding):
+                    return preceding
+                return word
+            return word
+
+        doubles = ('bb', 'dd', 'ff', 'gg', 'mm', 'nn', 'pp', 'rr', 'tt')
+        def ends_with_double(word):
+            for double in doubles:
+                if word.endswith(double):
+                    return True
+            return False
+        def step_1b_helper(word):
+            if word.endswith('at') or word.endswith('bl') or word.endswith('iz'):
+                return word + 'e'
+            if ends_with_double(word):
+                return word[:-1]
+            if is_short_word(word):
+                return word + 'e'
+            return word
+        s1b_suffixes = ('ed', 'edly', 'ing', 'ingly')
+
+        def step_1b(word, r1):
+            if word.endswith('eedly'):
+                if len(word) - 5 >= r1:
+                    return word[:-3]
+                return word
+            if word.endswith('eed'):
+                if len(word) - 3 >= r1:
+                    return word[:-1]
+                return word
+        
+            for suffix in s1b_suffixes:
+                if word.endswith(suffix):
+                    preceding = word[:-len(suffix)]
+                    if s1b_exp.search(preceding):
+                        return step_1b_helper(preceding)
+                    return word
+        
+            return word
+        
+        def step_1c(word):
+            if word.endswith('y') or word.endswith('Y'):
+                if word[-2] not in 'aeiouy':
+                    if len(word) > 2:
+                        return word[:-1] + 'i'
+            return word
+
+        def step_2_helper(word, r1, end, repl, prev):
+                if word.endswith(end):
+                    if len(word) - len(end) >= r1:
+                        if prev == []:
+                            return word[:-len(end)] + repl
+                        for p in prev:
+                            if word[:-len(end)].endswith(p):
+                                return word[:-len(end)] + repl
+                    return word
+                return None
+        s2_triples = (('ization', 'ize', []),
+                    ('ational', 'ate', []),
+                    ('fulness', 'ful', []),
+                    ('ousness', 'ous', []),
+                    ('iveness', 'ive', []),
+                    ('tional', 'tion', []),
+                    ('biliti', 'ble', []),
+                    ('lessli', 'less', []),
+                    ('entli', 'ent', []),
+                    ('ation', 'ate', []),
+                    ('alism', 'al', []),
+                    ('aliti', 'al', []),
+                    ('ousli', 'ous', []),
+                    ('iviti', 'ive', []),
+                    ('fulli', 'ful', []),
+                    ('enci', 'ence', []),
+                    ('anci', 'ance', []),
+                    ('abli', 'able', []),
+                    ('izer', 'ize', []),
+                    ('ator', 'ate', []),
+                    ('alli', 'al', []),
+                    ('bli', 'ble', []),
+                    ('ogi', 'og', ['l']),
+                    ('li', '', ['c', 'd', 'e', 'g', 'h', 'k', 'm', 'n', 'r', 't']))
+
+        def step_2(word, r1):
+            for trip in s2_triples:
+                attempt = step_2_helper(word, r1, trip[0], trip[1], trip[2])
+                if attempt:
+                    return attempt
+            return word
+
+        def step_3_helper(word, r1, r2, end, repl, r2_necessary):
+            if word.endswith(end):
+                if len(word) - len(end) >= r1:
+                    if not r2_necessary:
+                        return word[:-len(end)] + repl
+                    else:
+                        if len(word) - len(end) >= r2:
+                            return word[:-len(end)] + repl
+                return word
+            return None
+        s3_triples = (('ational', 'ate', False),
+                    ('tional', 'tion', False),
+                    ('alize', 'al', False),
+                    ('icate', 'ic', False),
+                    ('iciti', 'ic', False),
+                    ('ative', '', True),
+                    ('ical', 'ic', False),
+                    ('ness', '', False),
+                    ('ful', '', False))
+        def step_3(word, r1, r2):
+            for trip in s3_triples:
+                attempt = step_3_helper(word, r1, r2, trip[0], trip[1], trip[2])
+                if attempt:
+                    return attempt
+            return word
+
+        s4_delete_list = ('al', 'ance', 'ence', 'er', 'ic', 'able', 'ible', 'ant', 'ement',
+                        'ment', 'ent', 'ism', 'ate', 'iti', 'ous', 'ive', 'ize')
+
+        def step_4(word, r2):
+            for end in s4_delete_list:
+                if word.endswith(end):
+                    if len(word) - len(end) >= r2:
+                        return word[:-len(end)]
+                    return word
+        
+            if word.endswith('sion') or word.endswith('tion'):
+                if len(word) - 3 >= r2:
+                    return word[:-3]
+        
+            return word
+        
+        def step_5(word, r1, r2):
+            if word.endswith('l'):
+                if len(word) - 1 >= r2 and word[-2] == 'l':
+                    return word[:-1]
+                return word
+        
+            if word.endswith('e'):
+                if len(word) - 1 >= r2:
+                    return word[:-1]
+                if len(word) - 1 >= r1 and not ends_with_short_syllable(word[:-1]):
+                    return word[:-1]
+        
+            return word
+        
+        def normalize_ys(word):
+            return word.replace('Y', 'y')
+        
+        exceptional_forms = {'skis': 'ski',
+                            'skies': 'sky',
+                            'dying': 'die',
+                            'lying': 'lie',
+                            'tying': 'tie',
+                            'idly': 'idl',
+                            'gently': 'gentl',
+                            'ugly': 'ugli',
+                            'early': 'earli',
+                            'only': 'onli',
+                            'singly': 'singl',
+                            'sky': 'sky',
+                            'news': 'news',
+                            'howe': 'howe',
+                            'atlas': 'atlas',
+                            'cosmos': 'cosmos',
+                            'bias': 'bias',
+                            'andes': 'andes'}
+        
+        exceptional_early_exit_post_1a = frozenset(['inning', 'outing', 'canning', 'herring',
+                                                    'earring', 'proceed', 'exceed', 'succeed'])
+        
+
+        def _stem_word(word):
+            if len(word) <= 2:
+                return word
+            word = remove_initial_apostrophe(word)
+
+            # handle some exceptional forms
+            if word in exceptional_forms:
+                return exceptional_forms[word]
+
+            word = capitalize_consonant_ys(word)
+            r1 = get_r1(word)
+            r2 = get_r2(word)
+            word = step_0(word)
+            word = step_1a(word)
+
+            # handle some more exceptional forms
+            if word in exceptional_early_exit_post_1a:
+                return word
+
+            word = step_1b(word, r1)
+            word = step_1c(word)
+            word = step_2(word, r1)
+            word = step_3(word, r1, r2)
+            word = step_4(word, r2)
+            word = step_5(word, r1, r2)
+            word = normalize_ys(word)
+
+            return word
+        return _stem_word(word)
+
+    if input:
+        list_string = input.split()
+
+        return ' '.join([porter2(x) for x in list_string])
+
+
+
+
+compiled_stem_no_except = hipy.compiled_function(stem_no_except)
+
+
+@hipy.compiled_function
+def fn_without_except():
+    print(compiled_stem_no_except(not_constant('running dogs caresses easily relational')))
+
+
+def test_stem_without_except():
+    # fn_without_except's own fallback identity is left at its default
+    # (HiPy replays fn_without_except's own uncompiled body on an
+    # unrecovered error) -- it calls this same no-except function, so if
+    # that raises in plain Python, the compiled+fallback path must fail
+    # the same way. There's nothing in this input that actually raises
+    # (split()/join() on a normal sentence can't fail), so this is really
+    # just a second compile+run correctness check for the no-try/except
+    # code path (mirrors test_addnoise.py's same situation), confirming
+    # stem_no_except runs to completion and agrees with plain Python.
+    hipy.interpreter.check_prints(fn_without_except, """
+run dog caress easili relat
+""", debug=False)

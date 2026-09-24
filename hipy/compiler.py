@@ -163,7 +163,17 @@ def stage_expr(expr, context: StageContext):
                                       context)
 
         case ast.ListComp(elt=elt, generators=[ast.comprehension(target=ast.Name(id=targetname), iter=iter, ifs=ifs)],
-                          lineno=lineno, col_offset=col_offset):
+                          lineno=lineno, col_offset=col_offset) | \
+             ast.GeneratorExp(elt=elt, generators=[ast.comprehension(target=ast.Name(id=targetname), iter=iter, ifs=ifs)],
+                              lineno=lineno, col_offset=col_offset):
+            # A generator expression (`(EXPR for x in y)`) desugars
+            # exactly like a list comprehension here: builds an eager
+            # list rather than a lazy iterator. That's an observable
+            # difference for infinite/side-effecting generators consumed
+            # partially or repeatedly, but not for the actual use case
+            # this exists for (e.g. `Counter(w.lower() for w in words)`,
+            # a generator expression passed as a function's sole
+            # argument and consumed exactly once, immediately, in full).
             def wrap_ifs(ifs, expr):
                 if len(ifs) == 0:
                     return ast.Expr(value=expr, lineno=lineno, col_offset=col_offset)
@@ -257,6 +267,46 @@ def stage_expr(expr, context: StageContext):
                 return stage_context_call("get_by_name",
                                           {"val": expr, "name": ast.Constant(id, lineno=lineno, col_offset=col_offset)},
                                           lineno, col_offset, context)
+        case ast.Compare(left=ast.Call(func=ast.Name(id="type", ctx=ast.Load()), args=[value_expr], keywords=[]),
+                         ops=[ast.Eq()], comparators=[cls_expr],
+                         lineno=lineno, col_offset=col_offset):
+            # `type(x) == T` (the other common idiom for a runtime type
+            # check besides isinstance -- e.g. jaccard.py's `type(x) ==
+            # list`) has the identical problem isinstance(...) does: type
+            # isn't defined in hipy.lib.builtins either, so type(x) would
+            # otherwise resolve to genuine Python's type(), called on a
+            # boxed/traced HiPy value -- never compile-time-foldable.
+            # Treated as equivalent to isinstance(x, T) here (no
+            # subclassing distinctions arise for any of the concrete
+            # types this compiles, so the two checks agree in practice).
+            return stage_context_call("isa",
+                                      {"value": stage_expr(value_expr, context),
+                                       "cls": stage_expr(cls_expr, context)},
+                                      lineno, col_offset, context)
+        case ast.Call(func=ast.Name(id="isinstance", ctx=ast.Load()),
+                      args=[value_expr, cls_expr], keywords=[],
+                      lineno=lineno, col_offset=col_offset):
+            # isinstance isn't defined anywhere in hipy.lib.builtins (see
+            # Context.isa's own docstring for why it can't safely be), so
+            # without this, `isinstance(x, T)` in traced source would
+            # fall through to genuine Python's isinstance, called on a
+            # boxed/traced HiPy value object -- always False, and
+            # resolved as an opaque runtime Python call rather than a
+            # compile-time check, so it could never fold a branch away.
+            # Staged directly via Context.isa instead: a genuine
+            # compile-time check against the value's *static* HiPy type,
+            # letting `if isinstance(data, list): ...` in an unmodified
+            # UDF's own source correctly discard the branch that doesn't
+            # apply once data's concrete type is fixed by tracing (e.g.
+            # jsonparse's dict/list variants). Both arguments are staged
+            # here first (unlike get_by_name-style calls, Context.isa
+            # expects already-wrapped ValueHolders, matching how
+            # intrinsics.isa's existing callers reach it via ordinary
+            # function-call argument staging).
+            return stage_context_call("isa",
+                                      {"value": stage_expr(value_expr, context),
+                                       "cls": stage_expr(cls_expr, context)},
+                                      lineno, col_offset, context)
         case ast.Call(func=func, args=args, keywords=keywords, lineno=lineno, col_offset=col_offset):
 
             # print("keywords", keywords)
@@ -1418,6 +1468,23 @@ def stage_function(func, globals, nested=False, outer_context=None):
             if outer_context and nested:
                 context.available_variables = copy.deepcopy(outer_context.available_variables)
             for arg in args.args:
+                context.available_variables.add(arg.arg)
+            for arg in args.kwonlyargs:
+                # Needed for e.g. try/except staging's __closure__
+                # parameter (see BindFreeVars/ast.Try's case above): a
+                # for/while loop nested inside a try body has its free
+                # variables already rewritten to __closure__[...] by the
+                # time it's staged, so unless __closure__ itself is a
+                # recognized available variable here, the loop's own
+                # VariableAnalyzer pass (read_variables ∩
+                # available_variables) never identifies __closure__ as a
+                # read-only-input, and the generated loop function ends
+                # up with no way to reach it at all -- a silently broken
+                # reference in the generated C++, not a compile-time
+                # error at trace time. Harmless for the later _context
+                # kwonlyarg HiPy appends internally below, since that
+                # happens after this loop runs and _context is never
+                # referenced as an ordinary source-level name anyway.
                 context.available_variables.add(arg.arg)
             # todo: also other names might be available
             num_args = len(args.args)

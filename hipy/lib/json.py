@@ -38,6 +38,33 @@ def loads_dict_str_str(s):
 
 
 @hipy.compiled_function
+def loads_list_dict_str_str(s):
+    """Specialized json.loads for a JSON array of flat string-valued
+    objects, e.g. [{"a": "b"}, {"c": "d"}] -- i.e. list[dict[str,str]].
+    Companion to loads_dict_str_str above, for UDFs (like jsonparse) that
+    need to handle the array-of-objects shape real json.loads can
+    produce. Raises (sets an error) if the JSON is malformed, the
+    top-level value isn't an array, any element isn't an object, or any
+    element's value isn't a string.
+    """
+    return intrinsics.call_builtin("json.loads_list_dict_str_str",
+                                   intrinsics.create_type(list, intrinsics.create_type(dict, str, str)), [s])
+
+
+@hipy.compiled_function
+def loads_list_list_str(s):
+    """Specialized json.loads for a JSON array of arrays of strings, e.g.
+    [["a","1"],["b","2"]] -- i.e. list[list[str]]. Companion to
+    loads_list_str above, for UDFs (like jaccard) that need to handle
+    array elements that are themselves arrays. Raises (sets an error) if
+    the JSON is malformed, the top-level value isn't an array, any
+    element isn't an array, or any inner element isn't a string.
+    """
+    return intrinsics.call_builtin("json.loads_list_list_str",
+                                   intrinsics.create_type(list, intrinsics.create_type(list, str)), [s])
+
+
+@hipy.compiled_function
 def dumps(obj):
     """Specialized compiled json.dumps.
 

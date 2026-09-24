@@ -48,13 +48,16 @@ message(STATUS "PYARROW_LIB_PATH: ${PYARROW_LIB_PATH}")
 
 find_package(pybind11 REQUIRED PATHS ${Pybind11_DIR})
 
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(PCRE2 REQUIRED IMPORTED_TARGET libpcre2-8)
+
 add_executable(standalone standalone.cpp)
 target_include_directories(standalone PRIVATE ${PYARROW_INCLUDE_PATH})
 if(APPLE)
 # Apple's ld has no --no-as-needed; it does not drop unreferenced libs anyway.
-target_link_libraries(standalone PRIVATE pybind11::embed arrow_python arrow arrow_compute)
+target_link_libraries(standalone PRIVATE pybind11::embed arrow_python arrow arrow_compute PkgConfig::PCRE2)
 else()
-target_link_libraries(standalone PRIVATE pybind11::embed arrow_python arrow -Wl,--no-as-needed arrow_compute -Wl,--as-needed)
+target_link_libraries(standalone PRIVATE pybind11::embed arrow_python arrow -Wl,--no-as-needed arrow_compute -Wl,--as-needed PkgConfig::PCRE2)
 endif()
 target_link_directories(standalone PRIVATE ${PYARROW_LIB_PATH})
 

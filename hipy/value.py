@@ -425,6 +425,16 @@ class PythonModule(Value):
             match val:
                 case HLCFunction():
                     return HLCFunctionValue(val)
+                case bool() | int() | float() | str() | bytes() | None:
+                    # A bare Python constant defined at a registered
+                    # module's top level (e.g. hipy/lib/re.py's UNICODE
+                    # = 0, kept for source compatibility with real
+                    # re.UNICODE etc.) -- Context.get_attr's own match
+                    # statement (hipy/context.py) wraps this correctly
+                    # once it gets past this __getattr__ (its own,
+                    # matching case there is what actually does the
+                    # wrapping); this just needs to not raise for it.
+                    return val
                 case _:
                     if inspect.isclass(val) and hasattr(val, "__hipy__"):
                         return HLCClassValue(val)

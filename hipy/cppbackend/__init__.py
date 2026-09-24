@@ -341,7 +341,11 @@ class CPPBackend:
         # first execution of this call site, then reused. The pattern is
         # always a compile-time constant (see hipy/lib/re.py), so this is
         # safe and avoids recompiling the same regex on every call.
-        decl = f'static const std::regex {re_var}(R"HIPYRE({pattern})HIPYRE");\n'
+        # PCRE2-backed (builtin::string::CompiledPattern, cppbackend/builtin.h)
+        # rather than std::regex -- a real backtracking engine, supports
+        # lookahead/lookbehind/backreferences that std::regex's
+        # ECMAScript grammar doesn't (at least in this libstdc++ build).
+        decl = f'static const builtin::string::CompiledPattern {re_var}(R"HIPYRE({pattern})HIPYRE");\n'
         match op.name:
             case "re.findall_group1":
                 return f"{decl}{self.generate_result(op.result)} = builtin::string::re_findall_group1({self.generate_value(op.args[0])}, {re_var});"
@@ -538,6 +542,10 @@ class CPPBackend:
                 return f"{self.generate_result(op.result)} =  builtin::json_loads_list_str({self.generate_value(op.args[0])});"
             case "json.loads_dict_str_str":
                 return f"{self.generate_result(op.result)} =  builtin::json_loads_dict_str_str({self.generate_value(op.args[0])});"
+            case "json.loads_list_dict_str_str":
+                return f"{self.generate_result(op.result)} =  builtin::json_loads_list_dict_str_str({self.generate_value(op.args[0])});"
+            case "json.loads_list_list_str":
+                return f"{self.generate_result(op.result)} =  builtin::json_loads_list_list_str({self.generate_value(op.args[0])});"
             case "json.dumps_list_str":
                 return f"{self.generate_result(op.result)} =  builtin::json_dumps_list_str({self.generate_value(op.args[0])});"        
             case "scalar.string.lower":
