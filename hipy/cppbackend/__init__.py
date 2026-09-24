@@ -175,11 +175,36 @@ class CPPBackend:
                 return f"std::shared_ptr<builtin::tabular::Table>"
             case ir.FunctionRefType(arg_types=arg_types, res_type=res_type, closure_type=closure_type):
                 if closure_type is None:
-                    return f"std::add_pointer<{self.generate_type(res_type)}({', '.join(map(self.generate_type, arg_types))})>::type"
+                    return f"std::add_pointer<{self.generate_type(res_type)}({', '.join(map(self.generate_param_type, arg_types))})>::type"
                 else:
-                    return f"builtin::bound_fn<std::add_pointer<{self.generate_type(res_type)}({', '.join(map(self.generate_type, arg_types))})>::type, {self.generate_type(closure_type)}>"
+                    return f"builtin::bound_fn<std::add_pointer<{self.generate_type(res_type)}({', '.join(map(self.generate_param_type, arg_types))})>::type, {self.generate_type(closure_type)}>"
             case _:
                 raise NotImplementedError(f"Type {t} not implemented")
+
+    def generate_param_type(self, t):
+        # The type to declare a *parameter* with, as opposed to a local
+        # variable or return value (generate_type). For anything whose
+        # storage type is already a std::string or a std::shared_ptr
+        # (list/set/dict/array/column/table), passing it into a function
+        # by value is a pure cost: a string copy, or an atomic refcount
+        # bump+drop, on every call, for a value the callee only ever
+        # reads. Taking it by const reference instead is free for the
+        # caller (an lvalue binds to a reference with no copy) and safe:
+        # every generated call is synchronous and nested, so the
+        # argument always outlives the callee's use of it.
+        #
+        # Scalars, bools, and py::object are cheap enough by value that
+        # a reference wouldn't save anything (and for py::object, taking
+        # a reference would just add an indirection to a refcounted
+        # handle that's already cheap to copy). Records (std::tuple) are
+        # left by value too for now -- unlike the shared_ptr types their
+        # cost scales with member count/size, so blanket-reffing them
+        # deserves its own look rather than being folded in here.
+        match t:
+            case ir.StringType() | ir.ListType() | ir.SetType() | ir.DictType() | ir.ArrayType() | ir.ColumnType() | ir.TableType():
+                return f"const {self.generate_type(t)}&"
+            case _:
+                return self.generate_type(t)
 
     def generate_value(self, val: ir.SSAValue):
         return f"val_{val.id}"
@@ -1198,7 +1223,7 @@ class CPPBackend:
     """)
 
         def generate_args():
-            return ", ".join(map(lambda arg: f"{self.generate_type(arg.type)} val_{arg.id}", func.args))
+            return ", ".join(map(lambda arg: f"{self.generate_param_type(arg.type)} val_{arg.id}", func.args))
 
         return template.render(ret_type=self.generate_type(func.res_type), fn_name=func.name, fn_args=generate_args(),
                                fn_ops=textwrap.indent(
@@ -1211,7 +1236,7 @@ class CPPBackend:
     """)
 
         def generate_args():
-            return ", ".join(map(lambda arg: f"{self.generate_type(arg.type)} val_{arg.id}", func.args))
+            return ", ".join(map(lambda arg: f"{self.generate_param_type(arg.type)} val_{arg.id}", func.args))
 
         return template.render(ret_type=self.generate_type(func.res_type), fn_name=func.name, fn_args=generate_args())
 
