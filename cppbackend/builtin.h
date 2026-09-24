@@ -15,6 +15,9 @@
 #define PCRE2_CODE_UNIT_WIDTH 8
 #include <pcre2.h>
 #include <optional>
+#include <charconv>
+#include <cmath>
+#include <cstdlib>
 
 #include "datastructures.h"
 
@@ -45,53 +48,79 @@ namespace builtin {
         std::cout << arg << std::endl;
     }
 
-    // ---------------------------------------------------------------
-    // Boxing helpers used by the top-level entry function's Python
-    // fallback: if a compiled UDF hits an error with no enclosing
-    // try/except, we box its original arguments back to py::object and
-    // re-run the uncompiled Python function instead of returning
-    // garbage. Only argument/return types covered here can use the
-    // fallback (see CPPBackend.can_box_type/can_unbox_type on the
-    // Python side) - currently scalars, strings, py::object itself, and
-    // lists/dicts of any of those, recursively. Arrays, tables/columns
-    // and records aren't covered yet.
-    // ---------------------------------------------------------------
-    inline py::object to_py(int64_t v) { return py::int_(v); }
-    inline py::object to_py(int32_t v) { return py::int_(v); }
-    inline py::object to_py(int16_t v) { return py::int_(v); }
-    inline py::object to_py(int8_t v) { return py::int_(v); }
-    inline py::object to_py(bool v) { return py::bool_(v); }
-    inline py::object to_py(float v) { return py::float_(v); }
-    inline py::object to_py(double v) { return py::float_(v); }
-    inline py::object to_py(const std::string& v) { return py::str(v); }
-    inline py::object to_py(const py::object& v) { return v; }
-
-    template<class T>
-    inline py::object to_py(const std::shared_ptr<std::vector<T>>& v) {
-        py::list l;
-        for (const auto& el : *v) {
-            l.append(to_py(el));
-        }
-        return l;
-    }
-
-    template<class K, class V>
-    inline py::object to_py(const std::shared_ptr<std::unordered_map<K, V>>& v) {
-        py::dict d;
-        for (const auto& kv : *v) {
-            d[to_py(kv.first)] = to_py(kv.second);
-        }
-        return d;
-    }
-
+    // Formats a float the way CPython's repr()/str() does: the shortest
+    // decimal digit string that round-trips back to the same double,
+    // rendered in fixed notation when the decimal point falls in [-3, 16]
+    // (Python's own threshold -- see format_float_short in
+    // Python/pystrtod.c) and in scientific notation ("d.ddde+XX", exponent
+    // always signed and at least 2 digits) otherwise. This replaces an
+    // earlier version that always printed a fixed 6 decimal places, which
+    // silently truncated precision (e.g. 10.0/1.09 printed as "9.174312"
+    // instead of Python's "9.174311926605505").
     template<class X>
     inline std::string float_to_string(X arg) {
-        std::stringstream ss;
-        ss << std::fixed << std::setprecision(6) << arg;
-        auto result = ss.str();
-        result.erase(result.find_last_not_of('0') + 1, std::string::npos);
-        if (result.back() == '.') {
-            result.push_back('0');
+        double val = static_cast<double>(arg);
+        if (std::isnan(val)) {
+            return "nan";
+        }
+        if (std::isinf(val)) {
+            return val < 0 ? "-inf" : "inf";
+        }
+        bool negative = std::signbit(val);
+        double mag = negative ? -val : val;
+        if (mag == 0.0) {
+            return negative ? "-0.0" : "0.0";
+        }
+
+        char buf[64];
+        auto conv = std::to_chars(buf, buf + sizeof(buf), mag, std::chars_format::scientific);
+        std::string sci(buf, conv.ptr);
+
+        size_t epos = sci.find('e');
+        std::string mantissa = sci.substr(0, epos);
+        int exp = std::atoi(sci.c_str() + epos + 1);
+
+        std::string digits;
+        digits.reserve(mantissa.size());
+        for (char c : mantissa) {
+            if (c != '.') {
+                digits.push_back(c);
+            }
+        }
+        int n = static_cast<int>(digits.size());
+        // value == 0.<digits> * 10^decpt
+        int decpt = exp + 1;
+
+        std::string result;
+        bool use_exp = (decpt <= -4) || (decpt > 16);
+        if (!use_exp) {
+            if (decpt <= 0) {
+                result = "0.";
+                result.append(static_cast<size_t>(-decpt), '0');
+                result += digits;
+            } else if (decpt >= n) {
+                result = digits;
+                result.append(static_cast<size_t>(decpt - n), '0');
+                result += ".0";
+            } else {
+                result = digits.substr(0, decpt) + "." + digits.substr(decpt);
+            }
+        } else {
+            result = digits.substr(0, 1);
+            if (n > 1) {
+                result += "." + digits.substr(1);
+            }
+            int e = decpt - 1;
+            result += "e";
+            result += (e >= 0 ? "+" : "-");
+            std::string estr = std::to_string(std::abs(e));
+            if (estr.size() < 2) {
+                estr = "0" + estr;
+            }
+            result += estr;
+        }
+        if (negative) {
+            result = "-" + result;
         }
         return result;
     }
@@ -107,27 +136,23 @@ namespace builtin {
     }
 
     inline std::shared_ptr<std::vector<std::string>> json_loads_list_str(const std::string& s) {
-        // nlohmann::json::parse throws internally; that's a third-party API
-        // we can't change, so we contain it right here with a local
-        // try/catch and translate it into our own sticky error code. No
-        // exception ever escapes this function.
+        // nlohmann::json::parse throws its own exception type internally;
+        // caught here and re-thrown as our own HipyError so every HiPy
+        // failure -- JSON-related or not -- is the same exception type.
         nlohmann::json parsed;
         try {
             parsed = nlohmann::json::parse(s);
         } catch (const nlohmann::json::parse_error&) {
-            hipy_set_error(ErrorCode::JsonParseError, "json.loads: malformed JSON");
-            return std::make_shared<std::vector<std::string>>();
+            throw HipyError("json.loads: malformed JSON");
         }
         if (!parsed.is_array()) {
-            hipy_set_error(ErrorCode::JsonTypeError, "json.loads: expected a JSON array, got a different JSON type");
-            return std::make_shared<std::vector<std::string>>();
+            throw HipyError("json.loads: expected a JSON array, got a different JSON type");
         }
         auto result = std::make_shared<std::vector<std::string>>();
         result->reserve(parsed.size());
         for (const auto& element : parsed) {
             if (!element.is_string()) {
-                hipy_set_error(ErrorCode::JsonTypeError, "json.loads: expected every array element to be a JSON string");
-                return std::make_shared<std::vector<std::string>>();
+                throw HipyError("json.loads: expected every array element to be a JSON string");
             }
             result->push_back(element.get<std::string>());
         }
@@ -136,13 +161,26 @@ namespace builtin {
 
     // Specialized json.dumps: takes list[str] and serializes it to a JSON
     // array string, with standard JSON string escaping (quotes, backslashes,
-    // control characters, etc.) handled by nlohmann::json.
+    // control characters, etc.) handled by nlohmann::json for each element.
+    //
+    // nlohmann::json's own dump() is fully compact ("[\"a\",\"b\"]"), but
+    // Python's json.dumps default separators are (", ", ": ") -- i.e. a
+    // space after every comma (and colon, for objects) even without
+    // indent=. To match CPython's actual output byte-for-byte, this joins
+    // the per-element dumps with ", " by hand rather than calling dump()
+    // on the whole array.
     inline std::string json_dumps_list_str(const std::shared_ptr<std::vector<std::string>>& list) {
-        nlohmann::json arr = nlohmann::json::array();
+        std::string result = "[";
+        bool first = true;
         for (const auto& s : *list) {
-            arr.push_back(s);
+            if (!first) {
+                result += ", ";
+            }
+            first = false;
+            result += nlohmann::json(s).dump();
         }
-        return arr.dump();
+        result += "]";
+        return result;
     }
 
     // Specialized json.loads: like json_loads_list_str above, but for a
@@ -156,18 +194,15 @@ namespace builtin {
         try {
             parsed = nlohmann::json::parse(s);
         } catch (const nlohmann::json::parse_error&) {
-            hipy_set_error(ErrorCode::JsonParseError, "json.loads: malformed JSON");
-            return std::make_shared<std::unordered_map<std::string, std::string>>();
+            throw HipyError("json.loads: malformed JSON");
         }
         if (!parsed.is_object()) {
-            hipy_set_error(ErrorCode::JsonTypeError, "json.loads: expected a JSON object, got a different JSON type");
-            return std::make_shared<std::unordered_map<std::string, std::string>>();
+            throw HipyError("json.loads: expected a JSON object, got a different JSON type");
         }
         auto result = std::make_shared<std::unordered_map<std::string, std::string>>();
         for (auto& [key, value] : parsed.items()) {
             if (!value.is_string()) {
-                hipy_set_error(ErrorCode::JsonTypeError, "json.loads: expected every object value to be a JSON string");
-                return std::make_shared<std::unordered_map<std::string, std::string>>();
+                throw HipyError("json.loads: expected every object value to be a JSON string");
             }
             (*result)[key] = value.get<std::string>();
         }
@@ -187,25 +222,21 @@ namespace builtin {
         try {
             parsed = nlohmann::json::parse(s);
         } catch (const nlohmann::json::parse_error&) {
-            hipy_set_error(ErrorCode::JsonParseError, "json.loads: malformed JSON");
-            return std::make_shared<std::vector<std::shared_ptr<std::unordered_map<std::string, std::string>>>>();
+            throw HipyError("json.loads: malformed JSON");
         }
         if (!parsed.is_array()) {
-            hipy_set_error(ErrorCode::JsonTypeError, "json.loads: expected a JSON array, got a different JSON type");
-            return std::make_shared<std::vector<std::shared_ptr<std::unordered_map<std::string, std::string>>>>();
+            throw HipyError("json.loads: expected a JSON array, got a different JSON type");
         }
         auto result = std::make_shared<std::vector<std::shared_ptr<std::unordered_map<std::string, std::string>>>>();
         result->reserve(parsed.size());
         for (const auto& element : parsed) {
             if (!element.is_object()) {
-                hipy_set_error(ErrorCode::JsonTypeError, "json.loads: expected every array element to be a JSON object");
-                return std::make_shared<std::vector<std::shared_ptr<std::unordered_map<std::string, std::string>>>>();
+                throw HipyError("json.loads: expected every array element to be a JSON object");
             }
             auto obj = std::make_shared<std::unordered_map<std::string, std::string>>();
             for (auto& [key, value] : element.items()) {
                 if (!value.is_string()) {
-                    hipy_set_error(ErrorCode::JsonTypeError, "json.loads: expected every object value to be a JSON string");
-                    return std::make_shared<std::vector<std::shared_ptr<std::unordered_map<std::string, std::string>>>>();
+                    throw HipyError("json.loads: expected every object value to be a JSON string");
                 }
                 (*obj)[key] = value.get<std::string>();
             }
@@ -225,26 +256,22 @@ namespace builtin {
         try {
             parsed = nlohmann::json::parse(s);
         } catch (const nlohmann::json::parse_error&) {
-            hipy_set_error(ErrorCode::JsonParseError, "json.loads: malformed JSON");
-            return std::make_shared<std::vector<std::shared_ptr<std::vector<std::string>>>>();
+            throw HipyError("json.loads: malformed JSON");
         }
         if (!parsed.is_array()) {
-            hipy_set_error(ErrorCode::JsonTypeError, "json.loads: expected a JSON array, got a different JSON type");
-            return std::make_shared<std::vector<std::shared_ptr<std::vector<std::string>>>>();
+            throw HipyError("json.loads: expected a JSON array, got a different JSON type");
         }
         auto result = std::make_shared<std::vector<std::shared_ptr<std::vector<std::string>>>>();
         result->reserve(parsed.size());
         for (const auto& element : parsed) {
             if (!element.is_array()) {
-                hipy_set_error(ErrorCode::JsonTypeError, "json.loads: expected every array element to be a JSON array");
-                return std::make_shared<std::vector<std::shared_ptr<std::vector<std::string>>>>();
+                throw HipyError("json.loads: expected every array element to be a JSON array");
             }
             auto inner = std::make_shared<std::vector<std::string>>();
             inner->reserve(element.size());
             for (const auto& item : element) {
                 if (!item.is_string()) {
-                    hipy_set_error(ErrorCode::JsonTypeError, "json.loads: expected every inner array element to be a JSON string");
-                    return std::make_shared<std::vector<std::shared_ptr<std::vector<std::string>>>>();
+                    throw HipyError("json.loads: expected every inner array element to be a JSON string");
                 }
                 inner->push_back(item.get<std::string>());
             }
@@ -437,14 +464,12 @@ namespace builtin {
                                       nullptr, nullptr, (PCRE2_SPTR) repl.data(), repl.size(),
                                       heapbuf.data(), &outlen);
                 if (rc < 0) {
-                    hipy_set_error(ErrorCode::ValueError, "regex substitution failed");
-                    return std::string();
+                    throw HipyError("regex substitution failed");
                 }
                 return std::string((char*) heapbuf.data(), outlen);
             }
             if (rc < 0) {
-                hipy_set_error(ErrorCode::ValueError, "regex substitution failed");
-                return std::string();
+                throw HipyError("regex substitution failed");
             }
             return std::string((char*) stackbuf, outlen);
         }
@@ -497,8 +522,7 @@ namespace builtin {
 
         inline std::string at(const std::string& s, int64_t pos) {
             if (pos < 0 || static_cast<size_t>(pos) >= s.size()) {
-                hipy_set_error(ErrorCode::IndexOutOfBounds, "string index out of range");
-                return std::string();
+                throw HipyError("string index out of range");
             }
             return std::string(1, s[static_cast<size_t>(pos)]);
         }
@@ -506,22 +530,20 @@ namespace builtin {
         // Replaces the inline `std::stoll` previously emitted directly by
         // the code generator for "scalar.int.from_string". std::stoll
         // throws std::invalid_argument / std::out_of_range internally;
-        // contained here with a local try/catch so nothing escapes.
+        // caught here and re-thrown as HipyError so callers only ever see
+        // HiPy's own exception type.
         inline int64_t int_from_string(const std::string& s) {
             try {
                 size_t consumed = 0;
                 int64_t v = std::stoll(s, &consumed);
                 if (consumed != s.size()) {
-                    hipy_set_error(ErrorCode::ValueError, "invalid literal for int(): '" + s + "'");
-                    return 0;
+                    throw HipyError("invalid literal for int(): '" + s + "'");
                 }
                 return v;
             } catch (const std::invalid_argument&) {
-                hipy_set_error(ErrorCode::ValueError, "invalid literal for int(): '" + s + "'");
-                return 0;
+                throw HipyError("invalid literal for int(): '" + s + "'");
             } catch (const std::out_of_range&) {
-                hipy_set_error(ErrorCode::ValueError, "int() literal out of range: '" + s + "'");
-                return 0;
+                throw HipyError("int() literal out of range: '" + s + "'");
             }
         }
 

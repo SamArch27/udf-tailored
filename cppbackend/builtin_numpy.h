@@ -28,17 +28,13 @@ namespace builtin {
     void dimensions_from_nested_list_helper(const T& list, size_t pos, std::array<int64_t, D>& dimensions) {
         if (dimensions[pos] >= 0) {
             if (dimensions[pos] != (int64_t) list.size()) {
-                hipy_set_error(ErrorCode::ShapeError, "Inconsistent shape");
-                return;
+                throw HipyError("Inconsistent shape");
             }
         }
         dimensions[pos] = list.size();
         for (const auto& v : list) {
             if (pos + 1 < D) {
                 dimensions_from_nested_list(v, pos + 1, dimensions);
-                if (hipy_has_error()) {
-                    return; // propagate without unwinding
-                }
             }
         }
     }

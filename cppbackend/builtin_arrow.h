@@ -90,8 +90,7 @@ namespace builtin::tabular {
                 }
                 chunk_offset += array->length();
             }
-            hipy_set_error(ErrorCode::IndexOutOfBounds, "Index out of bounds");
-            return typename AccessorT::element_type{};
+            throw HipyError("Index out of bounds");
         }
     };
 

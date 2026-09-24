@@ -30,9 +30,9 @@ def fn_with_except():
 
 def test_converttoeuro_with_except():
     hipy.interpreter.check_prints(fn_with_except, """
-9.174312
+9.174311926605505
 0.0
-9.174312
+9.174311926605505
 0.0
 """, debug=False)
 

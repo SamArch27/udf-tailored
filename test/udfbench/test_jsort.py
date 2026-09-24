@@ -23,9 +23,9 @@ def fn_with_except():
 
 def test_jsort_with_except():
     hipy.interpreter.check_prints(fn_with_except, """
-["a","b","c"]
+["a", "b", "c"]
 []
-["a","b","c"]
+["a", "b", "c"]
 []
 """, debug=False)
 

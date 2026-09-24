@@ -1572,10 +1572,6 @@ def compile_function(hlc_function, arg_types, kw_types, module, fallback, debug)
     compiled_fn= hlc_function.get_compiled_fn()
     base_module=hlc_function.pyfunc.__module__
     mangled_func_name = compiled_fn.__name__  # todo: mangle_func_name(fn_node.name, [arg_types[n] for n in arg_order]) + "_".join(arg_order)
-    # Record how to reach the original, uncompiled Python function for
-    # this entry point, so the C++ backend can wire up a runtime fallback
-    # (re-run interpreted) for errors that escape every try/except.
-    module.entry_fn_pyinfo[mangled_func_name] = (hlc_function.pyfunc.__module__, hlc_function.get_fallback_name())
     # todo: check if function already exists
     # todo: real function signature
     problematic = []

@@ -48,4 +48,8 @@ def fn_crime_index():
 
 
 def test_crime_index():
-    check_prints(fn_crime_index, """0.05""")
+    # 0.049999999999999996, not the mathematically "clean" 0.05: ten
+    # 0.005 values summed left-to-right in binary floating point, matching
+    # what pandas'/numpy's own Series.sum() actually produce for this
+    # input (verified directly against pandas, not assumed).
+    check_prints(fn_crime_index, """0.049999999999999996""")

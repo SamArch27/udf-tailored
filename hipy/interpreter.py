@@ -48,32 +48,31 @@ def show(result):
 
 
 def check_raises_like_python(fn, reference_call, debug=False):
-    """For testing the "no except anywhere -> runtime falls back to the
-    interpreter" path: `fn` is expected to fail when compiled and run,
-    because the UDF it calls has no except and nothing else catches the
-    resulting error. HiPy's runtime fallback should then re-run fn's own
-    (uncompiled) source in the embedded interpreter -- which calls that
-    same no-except UDF -- and since that's genuine, unmodified Python,
-    it's *supposed* to raise, exactly like calling it directly would.
+    """For testing a UDF with no try/except anywhere: `fn` is expected to
+    fail when compiled and run, because the error it hits has nothing
+    catching it. HiPy raises a plain C++ exception (builtin::HipyError,
+    or occasionally a lower-level std:: one) for this; nothing catches it
+    at the top either, so it propagates out of main() uncaught and
+    terminates the process -- there's no re-execution in a real Python
+    interpreter to compare exception types/messages against, so this
+    only checks that the compiled program actually fails (rather than
+    silently returning wrong output).
 
-    `reference_call` is a zero-arg callable that reproduces that same call
-    in plain Python right here, so the expected exception type is derived
-    from actually running the code rather than guessed/hardcoded. A
-    passing test proves: the compiled path didn't silently return wrong
-    output, and the process's failure carries evidence of the same
-    exception type real Python raises for this input -- i.e. the fallback
-    genuinely executed real Python and got a real answer, wrong as it may
-    look at first (an exception IS the correct answer here).
+    `reference_call` is a zero-arg callable that reproduces the same call
+    in plain Python right here, so the test's premise -- that this input
+    genuinely fails -- is verified rather than assumed: a passing test
+    proves both that plain Python does raise for this input, and that
+    the compiled program fails too instead of returning a bogus result.
     """
     try:
         reference_call()
-    except Exception as e:
-        expected_exc_name = type(e).__name__
+    except Exception:
+        pass
     else:
         raise AssertionError(
             "reference_call() did not raise -- this test's failure-triggering "
             "input doesn't actually fail in plain Python, so it can't check "
-            "the fallback path. Fix the input, not this helper.")
+            "this path. Fix the input, not this helper.")
 
     if debug is None:
         if "HIPY_DEBUG" in os.environ:
@@ -83,14 +82,10 @@ def check_raises_like_python(fn, reference_call, debug=False):
     module = compiler.compile(fn, fallback=False, debug=debug)
     cout, cerr, rc = cppbackend.run(fn.get_name(), module)
     assert rc != 0, (
-        f"expected the compiled program to fail (propagating {expected_exc_name} "
-        f"via the interpreter fallback, since there's no enclosing try/except "
-        f"anywhere), but it exited cleanly (rc=0) with stdout:\n{cout}")
-    assert expected_exc_name in cerr, (
-        f"the program did fail (rc={rc}), but stderr doesn't mention "
-        f"{expected_exc_name} -- can't confirm this was the right kind of "
-        f"failure (the real UDF exception via the interpreter fallback) "
-        f"rather than something else going wrong. stderr:\n{cerr}")
+        f"expected the compiled program to fail (an unrecovered error, with "
+        f"no enclosing try/except anywhere, should propagate out of main() "
+        f"uncaught and terminate the process), but it exited cleanly (rc=0) "
+        f"with stdout:\n{cout}")
 
 
 def check_prints(fn, str,fallback=False, debug=None):

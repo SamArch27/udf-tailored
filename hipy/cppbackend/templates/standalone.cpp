@@ -2,9 +2,8 @@
 #define ARROW_ENABLED {{arrow_enabled}}
 #define NUMPY_ENABLED {{numpy_enabled}}
 // pybind11 is always included ahead of builtin.h (regardless of PY_ENABLED)
-// so that builtin::to_py()/the python-fallback machinery can reference
-// py::object unconditionally; the fallback path is how HiPy recovers when
-// a compiled UDF hits an error with no enclosing try/except.
+// since builtin.h and its callers may reference py::object unconditionally
+// (PythonCall/PyGetAttr ops, opaque-object interop, etc.).
 #include<pybind11/embed.h>
 namespace py = pybind11;
 #include "builtin.h"
