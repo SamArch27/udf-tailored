@@ -135,7 +135,7 @@ namespace builtin {
         return dist(hipy_rng);
     }
 
-    inline builtin::fast_ptr<std::vector<std::string>> json_loads_list_str(const std::string& s) {
+    inline builtin::ref_ptr<std::vector<std::string>> json_loads_list_str(const std::string& s) {
         // nlohmann::json::parse throws its own exception type internally;
         // caught here and re-thrown as our own HipyError so every HiPy
         // failure -- JSON-related or not -- is the same exception type.
@@ -169,7 +169,7 @@ namespace builtin {
     // indent=. To match CPython's actual output byte-for-byte, this joins
     // the per-element dumps with ", " by hand rather than calling dump()
     // on the whole array.
-    inline std::string json_dumps_list_str(const builtin::fast_ptr<std::vector<std::string>>& list) {
+    inline std::string json_dumps_list_str(const builtin::ref_ptr<std::vector<std::string>>& list) {
         std::string result = "[";
         bool first = true;
         for (const auto& s : *list) {
@@ -203,7 +203,7 @@ namespace builtin {
     // static dict[str,str] type is all HiPy can give this without a much
     // larger variant/union-typing effort, so this rejects (sets an error)
     // anything that isn't shaped that way, same as the list[str] version.
-    inline builtin::fast_ptr<std::unordered_map<std::string, std::string>> json_loads_dict_str_str(const std::string& s) {
+    inline builtin::ref_ptr<std::unordered_map<std::string, std::string>> json_loads_dict_str_str(const std::string& s) {
         nlohmann::json parsed;
         try {
             parsed = nlohmann::json::parse(s);
@@ -230,7 +230,7 @@ namespace builtin {
     // all HiPy can give this without a much larger variant/union-typing
     // effort), added for jsonparse's `isinstance(data, list)` branch,
     // where each list element is itself treated as a dict.
-    inline builtin::fast_ptr<std::vector<builtin::fast_ptr<std::unordered_map<std::string, std::string>>>>
+    inline builtin::ref_ptr<std::vector<builtin::ref_ptr<std::unordered_map<std::string, std::string>>>>
     json_loads_list_dict_str_str(const std::string& s) {
         nlohmann::json parsed;
         try {
@@ -241,7 +241,7 @@ namespace builtin {
         if (!parsed.is_array()) {
             throw HipyError("json.loads: expected a JSON array, got a different JSON type");
         }
-        auto result = builtin::make_fast<std::vector<builtin::fast_ptr<std::unordered_map<std::string, std::string>>>>();
+        auto result = builtin::make_fast<std::vector<builtin::ref_ptr<std::unordered_map<std::string, std::string>>>>();
         result->reserve(parsed.size());
         for (const auto& element : parsed) {
             if (!element.is_object()) {
@@ -264,7 +264,7 @@ namespace builtin {
     // list[list[str]]. Companion to json_loads_list_str above (same
     // rationale), added for jaccard's `type(x) == list` branch, where
     // each outer-array element is itself treated as a nested list.
-    inline builtin::fast_ptr<std::vector<builtin::fast_ptr<std::vector<std::string>>>>
+    inline builtin::ref_ptr<std::vector<builtin::ref_ptr<std::vector<std::string>>>>
     json_loads_list_list_str(const std::string& s) {
         nlohmann::json parsed;
         try {
@@ -275,7 +275,7 @@ namespace builtin {
         if (!parsed.is_array()) {
             throw HipyError("json.loads: expected a JSON array, got a different JSON type");
         }
-        auto result = builtin::make_fast<std::vector<builtin::fast_ptr<std::vector<std::string>>>>();
+        auto result = builtin::make_fast<std::vector<builtin::ref_ptr<std::vector<std::string>>>>();
         result->reserve(parsed.size());
         for (const auto& element : parsed) {
             if (!element.is_array()) {
@@ -303,7 +303,7 @@ namespace builtin {
         }
 
 
-        inline builtin::fast_ptr<std::vector<std::string>> split(const std::string& s, const std::string& pattern,int64_t maxsplit) {
+        inline builtin::ref_ptr<std::vector<std::string>> split(const std::string& s, const std::string& pattern,int64_t maxsplit) {
             std::vector<std::string> result;
             size_t pos = 0;
             while (pos != std::string::npos) {
@@ -325,7 +325,7 @@ namespace builtin {
         // Mirrors Python's str.split() with no separator: split on runs of
         // whitespace, discarding leading/trailing whitespace and producing
         // no empty tokens (unlike split(' ', ...), which does).
-        inline builtin::fast_ptr<std::vector<std::string>> split_whitespace(const std::string& s, int64_t maxsplit) {
+        inline builtin::ref_ptr<std::vector<std::string>> split_whitespace(const std::string& s, int64_t maxsplit) {
             std::vector<std::string> result;
             size_t pos = 0;
             size_t n = s.size();
@@ -488,7 +488,7 @@ namespace builtin {
             return std::string((char*) stackbuf, outlen);
         }
 
-        inline builtin::fast_ptr<std::vector<std::string>> re_findall_group1(const std::string& s, const CompiledPattern& pat) {
+        inline builtin::ref_ptr<std::vector<std::string>> re_findall_group1(const std::string& s, const CompiledPattern& pat) {
             // Mirrors Python's re.findall with zero or one capture group:
             // with one group, yields the captured text per match; with
             // none, yields the whole match per match. Advances past each
@@ -592,7 +592,7 @@ namespace builtin {
             return output;
         }
     }
-    builtin::fast_ptr<std::vector<std::string>> read_file_to_lines(const std::string& filename) {
+    builtin::ref_ptr<std::vector<std::string>> read_file_to_lines(const std::string& filename) {
         // Open the file
         std::ifstream file(filename);
 

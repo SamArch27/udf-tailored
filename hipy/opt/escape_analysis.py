@@ -190,6 +190,74 @@ def _is_safe(value: ir.SSAValue, idx: _ModuleIndex, seen: Set[ir.SSAValue]) -> b
     return True
 
 
+def _mark_unboxed(value: ir.SSAValue):
+    # `value.type` is whichever ListType/DictType/SetType *instance*
+    # tracing happened to construct for this particular occurrence --
+    # HiPy's tracer calls a HiPy-level type's .ir_type() fresh at every
+    # site that needs an ir.Type (see hipy/context.py's `record_type`
+    # helper inside Context._for), so the read-only-input record's field
+    # type, the loop function's parameter type, and the RecordGet that
+    # reads the field back out are each their *own*, separately
+    # constructed (if structurally identical) type object -- never the
+    # same Python object as `value.type` itself. There is therefore
+    # nothing to gain from trying to share one mutated object across
+    # sites: _apply_unboxing instead mutates every site's own type object
+    # in place, one at a time, as it walks the exact same chain
+    # find_unboxing_candidates already proved safe.
+    value.type.boxed = False
+
+
+def _apply_unboxing(value: ir.SSAValue, idx: _ModuleIndex, seen: Set[ir.SSAValue]):
+    """Mirrors _is_safe's traversal exactly, but mutates `.boxed = False`
+    on every type occurrence it walks through instead of just checking
+    safety. Must only be called on a `value` _is_safe has already
+    returned True for -- it does not re-verify anything itself."""
+    seen = seen | {value}
+    _mark_unboxed(value)
+    for op in idx.uses_by_value.get(value, []):
+        if isinstance(op, ir.MakeRecord):
+            val_key = next((m for m, v in op.values.items() if v == value), None)
+            for i, (m, t) in enumerate(op.res_type.members):
+                if m == val_key:
+                    t.boxed = False
+            consumer = idx.uses_by_value[op.result][0]
+            func_ref = consumer.args[0]
+            loop_func = func_ref.producer.func
+            for i, (m, t) in enumerate(loop_func.args[0].type.members):
+                if m == val_key:
+                    t.boxed = False
+            field_get = _record_get_field(loop_func, loop_func.args[0], val_key)
+            if field_get is not None:
+                _apply_unboxing(field_get.result, idx, seen)
+        # CallBuiltin uses need no type-side update: _SAFE_CONTAINER_ARG
+        # positions and the iter-family source position both just take
+        # the value's already-mutated type as-is (generate_type/
+        # generate_param_type read it fresh from the value every time).
+
+
+def apply_unboxing(module: ir.Module):
+    """Finds every safe unboxing candidate (find_unboxing_candidates) and
+    mutates its type, and every other type occurrence in its record/loop
+    threading chain, to `boxed=False` in place. Must run *after* every
+    other pass that matches on record/function shapes is done (list_patterns,
+    inline, array_patterns, dead-code/dead-symbol elimination) -- boxed vs.
+    unboxed are deliberately distinct C++ types (see ir.py's ListType/
+    DictType/SetType boxed field), so flipping one mid-pipeline would
+    make an already-built record/function-signature type stop matching
+    the type another still-boxed reference to the same logical shape
+    carries, which every other pass's structural type-equality checks
+    assume can't happen. Purely a type-annotation change -- no ops are
+    added, removed, or moved -- so cppbackend is the only thing that acts
+    differently afterward (see hipy/cppbackend/__init__.py's boxed checks
+    and builtin_commons.h's fast_stack_ptr)."""
+    idx = _ModuleIndex.build(module)
+    candidates = find_unboxing_candidates(module)
+    for ops in candidates.values():
+        for op in ops:
+            _apply_unboxing(op.result, idx, set())
+    return module
+
+
 def find_unboxing_candidates(module: ir.Module):
     """Returns {function_name: [ir.CallBuiltin (the *.create op)]} for
     every container-creating op in the module whose result is provably

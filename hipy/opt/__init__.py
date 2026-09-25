@@ -64,6 +64,7 @@ import hipy.opt.eliminate_dead_symbols as eliminate_dead_symbols
 # eager_free is imported by anyone who wants to experiment with it, but
 # deliberately not by run_default_optimizations -- see the note above.
 import hipy.opt.eager_free as eager_free
+import hipy.opt.escape_analysis as escape_analysis
 from hipy import ir
 
 
@@ -75,4 +76,14 @@ def run_default_optimizations(module: "ir.Module", entry_fn_name: str):
     inline.run(module)
     eliminate_dead_code.run(module)
     eliminate_dead_symbols.run(module, entry_fn_name)
+    # Last, deliberately: a full fresh scan of the final module rather
+    # than an incremental worklist pass, so unlike list_patterns.fuse it
+    # can't miss anything inside code another pass cloned -- but for the
+    # same reason it has to run after everything that still adds, removes
+    # or clones ops. It only flips a type annotation (list/dict/set
+    # `boxed`, see ir.py) from true to false for values proven never to
+    # escape their function; see escape_analysis.py for the soundness
+    # condition and cppbackend/__init__.py + builtin_commons.h's
+    # fast_stack_ptr for what that changes in the generated C++.
+    escape_analysis.apply_unboxing(module)
     return module

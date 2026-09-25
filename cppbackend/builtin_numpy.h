@@ -23,7 +23,7 @@ namespace builtin {
     template<typename T, size_t D>
     void dimensions_from_nested_list(const T& list, size_t pos, std::array<int64_t, D>& dimensions);
     template<typename T, size_t D>
-    void dimensions_from_nested_list(const builtin::fast_ptr<std::vector<T>>& list, size_t pos, std::array<int64_t, D>& dimensions);
+    void dimensions_from_nested_list(const builtin::ref_ptr<std::vector<T>>& list, size_t pos, std::array<int64_t, D>& dimensions);
     template<typename T, size_t D>
     void dimensions_from_nested_list_helper(const T& list, size_t pos, std::array<int64_t, D>& dimensions) {
         if (dimensions[pos] >= 0) {
@@ -40,7 +40,7 @@ namespace builtin {
     }
 
     template<typename T, size_t D>
-    void dimensions_from_nested_list(const builtin::fast_ptr<std::vector<T>>& list, size_t pos, std::array<int64_t, D>& dimensions) {
+    void dimensions_from_nested_list(const builtin::ref_ptr<std::vector<T>>& list, size_t pos, std::array<int64_t, D>& dimensions) {
         dimensions_from_nested_list_helper(*list, pos, dimensions);
     }
 
@@ -169,7 +169,7 @@ namespace builtin {
     class ndarray {
         std::array<int64_t, D> dimensions;
         std::array<int64_t, D> strides;
-        builtin::fast_ptr<ndarray_data<EleT>> array_data;
+        builtin::ref_ptr<ndarray_data<EleT>> array_data;
         size_t offset;
         EleT* data;
         size_t num_elements;
@@ -191,7 +191,7 @@ namespace builtin {
             view = false;
         }
 
-        ndarray(builtin::fast_ptr<ndarray_data<EleT>> array_data, std::array<int64_t, D> dimensions,
+        ndarray(builtin::ref_ptr<ndarray_data<EleT>> array_data, std::array<int64_t, D> dimensions,
                 std::array<int64_t, D> strides, size_t offset,bool view=true): array_data(array_data), dimensions(dimensions),
                                                                 strides(strides), offset(offset),view(view) {
             num_elements = 1;
@@ -205,7 +205,7 @@ namespace builtin {
             return num_elements;
         }
 
-        builtin::fast_ptr<ndarray_data<EleT>> get_data() {
+        builtin::ref_ptr<ndarray_data<EleT>> get_data() {
             return array_data;
         }
 
@@ -248,10 +248,10 @@ namespace builtin {
         }
 
         template<class OtherEleT>
-        builtin::fast_ptr<ndarray<OtherEleT, D>> with_same_dims() {
+        builtin::ref_ptr<ndarray<OtherEleT, D>> with_same_dims() {
             return builtin::make_fast<ndarray<OtherEleT, D>>(dimensions);
         }
-        builtin::fast_ptr<ndarray<EleT,D>> materialize() {
+        builtin::ref_ptr<ndarray<EleT,D>> materialize() {
             auto tempData_ = builtin::make_fast<ndarray_data<EleT>>(num_elements);
             auto tempData= tempData_->get_data();
             std::array<int64_t, D> natural_strides;
@@ -272,7 +272,7 @@ namespace builtin {
         }
 
         template<size_t ND>
-        builtin::fast_ptr<ndarray<EleT, ND>> reshape(std::array<int64_t, ND> newdims) {
+        builtin::ref_ptr<ndarray<EleT, ND>> reshape(std::array<int64_t, ND> newdims) {
             auto [success, newstrides] = try_reshape<ND,D>(dimensions, strides, newdims);
             if(success) {
                 return builtin::make_fast<ndarray<EleT, ND>>(array_data,newdims, newstrides, offset,true);

@@ -72,26 +72,26 @@ namespace builtin {
     // value is ever cached or shared *across* calls -- every such object
     // is created, copied and destroyed exclusively by the single thread
     // executing the call that produced it. That makes std::shared_ptr's
-    // atomic refcount pure overhead for these types: fast_ptr gives the
+    // atomic refcount pure overhead for these types: ref_ptr gives the
     // same ownership/copy semantics without it. (This does not apply to
     // Apache Arrow's own shared_ptr<arrow::...> handles, which Arrow's
     // compute kernels may share across its own internal thread pool --
     // those are left as plain std::shared_ptr and are never wrapped here.)
     // ---------------------------------------------------------------------
     template<class T>
-    class fast_ptr {
+    class ref_ptr {
     public:
-        fast_ptr() noexcept : ptr_(nullptr), ctrl_(nullptr) {}
-        fast_ptr(std::nullptr_t) noexcept : ptr_(nullptr), ctrl_(nullptr) {}
+        ref_ptr() noexcept : ptr_(nullptr), ctrl_(nullptr) {}
+        ref_ptr(std::nullptr_t) noexcept : ptr_(nullptr), ctrl_(nullptr) {}
 
-        fast_ptr(const fast_ptr& other) noexcept : ptr_(other.ptr_), ctrl_(other.ctrl_) {
+        ref_ptr(const ref_ptr& other) noexcept : ptr_(other.ptr_), ctrl_(other.ctrl_) {
             if (ctrl_) ++(*ctrl_);
         }
-        fast_ptr(fast_ptr&& other) noexcept : ptr_(other.ptr_), ctrl_(other.ctrl_) {
+        ref_ptr(ref_ptr&& other) noexcept : ptr_(other.ptr_), ctrl_(other.ctrl_) {
             other.ptr_ = nullptr;
             other.ctrl_ = nullptr;
         }
-        fast_ptr& operator=(const fast_ptr& other) noexcept {
+        ref_ptr& operator=(const ref_ptr& other) noexcept {
             if (this != &other) {
                 release();
                 ptr_ = other.ptr_;
@@ -100,7 +100,7 @@ namespace builtin {
             }
             return *this;
         }
-        fast_ptr& operator=(fast_ptr&& other) noexcept {
+        ref_ptr& operator=(ref_ptr&& other) noexcept {
             if (this != &other) {
                 release();
                 ptr_ = other.ptr_;
@@ -110,15 +110,15 @@ namespace builtin {
             }
             return *this;
         }
-        fast_ptr& operator=(std::nullptr_t) noexcept {
+        ref_ptr& operator=(std::nullptr_t) noexcept {
             release();
             return *this;
         }
-        ~fast_ptr() { release(); }
+        ~ref_ptr() { release(); }
 
-        // Matches std::shared_ptr::reset(): drops this fast_ptr's own
+        // Matches std::shared_ptr::reset(): drops this ref_ptr's own
         // reference (decrementing/freeing as release() always does) and
-        // leaves it null, without affecting any other fast_ptr that
+        // leaves it null, without affecting any other ref_ptr that
         // still shares the same object.
         void reset() noexcept { release(); }
 
@@ -127,16 +127,16 @@ namespace builtin {
         T* get() const noexcept { return ptr_; }
         explicit operator bool() const noexcept { return ptr_ != nullptr; }
 
-        friend bool operator==(const fast_ptr& a, const fast_ptr& b) noexcept { return a.ptr_ == b.ptr_; }
-        friend bool operator!=(const fast_ptr& a, const fast_ptr& b) noexcept { return a.ptr_ != b.ptr_; }
-        friend bool operator==(const fast_ptr& a, std::nullptr_t) noexcept { return a.ptr_ == nullptr; }
-        friend bool operator!=(const fast_ptr& a, std::nullptr_t) noexcept { return a.ptr_ != nullptr; }
+        friend bool operator==(const ref_ptr& a, const ref_ptr& b) noexcept { return a.ptr_ == b.ptr_; }
+        friend bool operator!=(const ref_ptr& a, const ref_ptr& b) noexcept { return a.ptr_ != b.ptr_; }
+        friend bool operator==(const ref_ptr& a, std::nullptr_t) noexcept { return a.ptr_ == nullptr; }
+        friend bool operator!=(const ref_ptr& a, std::nullptr_t) noexcept { return a.ptr_ != nullptr; }
 
         template<class U, class... Args>
-        friend fast_ptr<U> make_fast(Args&&... args);
+        friend ref_ptr<U> make_fast(Args&&... args);
 
     private:
-        explicit fast_ptr(T* ptr, long* ctrl) noexcept : ptr_(ptr), ctrl_(ctrl) {}
+        explicit ref_ptr(T* ptr, long* ctrl) noexcept : ptr_(ptr), ctrl_(ctrl) {}
 
         void release() noexcept {
             if (ctrl_) {
@@ -154,14 +154,71 @@ namespace builtin {
     };
 
     template<class T, class... Args>
-    fast_ptr<T> make_fast(Args&&... args) {
+    ref_ptr<T> make_fast(Args&&... args) {
         T* ptr = new T(std::forward<Args>(args)...);
         long* ctrl = new long(1);
-        return fast_ptr<T>(ptr, ctrl);
+        return ref_ptr<T>(ptr, ctrl);
     }
 
+    // ---------------------------------------------------------------------
+    // A non-owning, non-refcounted stand-in for ref_ptr<T> with the same
+    // API surface (operator*, operator->, get(), explicit operator bool(),
+    // equality) -- used only for values hipy/opt/escape_analysis.py has
+    // proven never escape the function that creates them (never returned,
+    // never handed to another compiled function, never stored as an
+    // element of another container -- see that module for the exact
+    // soundness condition). Because generated code only ever touches such
+    // a value through this same -> / * interface, wherever hipy/cppbackend
+    // emits stack_ptr<T> in place of ref_ptr<T> for a proven-safe
+    // value's type, every other already-generated call site (append,
+    // sort, packing into a read-only-input tuple and passing that by
+    // value into a loop function once per element, ...) keeps compiling
+    // and behaving identically -- copying a stack_ptr copies a raw
+    // pointer, exactly as copying a ref_ptr copies a pointer plus bumping
+    // a refcount, just without the refcount or the heap allocation behind
+    // it. The pointee itself is a plain local T the codegen declares on
+    // the stack once, at the point the value is "created"; this class
+    // only ever holds a *view* into that object, and relies on the
+    // enclosing function's own stack frame to manage the pointee's
+    // lifetime via ordinary RAII, exactly as it would for any other local
+    // variable never escaping its own scope. This is safe *because*
+    // escape_analysis.py already proved no stack_ptr copy can ever
+    // be read through after the pointee's stack frame has unwound -- this
+    // class enforces nothing on its own and must never be handed a
+    // pointee whose lifetime hasn't been proven this way.
+    // ---------------------------------------------------------------------
+    template<class T>
+    class stack_ptr {
+    public:
+        stack_ptr() noexcept : ptr_(nullptr) {}
+        stack_ptr(std::nullptr_t) noexcept : ptr_(nullptr) {}
+        explicit stack_ptr(T* p) noexcept : ptr_(p) {}
+
+        stack_ptr(const stack_ptr&) noexcept = default;
+        stack_ptr(stack_ptr&&) noexcept = default;
+        stack_ptr& operator=(const stack_ptr&) noexcept = default;
+        stack_ptr& operator=(stack_ptr&&) noexcept = default;
+        stack_ptr& operator=(std::nullptr_t) noexcept { ptr_ = nullptr; return *this; }
+        ~stack_ptr() = default;
+
+        void reset() noexcept { ptr_ = nullptr; }
+
+        T& operator*() const noexcept { return *ptr_; }
+        T* operator->() const noexcept { return ptr_; }
+        T* get() const noexcept { return ptr_; }
+        explicit operator bool() const noexcept { return ptr_ != nullptr; }
+
+        friend bool operator==(const stack_ptr& a, const stack_ptr& b) noexcept { return a.ptr_ == b.ptr_; }
+        friend bool operator!=(const stack_ptr& a, const stack_ptr& b) noexcept { return a.ptr_ != b.ptr_; }
+        friend bool operator==(const stack_ptr& a, std::nullptr_t) noexcept { return a.ptr_ == nullptr; }
+        friend bool operator!=(const stack_ptr& a, std::nullptr_t) noexcept { return a.ptr_ != nullptr; }
+
+    private:
+        T* ptr_;
+    };
+
     template<class ElT>
-    using List=fast_ptr<std::vector<ElT>>;
+    using List=ref_ptr<std::vector<ElT>>;
     template<typename FuncT, typename ClosureT>
     class bound_fn {
     public:

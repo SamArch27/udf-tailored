@@ -164,12 +164,14 @@ class IntType:
 
 
 class DictType:
-    def __init__(self, key_type, val_type):
+    # See ListType's `boxed` docstring -- same meaning here.
+    def __init__(self, key_type, val_type, boxed=True):
         self.key_type = key_type
         self.val_type = val_type
+        self.boxed = boxed
 
     def __str__(self):
-        return f"dict[{self.key_type},{self.val_type}]"
+        return f"dict[{self.key_type},{self.val_type}]" if self.boxed else f"dict[{self.key_type},{self.val_type}]!unboxed"
 
     def serialize(self):
         return {"kind": "type",
@@ -179,7 +181,8 @@ class DictType:
                 }
 
     def mangle(self):
-        return f"dict_{self.key_type.mangle()}_{self.val_type.mangle()}"
+        base = f"dict_{self.key_type.mangle()}_{self.val_type.mangle()}"
+        return base if self.boxed else base + "_unboxed"
 
     def __hash__(self):
         return hash(self.mangle())
@@ -266,14 +269,32 @@ class ColumnType:
 
 
 class ListType:
-    def __init__(self, element_type):
+    # `boxed=False` marks a list value hipy/opt/escape_analysis.py has
+    # proven never escapes the function that creates it -- see that
+    # module's docstring for the exact soundness condition, and
+    # builtin_commons.h's fast_stack_ptr for what this changes at the C++
+    # level (a non-owning, non-refcounted pointer to a plain stack local,
+    # in place of fast_ptr's heap allocation + refcounting). It's a
+    # distinct field (not inferred at codegen time from some side table)
+    # so that a boxed and an unboxed list[T] are genuinely different C++
+    # types wherever the type system already distinguishes types --
+    # record/tuple layouts, function signatures -- which is exactly the
+    # mechanism that lets an unboxed field be threaded through the same
+    # read-only-input-record idiom as everything else, with no other
+    # codegen change required. Deliberately excluded from mangle()/
+    # __eq__/__hash__ when it's the default (True), so every existing
+    # boxed list[T] keeps mangling and comparing exactly as before this
+    # field existed.
+    def __init__(self, element_type, boxed=True):
         self.element_type = element_type
+        self.boxed = boxed
 
     def __str__(self):
-        return f'list[{self.element_type}]'
+        return f'list[{self.element_type}]' if self.boxed else f'list[{self.element_type}]!unboxed'
 
     def mangle(self):
-        return f"list_{self.element_type.mangle()}" if self.element_type is not None else "list"  # todo incorporate shape
+        base = f"list_{self.element_type.mangle()}" if self.element_type is not None else "list"  # todo incorporate shape
+        return base if self.boxed else base + "_unboxed"
 
     def __hash__(self):
         return hash(self.mangle())
@@ -292,14 +313,17 @@ class ListType:
 
 
 class SetType:
-    def __init__(self, element_type):
+    # See ListType's `boxed` docstring -- same meaning here.
+    def __init__(self, element_type, boxed=True):
         self.element_type = element_type
+        self.boxed = boxed
 
     def __str__(self):
-        return f'set[{self.element_type}]'
+        return f'set[{self.element_type}]' if self.boxed else f'set[{self.element_type}]!unboxed'
 
     def mangle(self):
-        return f"set_{self.element_type.mangle()}" if self.element_type is not None else "set"
+        base = f"set_{self.element_type.mangle()}" if self.element_type is not None else "set"
+        return base if self.boxed else base + "_unboxed"
 
     def __hash__(self):
         return hash(self.mangle())

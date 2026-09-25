@@ -155,24 +155,27 @@ class CPPBackend:
                         return "double"
                     case _:
                         raise NotImplementedError(f"Float width {w} not implemented")
-            case ir.ListType(element_type=element_type):
-                return f"builtin::fast_ptr<std::vector<{self.generate_type(element_type)}>>"
-            case ir.SetType(element_type=element_type):
-                return f"builtin::fast_ptr<std::unordered_set<{self.generate_type(element_type)}>>"
-            case ir.DictType(key_type=key_type, val_type=value_type):
-                return f"builtin::fast_ptr<std::unordered_map<{self.generate_type(key_type)},{self.generate_type(value_type)}>>"
+            case ir.ListType(element_type=element_type, boxed=boxed):
+                ptr = "builtin::ref_ptr" if boxed else "builtin::stack_ptr"
+                return f"{ptr}<std::vector<{self.generate_type(element_type)}>>"
+            case ir.SetType(element_type=element_type, boxed=boxed):
+                ptr = "builtin::ref_ptr" if boxed else "builtin::stack_ptr"
+                return f"{ptr}<std::unordered_set<{self.generate_type(element_type)}>>"
+            case ir.DictType(key_type=key_type, val_type=value_type, boxed=boxed):
+                ptr = "builtin::ref_ptr" if boxed else "builtin::stack_ptr"
+                return f"{ptr}<std::unordered_map<{self.generate_type(key_type)},{self.generate_type(value_type)}>>"
             case ir.RecordType(members=members):
                 return "std::tuple<" + ", ".join(map(lambda m: self.generate_type(m[1]), members)) + ">"
             case ir.ArrayType(element_type=element_type, shape=shape):
                 self.enable_numpy |= True
                 num_dimensions = len(shape)
-                return f"builtin::fast_ptr<builtin::ndarray<{self.generate_type(element_type)},{num_dimensions}>>"
+                return f"builtin::ref_ptr<builtin::ndarray<{self.generate_type(element_type)},{num_dimensions}>>"
             case ir.ColumnType():
                 self.enable_arrow |= True
-                return f"builtin::fast_ptr<builtin::tabular::Column>"
+                return f"builtin::ref_ptr<builtin::tabular::Column>"
             case ir.TableType():
                 self.enable_arrow |= True
-                return f"builtin::fast_ptr<builtin::tabular::Table>"
+                return f"builtin::ref_ptr<builtin::tabular::Table>"
             case ir.FunctionRefType(arg_types=arg_types, res_type=res_type, closure_type=closure_type):
                 if closure_type is None:
                     return f"std::add_pointer<{self.generate_type(res_type)}({', '.join(map(self.generate_param_type, arg_types))})>::type"
@@ -184,7 +187,7 @@ class CPPBackend:
     def generate_param_type(self, t):
         # The type to declare a *parameter* with, as opposed to a local
         # variable or return value (generate_type). For anything whose
-        # storage type is already a std::string or a builtin::fast_ptr
+        # storage type is already a std::string or a builtin::ref_ptr
         # (list/set/dict/array/column/table), passing it into a function
         # by value is a pure cost: a string copy, or a refcount bump+drop,
         # on every call, for a value the callee only ever reads. Taking
@@ -197,10 +200,15 @@ class CPPBackend:
         # a reference wouldn't save anything (and for py::object, taking
         # a reference would just add an indirection to a refcounted
         # handle that's already cheap to copy). Records (std::tuple) are
-        # left by value too for now -- unlike the fast_ptr types their
+        # left by value too for now -- unlike the ref_ptr types their
         # cost scales with member count/size, so blanket-reffing them
         # deserves its own look rather than being folded in here.
         match t:
+            case ir.ListType(boxed=False) | ir.SetType(boxed=False) | ir.DictType(boxed=False):
+                # Already just a raw pointer (stack_ptr) -- as cheap
+                # to pass by value as by reference, and by-value keeps it
+                # consistent with the plain-scalar/record case below.
+                return self.generate_type(t)
             case ir.StringType() | ir.ListType() | ir.SetType() | ir.DictType() | ir.ArrayType() | ir.ColumnType() | ir.TableType():
                 return f"const {self.generate_type(t)}&"
             case _:
@@ -504,7 +512,19 @@ class CPPBackend:
             case "scalar.string.replace":
                 return f"{self.generate_result(op.result)} =  builtin::string::replace({self.generate_value(op.args[0])},{self.generate_value(op.args[1])},{self.generate_value(op.args[2])});"
             case "list.create":
-                return f"{self.generate_result(op.result)} = builtin::make_fast<std::vector<{self.generate_type(op.result.type.element_type)}>>();"
+                elem_t = self.generate_type(op.result.type.element_type)
+                if not op.result.type.boxed:
+                    # See builtin_commons.h's stack_ptr: the actual
+                    # storage is a plain stack local declared right here,
+                    # at the value's single "creation" point; every other
+                    # generated use of this value (append, sort, packing
+                    # into a read-only-input tuple, ...) already goes
+                    # through -> / * unchanged, so nothing past this one
+                    # statement needs to know it isn't heap-allocated.
+                    storage_var = f"{self.generate_value(op.result)}_storage"
+                    return (f"std::vector<{elem_t}> {storage_var};\n"
+                            f"{self.generate_result(op.result)}(&{storage_var});")
+                return f"{self.generate_result(op.result)} = builtin::make_fast<std::vector<{elem_t}>>();"
             case "list.append":
                 return f"{self.generate_value(op.args[0])}->push_back({self.generate_value(op.args[1])});"
             case "list.iter":
@@ -552,7 +572,12 @@ class CPPBackend:
                 # as a genuinely traced per-element loop, which HiPy's
                 # generic loop-fusion pass (hipy/opt/list_patterns.py) can
                 # then fuse with a comprehension/genexp feeding it.
-                return f"{self.generate_result(op.result)} = builtin::make_fast<std::unordered_set<{self.generate_type(op.result.type.element_type)}>>();"
+                elem_t = self.generate_type(op.result.type.element_type)
+                if not op.result.type.boxed:
+                    storage_var = f"{self.generate_value(op.result)}_storage"
+                    return (f"std::unordered_set<{elem_t}> {storage_var};\n"
+                            f"{self.generate_result(op.result)}(&{storage_var});")
+                return f"{self.generate_result(op.result)} = builtin::make_fast<std::unordered_set<{elem_t}>>();"
             case "set.insert":
                 return f"{self.generate_value(op.args[0])}->insert({self.generate_value(op.args[1])});"
             case "set.to_list":
@@ -663,7 +688,13 @@ class CPPBackend:
             case "python.operator.contains":
                 return binary_op(lambda x, y: f"{x}.contains({y})")
             case "dict.create":
-                return f"{self.generate_result(op.result)} = builtin::make_fast<std::unordered_map<{self.generate_type(op.result.type.key_type)},{self.generate_type(op.result.type.val_type)}>>();"
+                key_t = self.generate_type(op.result.type.key_type)
+                val_t = self.generate_type(op.result.type.val_type)
+                if not op.result.type.boxed:
+                    storage_var = f"{self.generate_value(op.result)}_storage"
+                    return (f"std::unordered_map<{key_t},{val_t}> {storage_var};\n"
+                            f"{self.generate_result(op.result)}(&{storage_var});")
+                return f"{self.generate_result(op.result)} = builtin::make_fast<std::unordered_map<{key_t},{val_t}>>();"
             case "dict.set":
                 return f"{self.generate_value(op.args[0])}->operator[]({self.generate_value(op.args[1])}) = {self.generate_value(op.args[2])};"
             case "null.set":
@@ -805,7 +836,7 @@ class CPPBackend:
                 list_var = f"cols{self.generate_unique_id()}"
                 field_names = [field for field, _ in op.args[0].type.members]
                 return f"""
-    std::vector<std::pair<std::string,builtin::fast_ptr<builtin::tabular::Column>>> {list_var};
+    std::vector<std::pair<std::string,builtin::ref_ptr<builtin::tabular::Column>>> {list_var};
     {"\n".join([f"{list_var}.push_back({{ \"{field}\",std::get<{offset}>({self.generate_value(op.args[0])}) }});" for offset, field in enumerate(field_names)])}
     {self.generate_result(op.result)} = builtin::tabular::Table::from_columns({list_var});
                 """
@@ -1158,7 +1189,7 @@ class CPPBackend:
             case ir.Free(v=v):
                 match v.type:
                     case ir.ArrayType() | ir.ListType() | ir.SetType() | ir.DictType() | ir.ColumnType() | ir.TableType():
-                        # All of these are builtin::fast_ptr<...>-backed
+                        # All of these are builtin::ref_ptr<...>-backed
                         # (see generate_type above), so .reset() drops
                         # this value's own reference immediately rather
                         # than waiting for the enclosing function to
