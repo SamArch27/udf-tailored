@@ -32,6 +32,16 @@ class PatternRewriter:
                 self.d.append((op, fn.body))
 
     def rewrite(self):
+        # Returns the number of ops a pattern successfully rewrote, so a
+        # caller can tell whether this pass changed anything at all (see
+        # list_patterns.fuse()'s fixpoint loop: an op created by cloning
+        # -- rather than via self.create() -- is never itself added to
+        # self.d, so a pattern that fires by cloning a whole function body
+        # into a new one, as FuseListProducerConsumer does, can leave a
+        # freshly-matchable instance of the very same pattern sitting
+        # inside that new body with no chance of being visited during
+        # *this* rewrite() call).
+        match_count = 0
         while len(self.d) > 0:
             op, block = self.d.popleft()
             self.current_block = block
@@ -40,12 +50,14 @@ class PatternRewriter:
             for pattern in self.patterns:
                 if pattern.rewrite(op, self):
                     any_matched=True
+                    match_count += 1
                     break
 
             if not any_matched:
                 for b in op.get_nested_blocks():
                     for op in b.ops:
                         self.d.append((op, b))
+        return match_count
 
     def remove(self, op: ir.Operation):
         self.current_block.ops.remove(op)

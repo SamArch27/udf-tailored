@@ -1,0 +1,223 @@
+# --- Analysis-only pass: unboxing candidates. --------------------------
+#
+# Every list/dict/set value HiPy generates is `fast_ptr<container>` --
+# heap-allocated, non-atomically refcounted (see builtin_commons.h). That
+# representation exists to give Python's reference/aliasing semantics
+# (`y = x` makes `y` and `x` the same object; mutating one is visible
+# through the other), which in general requires a value to live behind a
+# shareable pointer. But not every such value is *actually* ever shared:
+# plenty of list/dict/set values created inside a function are read,
+# mutated and consumed entirely within that function and never escape it
+# at all -- for those, the heap allocation and refcounting exist only to
+# support an aliasing possibility that never happens.
+#
+# This module does not change any code generation. hipy/cppbackend has no
+# notion of an "unboxed" (plain stack-local, non-refcounted) storage kind
+# for a list/dict/set value yet -- every op that touches one (creation,
+# append, sort, iteration-as-source, and critically the read-only-input
+# record packing used everywhere to hand a value into a loop body by
+# reference) would need a second codegen path aware of it, and the
+# read-only-input record's generated C++ tuple type would need to hold a
+# real reference (`std::vector<T>&`) instead of a `fast_ptr<...>` member
+# for an unboxed field. That is real, separate follow-up work. What this
+# pass gives first is the *proof*: which values are provably safe to
+# unbox, so that follow-up work's payoff can be measured concretely
+# before it's undertaken, rather than guessed at.
+#
+# --- The soundness condition -------------------------------------------
+#
+# A container value V (produced by list.create/dict.create/set.create
+# within some function) is a candidate iff every use of V, anywhere in
+# the module, is one of:
+#
+#   1. The "container" argument of a small whitelisted set of builtins
+#      that are known (from their C++ implementations) to only read or
+#      mutate V in place for the duration of the call, never stash a
+#      reference to it anywhere that outlives the call -- list.append,
+#      list.sort, dict.set, set.insert, etc. (_SAFE_CONTAINER_ARG). Using
+#      V as any *other* argument of one of these (e.g. as the *element*
+#      being appended into some other container) is an escape, not a
+#      safe use -- V would become reachable through that other
+#      container, which may itself outlive this function.
+#
+#   2. The source (last) argument of a list.iter-family call -- pure
+#      read-only element-by-element iteration.
+#
+#   3. Packed into a MakeRecord whose result is used *only* as the
+#      read-only-input-record argument of a list.iter-family call, and
+#      whose corresponding loop function, when the same field is read
+#      back out via RecordGet inside the loop body, treats *that* value
+#      the same way recursively. This is HiPy's standard "hand a value
+#      into a loop by reference" idiom (see list_patterns.py's own
+#      docstring) -- recursing through it is what lets this pass see
+#      through, say, `result = []; for x in src: result.append(x)`
+#      rather than bailing out the moment `result` is packed into
+#      loop_fn's read-only-input record.
+#
+# Anything else -- a Return, an argument to ir.Call (a real function call
+# to code this pass doesn't inspect), being stored as an *element* inside
+# another container, or any builtin not on the whitelist -- disqualifies
+# V: this pass cannot prove no second reference is ever created, so it
+# conservatively leaves V boxed.
+#
+# Note this is a purely intra-function, non-recursive-into-arbitrary-calls
+# analysis (scope (1) of the escape-analysis roadmap) -- a value passed
+# into an ir.Call'd helper is never a candidate here, even if that helper
+# provably wouldn't retain it either. Extending across simple helper
+# calls is future work (scope (2)).
+import hipy.ir as ir
+from dataclasses import dataclass, field
+from typing import Dict, List, Set
+
+_CONTAINER_CREATE = {"list.create", "dict.create", "set.create"}
+_ITER_FAMILY = {"list.iter", "dict.iter_keys", "dict.iter_items", "scalar.string.iter"}
+
+# builtin name -> set of argument indices at which a container-typed
+# value may appear safely (it is only read or mutated in place there).
+# Any use at a different argument index of one of these builtins, or any
+# use as an argument of a builtin not listed here, disqualifies the
+# value.
+_SAFE_CONTAINER_ARG = {
+    "list.append": {0},
+    "list.sort": {0},
+    "list.length": {0},
+    "list.at": {0},
+    "list.set": {0},
+    "dict.set": {0},
+    "dict.get": {0},
+    "dict.length": {0},
+    "dict.contains": {0},
+    "dict.top_n_keys_by_value": {0},
+    "set.insert": {0},
+    "set.contains": {0},
+    "set.length": {0},
+    "set.from_list": {0},
+    "set.to_list": {0},
+    "set.union": {0, 1},
+    "set.intersect": {0, 1},
+}
+
+
+def _is_container_type(t) -> bool:
+    return isinstance(t, (ir.ListType, ir.DictType, ir.SetType))
+
+
+def _all_ops(block: ir.Block):
+    for op in block.ops:
+        yield op
+        for nb in op.get_nested_blocks():
+            yield from _all_ops(nb)
+
+
+@dataclass
+class _ModuleIndex:
+    # every op in the module, and which function it belongs to, so uses
+    # of a value can be looked up without re-scanning the whole module
+    # per candidate.
+    uses_by_value: Dict[ir.SSAValue, List[ir.Operation]] = field(default_factory=dict)
+
+    @staticmethod
+    def build(module: ir.Module) -> "_ModuleIndex":
+        idx = _ModuleIndex()
+        for fn in module.block.ops:
+            for op in _all_ops(fn.body):
+                for v in op.get_used_values():
+                    idx.uses_by_value.setdefault(v, []).append(op)
+        return idx
+
+
+def _record_get_field(func: ir.Function, param: ir.SSAValue, member: str):
+    """Find the (single) RecordGet inside `func`'s top-level body that
+    extracts `member` from `param`, if any -- this is how a loop function
+    reads a value back out of its read-only-input record."""
+    for op in func.body.ops:
+        if isinstance(op, ir.RecordGet) and op.record == param and op.member == member:
+            return op
+    return None
+
+
+def _is_safe(value: ir.SSAValue, idx: _ModuleIndex, seen: Set[ir.SSAValue]) -> bool:
+    if value in seen:
+        # A cycle can only arise from a shape this analysis doesn't
+        # produce (it never recurses back to an already-visited value on
+        # its own recursion path); treat defensively as unsafe rather
+        # than infinite-loop.
+        return False
+    seen = seen | {value}
+
+    for op in idx.uses_by_value.get(value, []):
+        if isinstance(op, ir.CallBuiltin):
+            safe_positions = _SAFE_CONTAINER_ARG.get(op.name)
+            if op.name in _ITER_FAMILY and len(op.args) >= 1 and op.args[-1] == value:
+                continue
+            if safe_positions is not None and any(op.args[i] == value for i in safe_positions
+                                                    if i < len(op.args)):
+                # also make sure `value` doesn't *additionally* appear at
+                # some other, unsafe position of this same call (e.g.
+                # list.append(value, value) -- pathological, but check).
+                other_positions = [i for i, a in enumerate(op.args) if a == value]
+                if all(i in safe_positions for i in other_positions):
+                    continue
+            return False
+        elif isinstance(op, ir.MakeRecord):
+            val_key = next((m for m, v in op.values.items() if v == value), None)
+            if val_key is None:
+                return False
+            record_uses = idx.uses_by_value.get(op.result, [])
+            if len(record_uses) != 1:
+                return False
+            consumer = record_uses[0]
+            match consumer:
+                case ir.CallBuiltin(name=p_name, args=[func_ref, ro, *_rest]) if (
+                        p_name in _ITER_FAMILY and ro == op.result):
+                    pass
+                case _:
+                    return False
+            match func_ref.producer:
+                case ir.FunctionRef(func=loop_func, closure=None):
+                    pass
+                case _:
+                    return False
+            field_get = _record_get_field(loop_func, loop_func.args[0], val_key)
+            if field_get is None:
+                # the field is never even read inside the loop -- vacuously
+                # safe as far as *this* record packing goes.
+                continue
+            if not _is_safe(field_get.result, idx, seen):
+                return False
+        else:
+            return False
+    return True
+
+
+def find_unboxing_candidates(module: ir.Module):
+    """Returns {function_name: [ir.CallBuiltin (the *.create op)]} for
+    every container-creating op in the module whose result is provably
+    never aliased beyond the function that creates it, per the soundness
+    condition above. Read-only, makes no changes to `module`."""
+    idx = _ModuleIndex.build(module)
+    results = {}
+    for fn in module.block.ops:
+        candidates = []
+        for op in fn.body.ops:
+            if (isinstance(op, ir.CallBuiltin) and op.name in _CONTAINER_CREATE
+                    and len(op.args) == 0 and _is_container_type(op.result.type)):
+                if _is_safe(op.result, idx, set()):
+                    candidates.append(op)
+        if candidates:
+            results[fn.name] = candidates
+    return results
+
+
+def report(module: ir.Module) -> str:
+    candidates = find_unboxing_candidates(module)
+    total_creates = sum(
+        1 for fn in module.block.ops for op in fn.body.ops
+        if isinstance(op, ir.CallBuiltin) and op.name in _CONTAINER_CREATE and len(op.args) == 0
+    )
+    total_candidates = sum(len(v) for v in candidates.values())
+    lines = [f"{total_candidates}/{total_creates} container allocations are unboxing candidates"]
+    for fn_name, ops in candidates.items():
+        for op in ops:
+            lines.append(f"  {fn_name}: {op.result} : {op.result.type}")
+    return "\n".join(lines)

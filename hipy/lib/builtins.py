@@ -933,7 +933,7 @@ class list(Value):
             return list
 
         def default_value(self, context):
-            return context.wrap(context.call_builtin("list.create", self, []))
+            return context.wrap(context.call_builtin("list.create", self, [], side_effects=False))
 
     @staticmethod
     def __hipy_create_type__(*args) -> Type:
@@ -1086,7 +1086,7 @@ class list(Value):
     def __merge__(self, other, self_fn, other_fn, context):
         def to_empty_list(element_type):
             def fn(context):
-                return context.wrap(context.call_builtin("list.create", list.ListType(element_type), []))
+                return context.wrap(context.call_builtin("list.create", list.ListType(element_type), [], side_effects=False))
 
             return fn
 
@@ -1146,7 +1146,7 @@ class _concrete_list(list):
         self._element_type = _common_type([item.value.__hipy_get_type__() for item in self.items])
 
     def __abstract__(self, _context):
-        l = ValueHolder(_context.call_builtin("list.create", list.ListType(self._element_type), []), _context)
+        l = ValueHolder(_context.call_builtin("list.create", list.ListType(self._element_type), [], side_effects=False), _context)
 
         for item in self.items:
             match item:
@@ -1265,7 +1265,7 @@ class dict(Value):
                 return False
 
         def default_value(self, context):
-            return context.wrap(context.call_builtin("dict.create", self, []))
+            return context.wrap(context.call_builtin("dict.create", self, [], side_effects=False))
 
     @staticmethod
     def __hipy_create_type__(*args) -> Type:
@@ -1297,7 +1297,7 @@ class dict(Value):
     def __merge__(self, other, self_fn, other_fn, context):
         def to_empty_dict(key_type, value_type):
             def fn(context):
-                return context.wrap(context.call_builtin("dict.create", dict.DictType(key_type, value_type), []))
+                return context.wrap(context.call_builtin("dict.create", dict.DictType(key_type, value_type), [], side_effects=False))
 
             return fn
 
@@ -1515,7 +1515,7 @@ class set(Value):
                 # hipy/opt/list_patterns.py): a bulk builtin has no
                 # per-element loop body to fuse against, but this does.
                 empty = _context.wrap(
-                    _context.call_builtin("set.create", set.SetType(inner._element_type), []))
+                    _context.call_builtin("set.create", set.SetType(inner._element_type), [], side_effects=False))
                 # _fill_from_list is a @hipy.compiled_function -- calling
                 # it directly as a plain Python function from this @raw
                 # method (as e.g. enumerate.__create__ calls the @raw
@@ -1657,7 +1657,7 @@ class _concrete_dict(dict):
                                                                             self._to_insert])
 
     def __abstract__(self, _context):
-        l = ValueHolder(_context.call_builtin("dict.create", self.__hipy_get_type__(), []), _context)
+        l = ValueHolder(_context.call_builtin("dict.create", self.__hipy_get_type__(), [], side_effects=False), _context)
 
         for k, v in self.c_dict.items():
             key = _context.constant(k)

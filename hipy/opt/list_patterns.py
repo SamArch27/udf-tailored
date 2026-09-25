@@ -442,20 +442,42 @@ class FuseListProducerConsumer(RewritePattern):
         return True
 
 
+_FIXPOINT_ITERATION_CAP = 20
+
+
 def fuse(module: ir.Module):
-    # Two separate passes, not one combined worklist: FuseListProducerConsumer
-    # clones whole function bodies (via ir.Operation.clone(), not
-    # rewriter.create()), so a cloned op is never re-enqueued for matching by
-    # either pattern. If both patterns shared one PatternRewriter/worklist, a
-    # copy loop that lives inside some per-element helper function could get
+    # Two separate passes per round, not one combined worklist:
+    # FuseListProducerConsumer clones whole function bodies (via
+    # ir.Operation.clone(), not rewriter.create()), so a cloned op is
+    # never re-enqueued for matching by either pattern within the same
+    # PatternRewriter/worklist. If both patterns shared one worklist, a
+    # copy loop living inside some per-element helper function could get
     # cloned into a freshly-built fused function by FuseListProducerConsumer
-    # before ElideRedundantListCopy ever got a turn on the helper's *original*
-    # copy of that loop (worklist order follows module.block.ops, and a
-    # helper function defined during another function's own trace is enqueued
-    # after that other function's ops, including whichever of its ops
-    # triggers fusion) -- silently missing the elision inside the fused
-    # result. Running ElideRedundantListCopy to completion first, over every
-    # function as originally traced, avoids that ordering trap entirely.
-    PatternRewriter([ElideRedundantListCopy()], module).rewrite()
-    PatternRewriter([FuseListProducerConsumer()], module).rewrite()
+    # before ElideRedundantListCopy ever got a turn on the helper's
+    # *original* copy of that loop (worklist order follows
+    # module.block.ops, and a helper function defined during another
+    # function's own trace is enqueued after that other function's ops,
+    # including whichever of its ops triggers fusion) -- silently missing
+    # the elision inside the fused result.
+    #
+    # The same cloning gap means one round isn't enough on its own,
+    # either: nested comprehensions (e.g. a filtered inner comprehension
+    # used by an outer one, both feeding a consumer -- see
+    # test_removeshortterms.py) fuse the *outer* level into a new
+    # fused_list_N function by cloning the outer per-element helper's
+    # whole body, inner comprehension and all, into it -- but that clone
+    # is never itself visited during this round, leaving a fully-matchable
+    # instance of the same pattern sitting unfused inside the very
+    # function this round just built. Looping full elide+fuse rounds
+    # until neither pattern rewrites anything catches exactly that: each
+    # round's freshly-cloned functions are ordinary functions in
+    # module.block.ops by the next round, and get a full, fresh worklist
+    # pass of their own. Bounded defensively -- nothing in this pass's
+    # design should let this run away, but an unbounded fixpoint loop is
+    # the wrong thing to ship without a backstop.
+    for _ in range(_FIXPOINT_ITERATION_CAP):
+        n = PatternRewriter([ElideRedundantListCopy()], module).rewrite()
+        n += PatternRewriter([FuseListProducerConsumer()], module).rewrite()
+        if n == 0:
+            break
     return module
