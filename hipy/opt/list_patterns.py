@@ -70,6 +70,106 @@ def _record_type_without(rt: ir.RecordType, member: str) -> ir.RecordType:
     return ir.RecordType([(m, t) for m, t in rt.members if m != member])
 
 
+class ElideRedundantListCopy(RewritePattern):
+    # Eliminates `dest = []; for v in src: dest.append(v)` -- a pure,
+    # untransformed copy of `src` into a fresh list -- whenever `src` has
+    # exactly one use in the whole function: being this loop's source.
+    #
+    # This is the shape sorted()'s defensive copy compiles to (see
+    # hipy/lib/builtins.py: `l = [v for v in input]; l.sort(); return l`).
+    # sorted() copies unconditionally because in general its argument
+    # could be aliased elsewhere, and Python's sorted() must never mutate
+    # or alias its input. But when `src` is itself something like
+    # `name.split(' ')` -- a value nothing else in the function ever
+    # reads -- there is no aliasing to protect against: nothing can ever
+    # observe `src`'s original, pre-copy state again, before or after.
+    # `dest` can then simply *be* `src`: every later use of `dest` (a
+    # `.sort()` call, a following join loop, ...) applies just as validly
+    # to `src` directly, and the entire copy loop -- plus the list.create
+    # and read-only-input packing that only existed to run it -- is dead
+    # weight.
+    #
+    # Deliberately narrower than FuseListProducerConsumer: it only
+    # matches a `list.iter` source (list-to-list copies) and only an
+    # *identity* per-element transform (the appended value is the loop's
+    # raw element parameter, unchanged) -- anything that also transforms
+    # each element, or filters, or copies from a dict/string, is left
+    # alone here (FuseListProducerConsumer handles the transforming case
+    # when there's a streaming consumer right after; this pass is only
+    # about a copy that turns out to be entirely unnecessary).
+    def rewrite(self, op: ir.Operation, rewriter: PatternRewriter):
+        match op:
+            case ir.CallBuiltin(name="list.create", args=[]):
+                dest = op.result
+            case _:
+                return False
+
+        for candidate_ro in list(rewriter.uses.get(dest, set())):
+            if not isinstance(candidate_ro, ir.MakeRecord):
+                continue
+            val_key = next((m for m, v in candidate_ro.values.items() if v == dest), None)
+            if val_key is None:
+                continue
+
+            ro_uses = rewriter.uses.get(candidate_ro.result, set())
+            if len(ro_uses) != 1:
+                continue
+            p_op = next(iter(ro_uses))
+            match p_op:
+                case ir.CallBuiltin(name="list.iter", args=[p_func_ref, p_ro, p_iv, p_source]) if p_ro == candidate_ro.result:
+                    pass
+                case _:
+                    continue
+            match p_func_ref.producer:
+                case ir.FunctionRef(func=p_func, closure=None):
+                    pass
+                case _:
+                    continue
+
+            if len(p_func.args[1].type.members) != 0:
+                continue
+            if len(rewriter.uses.get(p_func.args[1], set())) != 0:
+                continue
+
+            p_ops = p_func.body.ops
+            if len(p_ops) != 4:
+                continue
+            record_get_op, append_op, makerecord_op, return_op = p_ops
+            if not (isinstance(record_get_op, ir.RecordGet) and record_get_op.record == p_func.args[0]
+                    and record_get_op.member == val_key):
+                continue
+            if not (isinstance(append_op, ir.CallBuiltin) and append_op.name == "list.append"
+                    and append_op.args[0] == record_get_op.result
+                    and append_op.args[1] == p_func.args[2]):
+                # Not a pure identity copy (a real transform or a filter
+                # is happening) -- FuseListProducerConsumer's territory,
+                # not this pass's.
+                continue
+            if not (isinstance(makerecord_op, ir.MakeRecord) and len(makerecord_op.values) == 0):
+                continue
+            if not (isinstance(return_op, ir.Return) and return_op.values == [makerecord_op.result]):
+                continue
+            if rewriter.uses.get(record_get_op.result, set()) != {append_op}:
+                continue
+
+            # The soundness condition: `src` must be unaliased, i.e. this
+            # copy loop is its only use anywhere in the function.
+            if rewriter.uses.get(p_source, set()) != {p_op}:
+                continue
+            if p_source.type != dest.type:
+                continue
+
+            # All checks passed. Remove the copy loop's call outright (it
+            # has side effects, so ordinary dead-code elimination won't
+            # drop it on its own), then alias `dest` to `src` everywhere.
+            # list.create and the now-unused read-only packing are left
+            # for eliminate_dead_code/eliminate_dead_symbols to sweep up.
+            rewriter.remove(p_op)
+            rewriter.replace_with_value(op, p_source)
+            return True
+        return False
+
+
 class FuseListProducerConsumer(RewritePattern):
     def rewrite(self, op: ir.Operation, rewriter: PatternRewriter):
         match op:
@@ -343,6 +443,19 @@ class FuseListProducerConsumer(RewritePattern):
 
 
 def fuse(module: ir.Module):
-    rewriter = PatternRewriter([FuseListProducerConsumer()], module)
-    rewriter.rewrite()
+    # Two separate passes, not one combined worklist: FuseListProducerConsumer
+    # clones whole function bodies (via ir.Operation.clone(), not
+    # rewriter.create()), so a cloned op is never re-enqueued for matching by
+    # either pattern. If both patterns shared one PatternRewriter/worklist, a
+    # copy loop that lives inside some per-element helper function could get
+    # cloned into a freshly-built fused function by FuseListProducerConsumer
+    # before ElideRedundantListCopy ever got a turn on the helper's *original*
+    # copy of that loop (worklist order follows module.block.ops, and a
+    # helper function defined during another function's own trace is enqueued
+    # after that other function's ops, including whichever of its ops
+    # triggers fusion) -- silently missing the elision inside the fused
+    # result. Running ElideRedundantListCopy to completion first, over every
+    # function as originally traced, avoids that ordering trap entirely.
+    PatternRewriter([ElideRedundantListCopy()], module).rewrite()
+    PatternRewriter([FuseListProducerConsumer()], module).rewrite()
     return module
