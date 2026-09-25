@@ -38,7 +38,7 @@ namespace builtin::tabular {
         }
 
         template<class Accessor1T, class Accessor2T, class Fn>
-        void iterateZipped(std::shared_ptr<Column>& other, Fn fn) {
+        void iterateZipped(fast_ptr<Column>& other, Fn fn) {
             auto chunksLeft = data->chunks();
             auto chunksRight = other->getData()->chunks();
             size_t leftChunkIndex = 0;
@@ -66,14 +66,14 @@ namespace builtin::tabular {
             }
         }
 
-        std::shared_ptr<Column> unique() {
-            return std::make_shared<Column>(
+        fast_ptr<Column> unique() {
+            return builtin::make_fast<Column>(
                 arrow::ChunkedArray::Make({arrow::compute::Unique(data).ValueOrDie()}).ValueOrDie());
         }
 
-        std::shared_ptr<Column> isIn(std::shared_ptr<Column> other) {
+        fast_ptr<Column> isIn(fast_ptr<Column> other) {
             auto boolv = arrow::compute::IsIn(data, other->getData()).ValueOrDie().chunked_array();
-            return std::make_shared<Column>(boolv);
+            return builtin::make_fast<Column>(boolv);
         }
 
         int64_t size() {
@@ -148,7 +148,7 @@ namespace builtin::tabular {
             std::static_pointer_cast<arrow::ListArray>(std::move(array))) {
         }
 
-        std::shared_ptr<std::vector<typename ElementAccessorT::element_type>> access(size_t pos) {
+        fast_ptr<std::vector<typename ElementAccessorT::element_type>> access(size_t pos) {
             auto subarray = std::static_pointer_cast<typename
                 ElementAccessorT::array_type>(array->value_slice(pos));
             ElementAccessorT subAccessor(subarray);
@@ -156,7 +156,7 @@ namespace builtin::tabular {
             for (size_t i = 0; i < subarray->length(); i++) {
                 result.push_back(subAccessor.access(i));
             }
-            return std::make_shared<std::vector<typename ElementAccessorT::element_type>>(result);
+            return builtin::make_fast<std::vector<typename ElementAccessorT::element_type>>(result);
         }
     };
     template<class FB>
@@ -192,10 +192,10 @@ namespace builtin::tabular {
             builder.Append(element);
         }
 
-        std::shared_ptr<Column> build() {
+        fast_ptr<Column> build() {
             std::shared_ptr<arrow::Array> arr = builder.Finish().ValueOrDie();
             additionalArrays.push_back(arr);
-            return std::make_shared<Column>(std::make_shared<arrow::ChunkedArray>(additionalArrays));
+            return builtin::make_fast<Column>(std::make_shared<arrow::ChunkedArray>(additionalArrays));
         }
     };
 
@@ -217,16 +217,16 @@ namespace builtin::tabular {
             arrow::ListBuilder(arrow::default_memory_pool(), std::make_shared<typename CB::builder_type>())) {
         }
 
-        void append(std::shared_ptr<std::vector<typename CB::element_type>> element) {
+        void append(fast_ptr<std::vector<typename CB::element_type>> element) {
             builder.Append().ok();
             for (auto e: *element) {
                 reinterpret_cast<typename CB::builder_type *>(builder.value_builder())->Append(e);
             }
         }
 
-        std::shared_ptr<Column> build() {
+        fast_ptr<Column> build() {
             std::shared_ptr<arrow::Array> arr = builder.Finish().ValueOrDie();
-            return std::make_shared<Column>(std::make_shared<arrow::ChunkedArray>(arr));
+            return builtin::make_fast<Column>(std::make_shared<arrow::ChunkedArray>(arr));
         }
     };
 
@@ -237,8 +237,8 @@ namespace builtin::tabular {
         Table(std::shared_ptr<arrow::Table> data): data(data) {
         }
 
-        static std::shared_ptr<Table> from_columns(
-            std::vector<std::pair<std::string, std::shared_ptr<Column>>> columns) {
+        static fast_ptr<Table> from_columns(
+            std::vector<std::pair<std::string, fast_ptr<Column>>> columns) {
             std::vector<std::shared_ptr<arrow::Field>> fields;
             std::vector<std::shared_ptr<arrow::ChunkedArray>> arrays;
             for (auto column: columns) {
@@ -247,14 +247,14 @@ namespace builtin::tabular {
             }
             auto schema = std::make_shared<arrow::Schema>(fields);
             auto table = arrow::Table::Make(schema, arrays);
-            return std::make_shared<Table>(table);
+            return builtin::make_fast<Table>(table);
         }
 
         py::object to_python() {
             return py::cast<py::object>(arrow::py::wrap_table(data));
         }
 
-        std::shared_ptr<Table> sort(List<std::string> names, List<bool> ascending) {
+        fast_ptr<Table> sort(List<std::string> names, List<bool> ascending) {
             arrow::compute::SortOptions options;
             for (auto i = 0ull; i < names->size(); i++) {
                 auto columnName = (*names)[i];
@@ -264,7 +264,7 @@ namespace builtin::tabular {
             }
             auto indices = arrow::compute::SortIndices(data, options).ValueOrDie();
             auto sorted = arrow::compute::Take(data, indices).ValueOrDie().table();
-            return std::make_shared<Table>(sorted);
+            return builtin::make_fast<Table>(sorted);
         }
 
         template<class Fn>
@@ -276,34 +276,34 @@ namespace builtin::tabular {
             }
         }
 
-        std::shared_ptr<Table> slice(int64_t start, int64_t end) {
-            return std::make_shared<Table>(data->Slice(start, end - start));
+        fast_ptr<Table> slice(int64_t start, int64_t end) {
+            return builtin::make_fast<Table>(data->Slice(start, end - start));
         }
 
         int64_t size() {
             return data->num_rows();
         }
 
-        std::shared_ptr<Column> getColumn(std::string name) {
-            return std::make_shared<Column>(data->GetColumnByName(name));
+        fast_ptr<Column> getColumn(std::string name) {
+            return builtin::make_fast<Column>(data->GetColumnByName(name));
         }
 
-        std::shared_ptr<Table> selectColumns(std::vector<std::string> columns) {
+        fast_ptr<Table> selectColumns(std::vector<std::string> columns) {
             std::vector<int> indices;
             for (auto& name: columns) {
                 indices.push_back(data->schema()->GetFieldIndex(name));
             }
-            return std::make_shared<Table>(data->SelectColumns(indices).ValueOrDie());
+            return builtin::make_fast<Table>(data->SelectColumns(indices).ValueOrDie());
         }
-        std::shared_ptr<Table> selectColumns(List<std::string> columns) {
+        fast_ptr<Table> selectColumns(List<std::string> columns) {
             std::vector<int> indices;
             for (auto& name: *columns) {
                 indices.push_back(data->schema()->GetFieldIndex(name));
             }
-            return std::make_shared<Table>(data->SelectColumns(indices).ValueOrDie());
+            return builtin::make_fast<Table>(data->SelectColumns(indices).ValueOrDie());
         }
 
-        std::shared_ptr<Table> setColumn(std::string name, std::shared_ptr<Column> column) {
+        fast_ptr<Table> setColumn(std::string name, fast_ptr<Column> column) {
             auto fields = data->schema()->fields();
             auto arrays = data->columns();
             auto idx = data->schema()->GetFieldIndex(name);
@@ -315,22 +315,22 @@ namespace builtin::tabular {
                 fields[idx] = arrow::field(name, column->getData()->type());
             }
             auto schema = std::make_shared<arrow::Schema>(fields);
-            return std::make_shared<Table>(arrow::Table::Make(schema, arrays));
+            return builtin::make_fast<Table>(arrow::Table::Make(schema, arrays));
         }
 
-        std::shared_ptr<Table> filterByColumn(std::shared_ptr<Column> mask) {
+        fast_ptr<Table> filterByColumn(fast_ptr<Column> mask) {
             auto filtered = arrow::compute::Filter(data, mask->getData()).ValueOrDie().table();
-            return std::make_shared<Table>(filtered);
+            return builtin::make_fast<Table>(filtered);
         }
     };
-	std::shared_ptr<Table> load(std::string path) {
+	fast_ptr<Table> load(std::string path) {
         auto inputFile = arrow::io::ReadableFile::Open(path).ValueOrDie();
         auto batchReader = arrow::ipc::RecordBatchFileReader::Open(inputFile).ValueOrDie();
         std::vector<std::shared_ptr<arrow::RecordBatch>> batches;
         for (int i = 0; i < batchReader->num_record_batches(); i++) {
            batches.push_back(batchReader->ReadRecordBatch(i).ValueOrDie());
         }
-        return std::make_shared<Table>(arrow::Table::FromRecordBatches(batchReader->schema(), batches).ValueOrDie());
+        return builtin::make_fast<Table>(arrow::Table::FromRecordBatches(batchReader->schema(), batches).ValueOrDie());
     }
 }
 

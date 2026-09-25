@@ -73,8 +73,27 @@ def dumps(obj):
     JSON string escaping. Any other input type is a compile-time error
     (NotImplementedError), not a runtime one, since the input's type is
     already statically known at compile time.
+
+    Written as a plain traced for loop (mirroring str.join's own
+    implementation in hipy/lib/builtins.py) rather than a single opaque
+    bulk builtin, specifically so that when `obj` is itself the result of
+    a list comprehension/genexp feeding straight into this call, HiPy's
+    generic producer/consumer loop fusion (hipy/opt/list_patterns.py)
+    can fuse the two loops and skip materializing the intermediate list
+    entirely -- the same way it already does for str.join and
+    collections.Counter, which are traced loops for the same reason. The
+    only genuinely new C++ is the one-element `json.dumps_str_escape`
+    leaf builtin below (JSON-quote/escape a single string), not a whole
+    new streaming-append op.
     """
     if intrinsics.isoftype(obj, intrinsics.create_type(list, str)):
-        return intrinsics.call_builtin("json.dumps_list_str", str, [obj])
+        result = "["
+        first = True
+        for s in obj:
+            if not first:
+                result = result + ", "
+            first = False
+            result = result + intrinsics.call_builtin("json.dumps_str_escape", str, [s])
+        return result + "]"
     else:
         intrinsics.not_implemented()

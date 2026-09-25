@@ -220,3 +220,19 @@ def test_multiply():
 [1, 2, 3, 1, 2, 3, 1, 2, 3]
 [1, 2, 3, 1, 2, 3, 1, 2, 3]
 """)
+
+
+@hipy.compiled_function
+def fn_sorted_does_not_mutate_input():
+    # sorted() must return a *new* list -- the original a must be left
+    # exactly as it was, in its original order.
+    a = not_constant([3, 1, 2])
+    b = sorted(a)
+    print(a)
+    print(b)
+
+def test_sorted_does_not_mutate_input():
+    check_prints(fn_sorted_does_not_mutate_input, """
+[3, 1, 2]
+[1, 2, 3]
+""")

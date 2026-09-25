@@ -135,7 +135,7 @@ namespace builtin {
         return dist(hipy_rng);
     }
 
-    inline std::shared_ptr<std::vector<std::string>> json_loads_list_str(const std::string& s) {
+    inline builtin::fast_ptr<std::vector<std::string>> json_loads_list_str(const std::string& s) {
         // nlohmann::json::parse throws its own exception type internally;
         // caught here and re-thrown as our own HipyError so every HiPy
         // failure -- JSON-related or not -- is the same exception type.
@@ -148,7 +148,7 @@ namespace builtin {
         if (!parsed.is_array()) {
             throw HipyError("json.loads: expected a JSON array, got a different JSON type");
         }
-        auto result = std::make_shared<std::vector<std::string>>();
+        auto result = builtin::make_fast<std::vector<std::string>>();
         result->reserve(parsed.size());
         for (const auto& element : parsed) {
             if (!element.is_string()) {
@@ -169,7 +169,7 @@ namespace builtin {
     // indent=. To match CPython's actual output byte-for-byte, this joins
     // the per-element dumps with ", " by hand rather than calling dump()
     // on the whole array.
-    inline std::string json_dumps_list_str(const std::shared_ptr<std::vector<std::string>>& list) {
+    inline std::string json_dumps_list_str(const builtin::fast_ptr<std::vector<std::string>>& list) {
         std::string result = "[";
         bool first = true;
         for (const auto& s : *list) {
@@ -183,13 +183,27 @@ namespace builtin {
         return result;
     }
 
+    // One-element counterpart to json_dumps_list_str above: JSON-quote/
+    // escape a single string (the same nlohmann::json(s).dump() used per
+    // element there). hipy/lib/json.py's dumps() is written as a plain
+    // traced for loop that calls this once per list element rather than
+    // calling json_dumps_list_str on the whole list, specifically so that
+    // when its input is itself a comprehension/genexp result, HiPy's
+    // generic loop-fusion pass (hipy/opt/list_patterns.py) can fuse the
+    // two loops and skip materializing the intermediate list -- this
+    // leaf is the only genuinely new C++ that took, everything else is
+    // the existing str.join-shaped accumulation loop.
+    inline std::string json_dumps_str_escape(const std::string& s) {
+        return nlohmann::json(s).dump();
+    }
+
     // Specialized json.loads: like json_loads_list_str above, but for a
     // flat JSON *object* whose values are all strings -- e.g.
     // {"a": "b", "c": "d"} -- rather than an array. Same rationale: a
     // static dict[str,str] type is all HiPy can give this without a much
     // larger variant/union-typing effort, so this rejects (sets an error)
     // anything that isn't shaped that way, same as the list[str] version.
-    inline std::shared_ptr<std::unordered_map<std::string, std::string>> json_loads_dict_str_str(const std::string& s) {
+    inline builtin::fast_ptr<std::unordered_map<std::string, std::string>> json_loads_dict_str_str(const std::string& s) {
         nlohmann::json parsed;
         try {
             parsed = nlohmann::json::parse(s);
@@ -199,7 +213,7 @@ namespace builtin {
         if (!parsed.is_object()) {
             throw HipyError("json.loads: expected a JSON object, got a different JSON type");
         }
-        auto result = std::make_shared<std::unordered_map<std::string, std::string>>();
+        auto result = builtin::make_fast<std::unordered_map<std::string, std::string>>();
         for (auto& [key, value] : parsed.items()) {
             if (!value.is_string()) {
                 throw HipyError("json.loads: expected every object value to be a JSON string");
@@ -216,7 +230,7 @@ namespace builtin {
     // all HiPy can give this without a much larger variant/union-typing
     // effort), added for jsonparse's `isinstance(data, list)` branch,
     // where each list element is itself treated as a dict.
-    inline std::shared_ptr<std::vector<std::shared_ptr<std::unordered_map<std::string, std::string>>>>
+    inline builtin::fast_ptr<std::vector<builtin::fast_ptr<std::unordered_map<std::string, std::string>>>>
     json_loads_list_dict_str_str(const std::string& s) {
         nlohmann::json parsed;
         try {
@@ -227,13 +241,13 @@ namespace builtin {
         if (!parsed.is_array()) {
             throw HipyError("json.loads: expected a JSON array, got a different JSON type");
         }
-        auto result = std::make_shared<std::vector<std::shared_ptr<std::unordered_map<std::string, std::string>>>>();
+        auto result = builtin::make_fast<std::vector<builtin::fast_ptr<std::unordered_map<std::string, std::string>>>>();
         result->reserve(parsed.size());
         for (const auto& element : parsed) {
             if (!element.is_object()) {
                 throw HipyError("json.loads: expected every array element to be a JSON object");
             }
-            auto obj = std::make_shared<std::unordered_map<std::string, std::string>>();
+            auto obj = builtin::make_fast<std::unordered_map<std::string, std::string>>();
             for (auto& [key, value] : element.items()) {
                 if (!value.is_string()) {
                     throw HipyError("json.loads: expected every object value to be a JSON string");
@@ -250,7 +264,7 @@ namespace builtin {
     // list[list[str]]. Companion to json_loads_list_str above (same
     // rationale), added for jaccard's `type(x) == list` branch, where
     // each outer-array element is itself treated as a nested list.
-    inline std::shared_ptr<std::vector<std::shared_ptr<std::vector<std::string>>>>
+    inline builtin::fast_ptr<std::vector<builtin::fast_ptr<std::vector<std::string>>>>
     json_loads_list_list_str(const std::string& s) {
         nlohmann::json parsed;
         try {
@@ -261,13 +275,13 @@ namespace builtin {
         if (!parsed.is_array()) {
             throw HipyError("json.loads: expected a JSON array, got a different JSON type");
         }
-        auto result = std::make_shared<std::vector<std::shared_ptr<std::vector<std::string>>>>();
+        auto result = builtin::make_fast<std::vector<builtin::fast_ptr<std::vector<std::string>>>>();
         result->reserve(parsed.size());
         for (const auto& element : parsed) {
             if (!element.is_array()) {
                 throw HipyError("json.loads: expected every array element to be a JSON array");
             }
-            auto inner = std::make_shared<std::vector<std::string>>();
+            auto inner = builtin::make_fast<std::vector<std::string>>();
             inner->reserve(element.size());
             for (const auto& item : element) {
                 if (!item.is_string()) {
@@ -289,7 +303,7 @@ namespace builtin {
         }
 
 
-        inline std::shared_ptr<std::vector<std::string>> split(const std::string& s, const std::string& pattern,int64_t maxsplit) {
+        inline builtin::fast_ptr<std::vector<std::string>> split(const std::string& s, const std::string& pattern,int64_t maxsplit) {
             std::vector<std::string> result;
             size_t pos = 0;
             while (pos != std::string::npos) {
@@ -305,13 +319,13 @@ namespace builtin {
                 result.push_back(s.substr(pos, foundPos - pos));
                 pos = foundPos + pattern.size();
             }
-            return std::make_shared<std::vector<std::string>>(std::move(result));
+            return builtin::make_fast<std::vector<std::string>>(std::move(result));
         }
 
         // Mirrors Python's str.split() with no separator: split on runs of
         // whitespace, discarding leading/trailing whitespace and producing
         // no empty tokens (unlike split(' ', ...), which does).
-        inline std::shared_ptr<std::vector<std::string>> split_whitespace(const std::string& s, int64_t maxsplit) {
+        inline builtin::fast_ptr<std::vector<std::string>> split_whitespace(const std::string& s, int64_t maxsplit) {
             std::vector<std::string> result;
             size_t pos = 0;
             size_t n = s.size();
@@ -327,7 +341,7 @@ namespace builtin {
                 while (pos < n && !is_space(s[pos])) pos++;
                 result.push_back(s.substr(start, pos - start));
             }
-            return std::make_shared<std::vector<std::string>>(std::move(result));
+            return builtin::make_fast<std::vector<std::string>>(std::move(result));
         }
 
         // Mirrors Python's str.count(sub): number of non-overlapping
@@ -474,7 +488,7 @@ namespace builtin {
             return std::string((char*) stackbuf, outlen);
         }
 
-        inline std::shared_ptr<std::vector<std::string>> re_findall_group1(const std::string& s, const CompiledPattern& pat) {
+        inline builtin::fast_ptr<std::vector<std::string>> re_findall_group1(const std::string& s, const CompiledPattern& pat) {
             // Mirrors Python's re.findall with zero or one capture group:
             // with one group, yields the captured text per match; with
             // none, yields the whole match per match. Advances past each
@@ -498,7 +512,7 @@ namespace builtin {
                 offset = (match_end == offset) ? match_end + 1 : match_end;
             }
             pcre2_match_data_free(match_data);
-            return std::make_shared<std::vector<std::string>>(std::move(result));
+            return builtin::make_fast<std::vector<std::string>>(std::move(result));
         }
 
         inline std::string lower(std::string s) {
@@ -578,7 +592,7 @@ namespace builtin {
             return output;
         }
     }
-    std::shared_ptr<std::vector<std::string>> read_file_to_lines(const std::string& filename) {
+    builtin::fast_ptr<std::vector<std::string>> read_file_to_lines(const std::string& filename) {
         // Open the file
         std::ifstream file(filename);
 
@@ -589,7 +603,7 @@ namespace builtin {
         }
 
         // Create a vector to store lines
-        auto lines = std::make_shared<std::vector<std::string>>();
+        auto lines = builtin::make_fast<std::vector<std::string>>();
 
         // Read file line by line
         std::string line;

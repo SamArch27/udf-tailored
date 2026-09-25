@@ -18,7 +18,7 @@ def fn():
 
 
 def test_run():
-    module = hipy.compiler.compile(fn, fallback=True)
+    module = hipy.compiler.compile(fn, fallback=True, optimize=False)
     print(module)
     eager_free.run(module)
     print(module)

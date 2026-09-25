@@ -12,7 +12,7 @@ def fn():
     print("foo")
 
 def test_run():
-    module = hipy.compiler.compile(fn, fallback=True)
+    module = hipy.compiler.compile(fn, fallback=True, optimize=False)
     print(module)
     eliminate_dead_code.run(module)
     print(module)

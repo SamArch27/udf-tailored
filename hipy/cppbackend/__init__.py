@@ -156,23 +156,23 @@ class CPPBackend:
                     case _:
                         raise NotImplementedError(f"Float width {w} not implemented")
             case ir.ListType(element_type=element_type):
-                return f"std::shared_ptr<std::vector<{self.generate_type(element_type)}>>"
+                return f"builtin::fast_ptr<std::vector<{self.generate_type(element_type)}>>"
             case ir.SetType(element_type=element_type):
-                return f"std::shared_ptr<std::unordered_set<{self.generate_type(element_type)}>>"
+                return f"builtin::fast_ptr<std::unordered_set<{self.generate_type(element_type)}>>"
             case ir.DictType(key_type=key_type, val_type=value_type):
-                return f"std::shared_ptr<std::unordered_map<{self.generate_type(key_type)},{self.generate_type(value_type)}>>"
+                return f"builtin::fast_ptr<std::unordered_map<{self.generate_type(key_type)},{self.generate_type(value_type)}>>"
             case ir.RecordType(members=members):
                 return "std::tuple<" + ", ".join(map(lambda m: self.generate_type(m[1]), members)) + ">"
             case ir.ArrayType(element_type=element_type, shape=shape):
                 self.enable_numpy |= True
                 num_dimensions = len(shape)
-                return f"std::shared_ptr<builtin::ndarray<{self.generate_type(element_type)},{num_dimensions}>>"
+                return f"builtin::fast_ptr<builtin::ndarray<{self.generate_type(element_type)},{num_dimensions}>>"
             case ir.ColumnType():
                 self.enable_arrow |= True
-                return f"std::shared_ptr<builtin::tabular::Column>"
+                return f"builtin::fast_ptr<builtin::tabular::Column>"
             case ir.TableType():
                 self.enable_arrow |= True
-                return f"std::shared_ptr<builtin::tabular::Table>"
+                return f"builtin::fast_ptr<builtin::tabular::Table>"
             case ir.FunctionRefType(arg_types=arg_types, res_type=res_type, closure_type=closure_type):
                 if closure_type is None:
                     return f"std::add_pointer<{self.generate_type(res_type)}({', '.join(map(self.generate_param_type, arg_types))})>::type"
@@ -184,11 +184,11 @@ class CPPBackend:
     def generate_param_type(self, t):
         # The type to declare a *parameter* with, as opposed to a local
         # variable or return value (generate_type). For anything whose
-        # storage type is already a std::string or a std::shared_ptr
+        # storage type is already a std::string or a builtin::fast_ptr
         # (list/set/dict/array/column/table), passing it into a function
-        # by value is a pure cost: a string copy, or an atomic refcount
-        # bump+drop, on every call, for a value the callee only ever
-        # reads. Taking it by const reference instead is free for the
+        # by value is a pure cost: a string copy, or a refcount bump+drop,
+        # on every call, for a value the callee only ever reads. Taking
+        # it by const reference instead is free for the
         # caller (an lvalue binds to a reference with no copy) and safe:
         # every generated call is synchronous and nested, so the
         # argument always outlives the callee's use of it.
@@ -197,7 +197,7 @@ class CPPBackend:
         # a reference wouldn't save anything (and for py::object, taking
         # a reference would just add an indirection to a refcounted
         # handle that's already cheap to copy). Records (std::tuple) are
-        # left by value too for now -- unlike the shared_ptr types their
+        # left by value too for now -- unlike the fast_ptr types their
         # cost scales with member count/size, so blanket-reffing them
         # deserves its own look rather than being folded in here.
         match t:
@@ -464,7 +464,15 @@ class CPPBackend:
             case "json.loads_list_list_str":
                 return f"{self.generate_result(op.result)} =  builtin::json_loads_list_list_str({self.generate_value(op.args[0])});"
             case "json.dumps_list_str":
-                return f"{self.generate_result(op.result)} =  builtin::json_dumps_list_str({self.generate_value(op.args[0])});"        
+                return f"{self.generate_result(op.result)} =  builtin::json_dumps_list_str({self.generate_value(op.args[0])});"
+            case "json.dumps_str_escape":
+                # One-element leaf: JSON-quote/escape a single string, with
+                # no list traversal of its own -- see hipy/lib/json.py's
+                # dumps() for why this exists as a per-element op rather
+                # than json.dumps_list_str's bulk-list shape (it's what
+                # makes json.dumps fusable with a comprehension/genexp that
+                # feeds it, the same way str.join already is).
+                return f"{self.generate_result(op.result)} =  builtin::json_dumps_str_escape({self.generate_value(op.args[0])});"
             case "scalar.string.lower":
                 return f"{self.generate_result(op.result)} =  builtin::string::lower({self.generate_value(op.args[0])});"
             case "scalar.string.upper":
@@ -496,7 +504,7 @@ class CPPBackend:
             case "scalar.string.replace":
                 return f"{self.generate_result(op.result)} =  builtin::string::replace({self.generate_value(op.args[0])},{self.generate_value(op.args[1])},{self.generate_value(op.args[2])});"
             case "list.create":
-                return f"{self.generate_result(op.result)} = std::make_shared<std::vector<{self.generate_type(op.result.type.element_type)}>>();"
+                return f"{self.generate_result(op.result)} = builtin::make_fast<std::vector<{self.generate_type(op.result.type.element_type)}>>();"
             case "list.append":
                 return f"{self.generate_value(op.args[0])}->push_back({self.generate_value(op.args[1])});"
             case "list.iter":
@@ -534,9 +542,21 @@ class CPPBackend:
             case "list.sort":
                 return f"std::sort({self.generate_value(op.args[0])}->begin(), {self.generate_value(op.args[0])}->end(),[&](auto left, auto right){{return {call(op.args[1],"left,right")};}});"
             case "set.from_list":
-                return f"{self.generate_result(op.result)} = std::make_shared<std::unordered_set<{self.generate_type(op.result.type.element_type)}>>({self.generate_value(op.args[0])}->begin(), {self.generate_value(op.args[0])}->end());"
+                return f"{self.generate_result(op.result)} = builtin::make_fast<std::unordered_set<{self.generate_type(op.result.type.element_type)}>>({self.generate_value(op.args[0])}->begin(), {self.generate_value(op.args[0])}->end());"
+            case "set.create":
+                # Empty-set counterpart to set.from_list above, plus
+                # set.insert below for single-element mutation -- see
+                # set.__create__ in hipy/lib/builtins.py for why this
+                # (rather than always going through the bulk set.from_list
+                # call) exists: it lets set(...) construction be written
+                # as a genuinely traced per-element loop, which HiPy's
+                # generic loop-fusion pass (hipy/opt/list_patterns.py) can
+                # then fuse with a comprehension/genexp feeding it.
+                return f"{self.generate_result(op.result)} = builtin::make_fast<std::unordered_set<{self.generate_type(op.result.type.element_type)}>>();"
+            case "set.insert":
+                return f"{self.generate_value(op.args[0])}->insert({self.generate_value(op.args[1])});"
             case "set.to_list":
-                return f"{self.generate_result(op.result)} = std::make_shared<std::vector<{self.generate_type(op.result.type.element_type)}>>({self.generate_value(op.args[0])}->begin(), {self.generate_value(op.args[0])}->end());"
+                return f"{self.generate_result(op.result)} = builtin::make_fast<std::vector<{self.generate_type(op.result.type.element_type)}>>({self.generate_value(op.args[0])}->begin(), {self.generate_value(op.args[0])}->end());"
             case "set.length":
                 return f"{self.generate_result(op.result)} = {self.generate_value(op.args[0])}->size();"
             case "set.contains":
@@ -546,7 +566,7 @@ class CPPBackend:
                 a = self.generate_value(op.args[0])
                 b = self.generate_value(op.args[1])
                 return f"""
-    {self.generate_result(op.result)} = std::make_shared<std::unordered_set<{elem_t}>>();
+    {self.generate_result(op.result)} = builtin::make_fast<std::unordered_set<{elem_t}>>();
     {{
         auto& __hipy_small = {a}->size() < {b}->size() ? *{a} : *{b};
         auto& __hipy_big = {a}->size() < {b}->size() ? *{b} : *{a};
@@ -562,7 +582,7 @@ class CPPBackend:
                 a = self.generate_value(op.args[0])
                 b = self.generate_value(op.args[1])
                 return f"""
-    {self.generate_result(op.result)} = std::make_shared<std::unordered_set<{elem_t}>>(*{a});
+    {self.generate_result(op.result)} = builtin::make_fast<std::unordered_set<{elem_t}>>(*{a});
     {self.generate_value(op.result)}->insert({b}->begin(), {b}->end());
     """
             case "try_or_default":
@@ -643,7 +663,7 @@ class CPPBackend:
             case "python.operator.contains":
                 return binary_op(lambda x, y: f"{x}.contains({y})")
             case "dict.create":
-                return f"{self.generate_result(op.result)} = std::make_shared<std::unordered_map<{self.generate_type(op.result.type.key_type)},{self.generate_type(op.result.type.val_type)}>>();"
+                return f"{self.generate_result(op.result)} = builtin::make_fast<std::unordered_map<{self.generate_type(op.result.type.key_type)},{self.generate_type(op.result.type.val_type)}>>();"
             case "dict.set":
                 return f"{self.generate_value(op.args[0])}->operator[]({self.generate_value(op.args[1])}) = {self.generate_value(op.args[2])};"
             case "null.set":
@@ -686,7 +706,7 @@ class CPPBackend:
                 d = self.generate_value(op.args[0])
                 n = self.generate_value(op.args[1])
                 return f"""
-    {self.generate_result(op.result)} = std::make_shared<std::vector<{key_t}>>();
+    {self.generate_result(op.result)} = builtin::make_fast<std::vector<{key_t}>>();
     {{
         std::vector<std::pair<{val_t}, {key_t}>> __hipy_pairs;
         __hipy_pairs.reserve({d}->size());
@@ -702,7 +722,7 @@ class CPPBackend:
             case "array.create_empty":
                 num_dimensions = len(op.result.type.shape)
                 dims = f"builtin::tupleToArray({self.generate_value(op.args[0])})"
-                return f"{self.generate_result(op.result)} = std::make_shared<builtin::ndarray<{self.generate_type(op.result.type.element_type)},{num_dimensions}>>({dims});"
+                return f"{self.generate_result(op.result)} = builtin::make_fast<builtin::ndarray<{self.generate_type(op.result.type.element_type)},{num_dimensions}>>({dims});"
             case "array.reshape":
                 num_dimensions = len(op.result.type.shape)
                 dims = f"builtin::tupleToArray({self.generate_value(op.args[1])})"
@@ -754,7 +774,7 @@ class CPPBackend:
                 std::vector<builtin::view_info> {info_vector};
                 {"\n".join([f"{info_vector}.push_back({create_view_info(view_info)});" for view_info in op.args[1:]])}
                 auto [{offset}, {dims}, {strides}] = builtin::computeOffsetAndStrides<{len(op.result.type.shape)}>({info_vector}, {self.generate_value(array)}->getStrides(), {self.generate_value(array)}->getOffset());
-                {self.generate_result(op.result)} = std::make_shared<builtin::ndarray<{self.generate_type(array.type.element_type)},{len(op.result.type.shape)}>>({self.generate_value(array)}->get_data(), {dims}, {strides}, {offset});
+                {self.generate_result(op.result)} = builtin::make_fast<builtin::ndarray<{self.generate_type(array.type.element_type)},{len(op.result.type.shape)}>>({self.generate_value(array)}->get_data(), {dims}, {strides}, {offset});
                 """
             case "array.dim":
                 return f"{self.generate_result(op.result)} = {self.generate_value(op.args[0])}->getDimension({self.generate_value(op.args[1])});"
@@ -763,7 +783,7 @@ class CPPBackend:
                 dims = f"dims{self.generate_unique_id()}"
                 res = f"std::array<int64_t,{num_dimensions}> {dims} = {{ {",".join(["-1" for i in range(num_dimensions)])} }};"
                 res += f"builtin::dimensions_from_nested_list({self.generate_value(op.args[0])},0, {dims});"
-                res += f"{self.generate_result(op.result)} = std::make_shared<builtin::ndarray<{self.generate_type(op.result.type.element_type)},{num_dimensions}>>({dims});\n"
+                res += f"{self.generate_result(op.result)} = builtin::make_fast<builtin::ndarray<{self.generate_type(op.result.type.element_type)},{num_dimensions}>>({dims});\n"
                 res += iter_rec(op.result, len(op.result.type.shape), 0, [], lambda
                     indices: f"{self.generate_value(op.result)}->byIndices({{ {",".join(indices)} }}) = {self.generate_value(op.args[1])}({self.generate_value(op.args[0])}->operator[]({")->operator[](".join(indices)}));")
                 return res
@@ -785,7 +805,7 @@ class CPPBackend:
                 list_var = f"cols{self.generate_unique_id()}"
                 field_names = [field for field, _ in op.args[0].type.members]
                 return f"""
-    std::vector<std::pair<std::string,std::shared_ptr<builtin::tabular::Column>>> {list_var};
+    std::vector<std::pair<std::string,builtin::fast_ptr<builtin::tabular::Column>>> {list_var};
     {"\n".join([f"{list_var}.push_back({{ \"{field}\",std::get<{offset}>({self.generate_value(op.args[0])}) }});" for offset, field in enumerate(field_names)])}
     {self.generate_result(op.result)} = builtin::tabular::Table::from_columns({list_var});
                 """
@@ -1137,7 +1157,12 @@ class CPPBackend:
                 return f"{self.generate_result(op.result)} = {{}};"
             case ir.Free(v=v):
                 match v.type:
-                    case ir.ArrayType():
+                    case ir.ArrayType() | ir.ListType() | ir.SetType() | ir.DictType() | ir.ColumnType() | ir.TableType():
+                        # All of these are builtin::fast_ptr<...>-backed
+                        # (see generate_type above), so .reset() drops
+                        # this value's own reference immediately rather
+                        # than waiting for the enclosing function to
+                        # return -- the whole point of eager_free.
                         return f"{self.generate_value(v)}.reset();"
                     case _:
                         return "// free not implemented for this type"

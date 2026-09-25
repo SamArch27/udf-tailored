@@ -572,7 +572,14 @@ class CallBuiltin(Operation):
         return replace_usage_in_list(self.args, old, new)
 
     def clone(self, block, mapping: Dict[SSAValue, SSAValue]):
-        cloned = CallBuiltin(block, self.name, [mapping[a] if a in mapping else a for a in self.args], self.ret_type, self.side_effects)
+        # self.attributes carries compile-time-only metadata some builtins
+        # need (e.g. a regex CallBuiltin's "pattern") that isn't an SSA
+        # value and so can't be recovered from `mapping` -- it has to be
+        # copied across verbatim, the same way self.name/self.ret_type
+        # are, or a cloned copy of such a call silently loses it (surfaces
+        # as generate_re_builtin's `op.attributes["pattern"]` blowing up
+        # on a cloned call whose attributes came back None).
+        cloned = CallBuiltin(block, self.name, [mapping[a] if a in mapping else a for a in self.args], self.ret_type, self.side_effects, self.attributes)
         mapping[self.result] = cloned.result
         return cloned
 

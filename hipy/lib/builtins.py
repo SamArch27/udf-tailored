@@ -6,7 +6,7 @@ from builtins import *
 import builtins
 import hipy
 from hipy.value import CValue, ValueHolder, Value, HLCClassValue, TypeValue, Type, SimpleType, static_object, RawValue, \
-    AnyType, ConstIterValue
+    AnyType, ConstIterValue, HLCFunctionValue
 import hipy.ir as ir
 import hipy.intrinsics as intrinsics
 
@@ -1503,10 +1503,41 @@ class set(Value):
             case set():
                 return value
             case list() as inner:
-                return _context.wrap(
-                    _context.call_builtin("set.from_list", set.SetType(inner._element_type), [value]))
+                # Build the (correctly-typed) empty set here in raw code --
+                # set.SetType(...) needs the element type straight off the
+                # input list, which isn't reachable from traced Python (a
+                # nested class like set.SetType isn't a Value-facing
+                # attribute) -- then hand off to a genuinely traced
+                # per-element loop (_fill_from_list below) rather than the
+                # single bulk set.from_list builtin. That's what lets
+                # set(...) fuse with a comprehension/genexp that feeds it
+                # the same way str.join/Counter/json.dumps already do (see
+                # hipy/opt/list_patterns.py): a bulk builtin has no
+                # per-element loop body to fuse against, but this does.
+                empty = _context.wrap(
+                    _context.call_builtin("set.create", set.SetType(inner._element_type), []))
+                # _fill_from_list is a @hipy.compiled_function -- calling
+                # it directly as a plain Python function from this @raw
+                # method (as e.g. enumerate.__create__ calls the @raw
+                # enumerate._construct from ITS @compiled_function body)
+                # does not work in this direction: a raw method's calls
+                # are ordinary, untraced Python calls, so `lst` would
+                # reach _fill_from_list's `for v in lst:` as a bare
+                # ValueHolder instead of going through the tracer's `for`
+                # handling. perform_call (the same mechanism
+                # context.py's own generic __create__ dispatch uses) is
+                # what actually enters _fill_from_list's compiled/traced
+                # path.
+                return _context.perform_call(_context.wrap(HLCFunctionValue(set._fill_from_list)), [empty, value])
             case _:
                 raise NotImplementedError()
+
+    @staticmethod
+    @hipy.compiled_function
+    def _fill_from_list(result, lst):
+        for v in lst:
+            intrinsics.call_builtin("set.insert", None, [result, v])
+        return result
 
     class SetType(Type):
         def __init__(self, element_type: Type):
@@ -2107,6 +2138,18 @@ def ord(c):
 
 @hipy.compiled_function
 def sorted(input):
-    l = list(input)
+    # Real Python's sorted() never mutates its argument -- it always
+    # returns a *new* list, leaving whatever `input` is bound to
+    # unchanged. `list(input)` is the wrong way to get that copy here:
+    # list.__create__ (see the `list` class above) passes an
+    # already-list input straight through unchanged (`case list():
+    # return value`) rather than copying it, since elsewhere `list(x)`
+    # on an existing list is meant as a cheap identity/type-widening
+    # cast, not a copy. Using it here would make `l` alias `input`
+    # itself, so `l.sort()` would sort `input` in place too -- silently
+    # wrong the moment the caller looks at `input` again after calling
+    # sorted() on it. A comprehension always builds a genuinely new
+    # list regardless of what `input` is, so it's used here instead.
+    l = [v for v in input]
     l.sort()
     return l

@@ -1568,7 +1568,7 @@ def stage_and_compile(func):
     return compiled_fn
 
 
-def compile_function(hlc_function, arg_types, kw_types, module, fallback, debug):
+def compile_function(hlc_function, arg_types, kw_types, module, fallback, debug, optimize=True):
     compiled_fn= hlc_function.get_compiled_fn()
     base_module=hlc_function.pyfunc.__module__
     mangled_func_name = compiled_fn.__name__  # todo: mangle_func_name(fn_node.name, [arg_types[n] for n in arg_order]) + "_".join(arg_order)
@@ -1637,6 +1637,9 @@ def compile_function(hlc_function, arg_types, kw_types, module, fallback, debug)
         # print("analyze",time.time()-astart)
 
         if len(local_problematic) == 0:
+            if optimize:
+                import hipy.opt as opt
+                opt.run_default_optimizations(module, mangled_func_name)
             return
         else:
             #print("problematic", local_problematic)
@@ -1647,13 +1650,13 @@ def compile_function(hlc_function, arg_types, kw_types, module, fallback, debug)
             invalid_action_id -= 1
 
 
-def compile(fn, arg_types=None, fallback=False, debug=True):
+def compile(fn, arg_types=None, fallback=False, debug=True, optimize=True):
     if arg_types is None:
         arg_types = []
     match fn:
         case HLCFunction():
             module = ir.Module()
-            compile_function(fn, arg_types, {}, module, fallback, debug)
+            compile_function(fn, arg_types, {}, module, fallback, debug, optimize=optimize)
 
             return module
         case _:

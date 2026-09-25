@@ -16,7 +16,7 @@ def fn():
     print(arr*2*not_constant(4)+arr*not_constant(3))
 
 def test_run():
-    module = hipy.compiler.compile(fn, fallback=False)
+    module = hipy.compiler.compile(fn, fallback=False, optimize=False)
     assert str(module).count("array.apply_scalar") == 3 and str(module).count("array.binary_op") == 1
     array_patterns.canonicalize_array_ops(module)
     assert str(module).count("array.apply_scalar") == 0 and str(module).count("array.binary_op") == 0 and str(module).count("array.compute") == 4

@@ -59,8 +59,109 @@ namespace builtin {
 
 }
 namespace builtin {
+    // ---------------------------------------------------------------------
+    // A std::shared_ptr-API-compatible smart pointer with a *non-atomic*
+    // refcount, used for every list/dict/set/array/column/table value
+    // HiPy generates.
+    //
+    // Why this is safe: each UDF invocation runs start-to-finish on a
+    // single thread (the generated main()'s row loop -- see
+    // udf_eval.cpp/standalone.cpp -- is a plain sequential for-loop; there
+    // is no std::thread/thread pool/async anywhere in the generated code
+    // or its runtime harness), and no list/dict/set/array/column/table
+    // value is ever cached or shared *across* calls -- every such object
+    // is created, copied and destroyed exclusively by the single thread
+    // executing the call that produced it. That makes std::shared_ptr's
+    // atomic refcount pure overhead for these types: fast_ptr gives the
+    // same ownership/copy semantics without it. (This does not apply to
+    // Apache Arrow's own shared_ptr<arrow::...> handles, which Arrow's
+    // compute kernels may share across its own internal thread pool --
+    // those are left as plain std::shared_ptr and are never wrapped here.)
+    // ---------------------------------------------------------------------
+    template<class T>
+    class fast_ptr {
+    public:
+        fast_ptr() noexcept : ptr_(nullptr), ctrl_(nullptr) {}
+        fast_ptr(std::nullptr_t) noexcept : ptr_(nullptr), ctrl_(nullptr) {}
+
+        fast_ptr(const fast_ptr& other) noexcept : ptr_(other.ptr_), ctrl_(other.ctrl_) {
+            if (ctrl_) ++(*ctrl_);
+        }
+        fast_ptr(fast_ptr&& other) noexcept : ptr_(other.ptr_), ctrl_(other.ctrl_) {
+            other.ptr_ = nullptr;
+            other.ctrl_ = nullptr;
+        }
+        fast_ptr& operator=(const fast_ptr& other) noexcept {
+            if (this != &other) {
+                release();
+                ptr_ = other.ptr_;
+                ctrl_ = other.ctrl_;
+                if (ctrl_) ++(*ctrl_);
+            }
+            return *this;
+        }
+        fast_ptr& operator=(fast_ptr&& other) noexcept {
+            if (this != &other) {
+                release();
+                ptr_ = other.ptr_;
+                ctrl_ = other.ctrl_;
+                other.ptr_ = nullptr;
+                other.ctrl_ = nullptr;
+            }
+            return *this;
+        }
+        fast_ptr& operator=(std::nullptr_t) noexcept {
+            release();
+            return *this;
+        }
+        ~fast_ptr() { release(); }
+
+        // Matches std::shared_ptr::reset(): drops this fast_ptr's own
+        // reference (decrementing/freeing as release() always does) and
+        // leaves it null, without affecting any other fast_ptr that
+        // still shares the same object.
+        void reset() noexcept { release(); }
+
+        T& operator*() const noexcept { return *ptr_; }
+        T* operator->() const noexcept { return ptr_; }
+        T* get() const noexcept { return ptr_; }
+        explicit operator bool() const noexcept { return ptr_ != nullptr; }
+
+        friend bool operator==(const fast_ptr& a, const fast_ptr& b) noexcept { return a.ptr_ == b.ptr_; }
+        friend bool operator!=(const fast_ptr& a, const fast_ptr& b) noexcept { return a.ptr_ != b.ptr_; }
+        friend bool operator==(const fast_ptr& a, std::nullptr_t) noexcept { return a.ptr_ == nullptr; }
+        friend bool operator!=(const fast_ptr& a, std::nullptr_t) noexcept { return a.ptr_ != nullptr; }
+
+        template<class U, class... Args>
+        friend fast_ptr<U> make_fast(Args&&... args);
+
+    private:
+        explicit fast_ptr(T* ptr, long* ctrl) noexcept : ptr_(ptr), ctrl_(ctrl) {}
+
+        void release() noexcept {
+            if (ctrl_) {
+                if (--(*ctrl_) == 0) {
+                    delete ptr_;
+                    delete ctrl_;
+                }
+                ptr_ = nullptr;
+                ctrl_ = nullptr;
+            }
+        }
+
+        T* ptr_;
+        long* ctrl_;
+    };
+
+    template<class T, class... Args>
+    fast_ptr<T> make_fast(Args&&... args) {
+        T* ptr = new T(std::forward<Args>(args)...);
+        long* ctrl = new long(1);
+        return fast_ptr<T>(ptr, ctrl);
+    }
+
     template<class ElT>
-    using List=std::shared_ptr<std::vector<ElT>>;
+    using List=fast_ptr<std::vector<ElT>>;
     template<typename FuncT, typename ClosureT>
     class bound_fn {
     public:

@@ -37,7 +37,7 @@ def fn_add():
 
 
 def test_fold_const_add():
-    module = hipy.compiler.compile(fn_add, fallback=True)
+    module = hipy.compiler.compile(fn_add, fallback=True, optimize=False)
     module = fold_const(module)
     assert str(module).find("const 6") != -1
 
@@ -47,6 +47,6 @@ def fn_sub():
 
 
 def test_fold_const_add():
-    module = hipy.compiler.compile(fn_sub, fallback=True)
+    module = hipy.compiler.compile(fn_sub, fallback=True, optimize=False)
     module = fold_const(module)
     assert str(module).find("const 3") != -1

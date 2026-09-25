@@ -23,7 +23,7 @@ namespace builtin {
     template<typename T, size_t D>
     void dimensions_from_nested_list(const T& list, size_t pos, std::array<int64_t, D>& dimensions);
     template<typename T, size_t D>
-    void dimensions_from_nested_list(const std::shared_ptr<std::vector<T>>& list, size_t pos, std::array<int64_t, D>& dimensions);
+    void dimensions_from_nested_list(const builtin::fast_ptr<std::vector<T>>& list, size_t pos, std::array<int64_t, D>& dimensions);
     template<typename T, size_t D>
     void dimensions_from_nested_list_helper(const T& list, size_t pos, std::array<int64_t, D>& dimensions) {
         if (dimensions[pos] >= 0) {
@@ -40,7 +40,7 @@ namespace builtin {
     }
 
     template<typename T, size_t D>
-    void dimensions_from_nested_list(const std::shared_ptr<std::vector<T>>& list, size_t pos, std::array<int64_t, D>& dimensions) {
+    void dimensions_from_nested_list(const builtin::fast_ptr<std::vector<T>>& list, size_t pos, std::array<int64_t, D>& dimensions) {
         dimensions_from_nested_list_helper(*list, pos, dimensions);
     }
 
@@ -169,7 +169,7 @@ namespace builtin {
     class ndarray {
         std::array<int64_t, D> dimensions;
         std::array<int64_t, D> strides;
-        std::shared_ptr<ndarray_data<EleT>> array_data;
+        builtin::fast_ptr<ndarray_data<EleT>> array_data;
         size_t offset;
         EleT* data;
         size_t num_elements;
@@ -186,12 +186,12 @@ namespace builtin {
                 strides[D - i - 1] = strides[D - i] * dimensions[D - i];
             }
             offset = 0;
-            array_data = std::make_shared<ndarray_data<EleT>>(num_elements);
+            array_data = builtin::make_fast<ndarray_data<EleT>>(num_elements);
             data = array_data->get_data();
             view = false;
         }
 
-        ndarray(std::shared_ptr<ndarray_data<EleT>> array_data, std::array<int64_t, D> dimensions,
+        ndarray(builtin::fast_ptr<ndarray_data<EleT>> array_data, std::array<int64_t, D> dimensions,
                 std::array<int64_t, D> strides, size_t offset,bool view=true): array_data(array_data), dimensions(dimensions),
                                                                 strides(strides), offset(offset),view(view) {
             num_elements = 1;
@@ -205,7 +205,7 @@ namespace builtin {
             return num_elements;
         }
 
-        std::shared_ptr<ndarray_data<EleT>> get_data() {
+        builtin::fast_ptr<ndarray_data<EleT>> get_data() {
             return array_data;
         }
 
@@ -248,11 +248,11 @@ namespace builtin {
         }
 
         template<class OtherEleT>
-        std::shared_ptr<ndarray<OtherEleT, D>> with_same_dims() {
-            return std::make_shared<ndarray<OtherEleT, D>>(dimensions);
+        builtin::fast_ptr<ndarray<OtherEleT, D>> with_same_dims() {
+            return builtin::make_fast<ndarray<OtherEleT, D>>(dimensions);
         }
-        std::shared_ptr<ndarray<EleT,D>> materialize() {
-            auto tempData_ = std::make_shared<ndarray_data<EleT>>(num_elements);
+        builtin::fast_ptr<ndarray<EleT,D>> materialize() {
+            auto tempData_ = builtin::make_fast<ndarray_data<EleT>>(num_elements);
             auto tempData= tempData_->get_data();
             std::array<int64_t, D> natural_strides;
             natural_strides[D - 1] = 1;
@@ -268,14 +268,14 @@ namespace builtin {
                 }
                 tempData[i] = data[index];
             }
-            return std::make_shared<ndarray<EleT, D>>(tempData_, dimensions, natural_strides, 0,false);
+            return builtin::make_fast<ndarray<EleT, D>>(tempData_, dimensions, natural_strides, 0,false);
         }
 
         template<size_t ND>
-        std::shared_ptr<ndarray<EleT, ND>> reshape(std::array<int64_t, ND> newdims) {
+        builtin::fast_ptr<ndarray<EleT, ND>> reshape(std::array<int64_t, ND> newdims) {
             auto [success, newstrides] = try_reshape<ND,D>(dimensions, strides, newdims);
             if(success) {
-                return std::make_shared<ndarray<EleT, ND>>(array_data,newdims, newstrides, offset,true);
+                return builtin::make_fast<ndarray<EleT, ND>>(array_data,newdims, newstrides, offset,true);
             }else {
                 return materialize()->reshape(newdims);
             }
