@@ -121,6 +121,71 @@ class CPPBackend:
         self.enable_numpy = False
         self.global_constants = ""
         self.global_py_constants = {}
+        self.json_shape_helpers = {}
+
+    def _ensure_json_shape_helpers(self, shape):
+        """Returns (is_fn_name, convert_fn_name): the names of the C++
+        classify/convert functions for `shape` (a hipy.json_shapes
+        descriptor tuple), generating their recursive definitions into
+        self.global_constants the first time this exact shape is needed
+        and reusing them (by mangled shape) for every later call site --
+        including nested call sites for sub-shapes, e.g. list[dict[str,str]]
+        and dict[str,str] share the same dict[str,str] helpers. This is
+        what lets json.parse_dispatch (below) support any shape
+        expressible in hipy.json_shapes' grammar instead of a fixed,
+        hand-written menu of shapes."""
+        import hipy.json_shapes as json_shapes
+        key = json_shapes.mangle_shape(shape)
+        if key in self.json_shape_helpers:
+            return self.json_shape_helpers[key]
+        is_name = f"__hipy_json_is_{key}"
+        conv_name = f"__hipy_json_convert_{key}"
+        # Reserve the names before recursing so a shape that (transitively)
+        # mentions itself wouldn't infinite-loop -- JSON shapes here never
+        # actually do, but this keeps the memoization safe regardless.
+        self.json_shape_helpers[key] = (is_name, conv_name)
+        kind = shape[0]
+        if kind == "str":
+            self.global_constants += f"""
+inline bool {is_name}(const nlohmann::json& __v) {{ return __v.is_string(); }}
+inline std::string {conv_name}(const nlohmann::json& __v) {{ return __v.get<std::string>(); }}
+"""
+        elif kind == "list":
+            inner_is, inner_conv = self._ensure_json_shape_helpers(shape[1])
+            result_t = json_shapes.cpp_type(shape)
+            elem_t = json_shapes.cpp_type(shape[1])
+            self.global_constants += f"""
+inline bool {is_name}(const nlohmann::json& __v) {{
+    if (!__v.is_array()) return false;
+    for (const auto& __el : __v) {{ if (!{inner_is}(__el)) return false; }}
+    return true;
+}}
+inline {result_t} {conv_name}(const nlohmann::json& __v) {{
+    auto __result = builtin::make_fast<std::vector<{elem_t}>>();
+    __result->reserve(__v.size());
+    for (const auto& __el : __v) {{ __result->push_back({inner_conv}(__el)); }}
+    return __result;
+}}
+"""
+        elif kind == "dict_str":
+            inner_is, inner_conv = self._ensure_json_shape_helpers(shape[1])
+            result_t = json_shapes.cpp_type(shape)
+            val_t = json_shapes.cpp_type(shape[1])
+            self.global_constants += f"""
+inline bool {is_name}(const nlohmann::json& __v) {{
+    if (!__v.is_object()) return false;
+    for (const auto& [__k, __val] : __v.items()) {{ if (!{inner_is}(__val)) return false; }}
+    return true;
+}}
+inline {result_t} {conv_name}(const nlohmann::json& __v) {{
+    auto __result = builtin::make_fast<std::unordered_map<std::string,{val_t}>>();
+    for (const auto& [__k, __val] : __v.items()) {{ (*__result)[__k] = {inner_conv}(__val); }}
+    return __result;
+}}
+"""
+        else:
+            raise json_shapes.ShapeError(f"unknown shape descriptor {shape!r}")
+        return self.json_shape_helpers[key]
 
     def generate_type(self, t):
         match t:
@@ -471,6 +536,58 @@ class CPPBackend:
                 return f"{self.generate_result(op.result)} =  builtin::json_loads_list_dict_str_str({self.generate_value(op.args[0])});"
             case "json.loads_list_list_str":
                 return f"{self.generate_result(op.result)} =  builtin::json_loads_list_list_str({self.generate_value(op.args[0])});"
+            case "json.parse_dispatch":
+                # Backs hipy/speculative.py's compile_speculative: parses
+                # attributes["shapes"] -- the *full*, priority-ordered list
+                # of candidate shape descriptor strings for one
+                # json.loads(...) call site, exactly as passed to
+                # compile_speculative -- and, from exactly ONE
+                # nlohmann::json::parse of the input, builds a single
+                # std::tuple<int64_t, T0, T1, ...> (op.result.type is the
+                # matching ir.RecordType, built by
+                # hipy.internal_values._named_tuple.NamedTupleType) holding
+                # both the index (into that same list -- so index 0 is the
+                # highest-priority/most-likely candidate) of the first shape
+                # the actual JSON matches (or -1), *and* the concretely
+                # converted value for every candidate shape, default
+                # -constructed where it doesn't apply. hipy/speculative.py's
+                # generated dispatcher compares the index field against each
+                # surviving candidate's own position (see _named_tuple's
+                # __hipy_getattr__, which turns `.idx`/`.v{i}` into a plain
+                # RecordGet/std::get<...>), and every surviving candidate
+                # reads its own `.v{i}` field the same way -- so the input is
+                # parsed exactly once, full stop, no matter how many
+                # candidates there are or which one (if any) matches.
+                import hipy.json_shapes as json_shapes
+                shapes = [json_shapes.parse_shape(s) for s in op.attributes["shapes"]]
+                helper_names = [self._ensure_json_shape_helpers(s) for s in shapes]
+                members = op.result.type.members  # [("_elt0", idx type), ("_elt1", T0), ...]
+                decls = "\n        ".join(
+                    f"{self.generate_type(members[i + 1][1])} __v{i}{{}};" for i in range(len(shapes)))
+                check_lines = []
+                for i, (is_name, conv_name) in enumerate(helper_names):
+                    kw = "if" if i == 0 else "else if"
+                    check_lines.append(f"{kw} ({is_name}(__parsed)) {{ __idx = {i}; __v{i} = {conv_name}(__parsed); }}")
+                checks = "\n            ".join(check_lines)
+                make_tuple_args = ", ".join(["__idx"] + [f"__v{i}" for i in range(len(shapes))])
+                return f"""
+    {self.generate_result(op.result)};
+    {{
+        nlohmann::json __parsed;
+        bool __ok = true;
+        try {{
+            __parsed = nlohmann::json::parse({self.generate_value(op.args[0])});
+        }} catch (...) {{
+            __ok = false;
+        }}
+        int64_t __idx = -1;
+        {decls}
+        if (__ok) {{
+            {checks}
+        }}
+        {self.generate_value(op.result)} = std::make_tuple({make_tuple_args});
+    }}
+    """
             case "json.dumps_list_str":
                 return f"{self.generate_result(op.result)} =  builtin::json_dumps_list_str({self.generate_value(op.args[0])});"
             case "json.dumps_str_escape":
