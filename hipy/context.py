@@ -338,6 +338,49 @@ class Context:
                 case str() | bytes():
                     return self.constant(val)
                 case set() | frozenset():
+                    # Fast path: every element is a plain constant-foldable
+                    # scalar (str/int/float/bool -- exactly what
+                    # cppbackend.generate_constant already knows how to
+                    # emit) -- hoist the WHOLE set to a single
+                    # process-lifetime C++ global, built once at
+                    # static-init time, via the same ir.Constant +
+                    # cppbackend.global_constants mechanism that already
+                    # hoists string-literal constants (see
+                    # cppbackend/__init__.py's `case ir.Constant` and
+                    # `generate_constant`).
+                    #
+                    # This fixes a real, confirmed-catastrophic bug:
+                    # without it, a module-level `_foo = set([...])`
+                    # global (e.g. UDFBench's 3881-entry `_stopwords`) was
+                    # re-traced by get_by_name on *every* reference --
+                    # including references sitting inside a per-element
+                    # loop body -- so the entire set (every one of its N
+                    # inserts) was rebuilt from scratch on every single
+                    # loop iteration, not once per call and not once
+                    # ever. Building it as a real global sidesteps that
+                    # entirely: whichever function first references the
+                    # name gets an ir.Constant whose value is constructed
+                    # exactly once, at program startup; every other
+                    # reference (in this function or any other) just
+                    # reads the same already-built global. It's a plain
+                    # global, not thread_local -- the value is read-only
+                    # after construction, so there's nothing per-thread
+                    # to protect and no benefit to a separate copy per
+                    # thread.
+                    #
+                    # Falls back to the pre-existing build-a-list-then-
+                    # set() sequence for an empty set (no element to
+                    # infer a type from) or when any element isn't one of
+                    # the scalar kinds generate_constant supports -- this
+                    # fast path only needs to cover what's actually
+                    # hoistable; anything else still works exactly as
+                    # before, just without the hoist.
+                    if len(val) > 0 and all(isinstance(e, (bool, int, float, str)) for e in val):
+                        first_holder = self.constant(next(iter(val)))
+                        elem_type = first_holder.value.__hipy_get_type__()
+                        set_type = lib.builtins.set.SetType(elem_type)
+                        const_op = ir.Constant(self.block, frozenset(val), set_type.ir_type())
+                        return self.wrap(set_type.construct(const_op.result, self))
                     # A module-level `_foo = set([...])` global: build it as
                     # a HiPy list-of-constants, then run it through set's
                     # own __create__ exactly as `set(some_list)` would be

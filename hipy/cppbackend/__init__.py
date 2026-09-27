@@ -122,6 +122,75 @@ class CPPBackend:
         self.global_constants = ""
         self.global_py_constants = {}
         self.json_shape_helpers = {}
+        self.last_use = {}
+
+    def _compute_last_use(self, fn: ir.Function):
+        """Returns {SSAValue: Operation}: for every value produced within
+        this function's own straight-line, top-level op list (fn.body.ops
+        -- the same scope hipy/opt/eager_free.py's insert_free_func already
+        operates on, for the same reason: neither this nor that pass
+        currently recurses into a nested block, e.g. IfElse's ifBody/
+        elseBody, so a value whose true last use is inside one branch of an
+        if/else is never recorded here -- see maybe_move's docstring for
+        what that means in practice), the single Operation that is its
+        last use, in forward execution order.
+
+        This mirrors eager_free.insert_free_func's reverse scan exactly
+        (same op.get_used_values() traversal, same skip of values produced
+        by the ir.Function itself i.e. this function's own parameters --
+        those are already taken by const reference, per generate_param_type,
+        so there's nothing to gain by ever wrapping one in std::move, and
+        excluding them here just keeps that out of the result cleanly). The
+        two passes solve different problems (eager_free decides where to
+        .reset() a ref_ptr; this decides where a std::move is provably
+        safe) but rest on the identical liveness fact: the last op, in
+        textual/IR order, to use a value is the last op that will *ever*
+        use it, for any op sequence eager_free itself already handles
+        soundly -- including a for-loop's single, opaque "call this
+        function once per element" op (e.g. "list.iter"/"scalar.string.iter"
+        in generate_builtin): such an op's *single* IR-level use of its
+        closure/accumulator arguments is exactly why this scan is safe by
+        construction for those two, while still being unsafe to build a
+        *codegen-level* move around inside such an op's own generated C++
+        (its argument text is emitted once but executes once per loop
+        iteration) -- which is exactly why maybe_move only ever fires for
+        an explicit, audited whitelist of single-shot ops (MakeRecord,
+        list.append, set.insert, dict.set), never generically.
+
+        Also excludes a value produced by an ir.Constant whose type is
+        ir.StringType, or whose constant value is a set/frozenset/dict:
+        unlike every other per-call value a function body computes,
+        generate_op's own ir.Constant case (below) hoists a *string*
+        constant's result, or a constant-foldable *set* or *dict*
+        literal's result, out to self.global_constants -- a single
+        process-lifetime C++ global, initialized once, shared by *every*
+        call to this function
+        (and every other function that happens to reference the
+        identical constant) -- not a fresh local recomputed on each
+        invocation the way this whole analysis otherwise assumes per
+        function. This was found the hard way: an
+        earlier version of this pass moved a join separator's " " string
+        constant out of a closure record on its first use, leaving the
+        shared global itself moved-from (empty) for every subsequent call
+        -- 'sortname("x y")' silently became "xy" starting on the second
+        call. Every other producer this scan sees is a genuine per-call
+        local, so this is the one deliberate, narrow carve-out."""
+        last_use = {}
+        used = set()
+        for op in reversed(fn.body.ops):
+            if isinstance(op, (ir.Return, ir.Yield)):
+                continue
+            for v in op.get_used_values():
+                if v not in used:
+                    used.add(v)
+                    if isinstance(v.producer, ir.Function):
+                        continue
+                    if isinstance(v.producer, ir.Constant) and (
+                        isinstance(v.type, ir.StringType) or isinstance(v.producer.v, (set, frozenset, dict))
+                    ):
+                        continue
+                    last_use[v] = op
+        return last_use
 
     def _ensure_json_shape_helpers(self, shape):
         """Returns (is_fn_name, convert_fn_name): the names of the C++
@@ -249,6 +318,25 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
             case _:
                 raise NotImplementedError(f"Type {t} not implemented")
 
+    def _expensive_to_copy(self, t):
+        """True for a type whose by-value copy costs more than binding a
+        reference to it (a real buffer copy for StringType, or at least an
+        atomic refcount bump for the ref_ptr-backed container types) --
+        shared by generate_param_type (whether to take a *parameter* by
+        const reference) and the RecordGet codegen (whether to bind a
+        record field by const reference instead of copying it out), so the
+        two can't drift apart. False for plain scalars/bool/py::object
+        (a reference would cost more than the copy it avoids) and for the
+        boxed=False list/set/dict case (already a bare, cheap-to-copy
+        stack_ptr)."""
+        match t:
+            case ir.ListType(boxed=False) | ir.SetType(boxed=False) | ir.DictType(boxed=False):
+                return False
+            case ir.StringType() | ir.ListType() | ir.SetType() | ir.DictType() | ir.ArrayType() | ir.ColumnType() | ir.TableType() | ir.RecordType():
+                return True
+            case _:
+                return False
+
     def generate_param_type(self, t):
         # The type to declare a *parameter* with, as opposed to a local
         # variable or return value (generate_type). For anything whose
@@ -264,20 +352,34 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
         # Scalars, bools, and py::object are cheap enough by value that
         # a reference wouldn't save anything (and for py::object, taking
         # a reference would just add an indirection to a refcounted
-        # handle that's already cheap to copy). Records (std::tuple) are
-        # left by value too for now -- unlike the ref_ptr types their
-        # cost scales with member count/size, so blanket-reffing them
-        # deserves its own look rather than being folded in here.
-        match t:
-            case ir.ListType(boxed=False) | ir.SetType(boxed=False) | ir.DictType(boxed=False):
-                # Already just a raw pointer (stack_ptr) -- as cheap
-                # to pass by value as by reference, and by-value keeps it
-                # consistent with the plain-scalar/record case below.
-                return self.generate_type(t)
-            case ir.StringType() | ir.ListType() | ir.SetType() | ir.DictType() | ir.ArrayType() | ir.ColumnType() | ir.TableType():
-                return f"const {self.generate_type(t)}&"
-            case _:
-                return self.generate_type(t)
+        # handle that's already cheap to copy).
+        #
+        # Records (std::tuple) get the same const-ref treatment: they're
+        # HiPy's mechanism for a for-loop body's closure ("read-only
+        # inputs", see Context._for in hipy/context.py) and its
+        # loop-carried accumulator, both passed into a freshly generated
+        # per-iteration function (loop_fnN) -- and, before this, both
+        # copied by value on *every single call*, i.e. every iteration.
+        # For a closure that never changes across the loop, that's a
+        # pure, repeated waste; for an accumulator (e.g. a string built
+        # up by str.join), it's an extra full copy of the
+        # already-computed-so-far value stacked on top of the
+        # concatenation's own cost, every iteration.
+        #
+        # This is safe for the exact same reason string/list/dict/etc.
+        # already are: every generated call is synchronous and nested, so
+        # the argument outlives the callee's use of it -- plus records
+        # specifically are never mutated in place once built (every
+        # MakeRecord constructs a fresh tuple; RecordGet only ever reads
+        # one back out, never assigns through std::get<i>(...)), so
+        # there's no in-place-mutation semantics a reference could break
+        # even in principle. (Unlike list/dict/set, records have no
+        # unboxed/stack_ptr representation, so there's no by-value-anyway
+        # case to carve out here.)
+        if self._expensive_to_copy(t):
+            return f"const {self.generate_type(t)}&"
+        else:
+            return self.generate_type(t)
 
     def generate_value(self, val: ir.SSAValue):
         return f"val_{val.id}"
@@ -329,25 +431,41 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
     def generate_re_builtin(self, op):
         pattern = op.attributes["pattern"]
         re_var = f"__hipy_re{self.generate_unique_id()}"
-        # A function-local static: compiled from the pattern once, on
-        # first execution of this call site, then reused. The pattern is
-        # always a compile-time constant (see hipy/lib/re.py), so this is
-        # safe and avoids recompiling the same regex on every call.
-        # PCRE2-backed (builtin::string::CompiledPattern, cppbackend/builtin.h)
-        # rather than std::regex -- a real backtracking engine, supports
-        # lookahead/lookbehind/backreferences that std::regex's
-        # ECMAScript grammar doesn't (at least in this libstdc++ build).
-        decl = f'static const builtin::string::CompiledPattern {re_var}(R"HIPYRE({pattern})HIPYRE");\n'
+        # Hoisted to a real, process-lifetime C++ global -- compiled
+        # exactly once, before main() ever runs, via the same
+        # self.global_constants mechanism cppbackend already uses for
+        # string/set/dict constants (see generate_op's `case
+        # ir.Constant`). The pattern is always a compile-time constant
+        # (see hipy/lib/re.py), so every call site with the same pattern
+        # text is safe to share -- there's nothing per-call or per-thread
+        # to isolate; a plain global, not thread_local, matches that: the
+        # CompiledPattern is read-only after this one construction.
+        #
+        # This used to be a function-local `static` instead: also
+        # compiled only once in practice, but a local static still pays a
+        # guard-variable check (has this been initialized yet?) on every
+        # single call to decide that -- and, being a variable-length
+        # object with a non-trivial destructor, the compiler can't always
+        # optimize that check away. A true global is initialized
+        # unconditionally at program startup, so every call to the
+        # generated function just uses it -- no per-call check at all.
+        #
+        # PCRE2-backed (builtin::string::CompiledPattern,
+        # cppbackend/builtin.h) rather than std::regex -- a real
+        # backtracking engine, supports lookahead/lookbehind/backreferences
+        # that std::regex's ECMAScript grammar doesn't (at least in this
+        # libstdc++ build).
+        self.global_constants += f'const builtin::string::CompiledPattern {re_var}(R"HIPYRE({pattern})HIPYRE");\n'
         match op.name:
             case "re.findall_group1":
-                return f"{decl}{self.generate_result(op.result)} = builtin::string::re_findall_group1({self.generate_value(op.args[0])}, {re_var});"
+                return f"{self.generate_result(op.result)} = builtin::string::re_findall_group1({self.generate_value(op.args[0])}, {re_var});"
             case "re.test":
-                return f"{decl}{self.generate_result(op.result)} = builtin::string::re_test({self.generate_value(op.args[0])}, {re_var});"
+                return f"{self.generate_result(op.result)} = builtin::string::re_test({self.generate_value(op.args[0])}, {re_var});"
             case "re.match_group1_start":
-                return f"{decl}{self.generate_result(op.result)} = builtin::string::re_match_group1_start({self.generate_value(op.args[0])}, {self.generate_value(op.args[1])}, {re_var});"
+                return f"{self.generate_result(op.result)} = builtin::string::re_match_group1_start({self.generate_value(op.args[0])}, {self.generate_value(op.args[1])}, {re_var});"
             case "re.sub_group1":
                 ecma_fmt = self._python_repl_to_ecma(op.attributes["repl"])
-                return f'{decl}{self.generate_result(op.result)} = builtin::string::re_sub_group1({self.generate_value(op.args[0])}, {re_var}, R"HIPYRE({ecma_fmt})HIPYRE");'
+                return f'{self.generate_result(op.result)} = builtin::string::re_sub_group1({self.generate_value(op.args[0])}, {re_var}, R"HIPYRE({ecma_fmt})HIPYRE");'
             case _:
                 raise NotImplementedError()
 
@@ -643,7 +761,7 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
                             f"{self.generate_result(op.result)}(&{storage_var});")
                 return f"{self.generate_result(op.result)} = builtin::make_fast<std::vector<{elem_t}>>();"
             case "list.append":
-                return f"{self.generate_value(op.args[0])}->push_back({self.generate_value(op.args[1])});"
+                return f"{self.generate_value(op.args[0])}->push_back({self.maybe_move(op, op.args[1])});"
             case "list.iter":
                 iter_var = f"v{self.generate_unique_id()}"
                 return f"""
@@ -677,7 +795,19 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
             case "list.set":
                 return f"(*{self.generate_value(op.args[0])})[{self.generate_value(op.args[1])}] = {self.generate_value(op.args[2])};"
             case "list.sort":
-                return f"std::sort({self.generate_value(op.args[0])}->begin(), {self.generate_value(op.args[0])}->end(),[&](auto left, auto right){{return {call(op.args[1],"left,right")};}});"
+                # The comparator is invoked O(n log n) times by std::sort,
+                # so by-value lambda params (the previous `auto left, auto
+                # right`) copied two elements out of the vector on *every*
+                # comparison -- for a list[str], two full string copies per
+                # comparison, even though the comparator function itself
+                # (op.args[1], e.g. a user sort key/cmp compiled to a
+                # top-level function) already takes its own params by
+                # const reference (see generate_param_type). `const auto&`
+                # here removes that copy entirely; std::sort's own element
+                # swaps/moves (reordering the vector's actual storage) are
+                # unaffected, since those already go through std::string's
+                # move assignment regardless of this lambda's signature.
+                return f"std::sort({self.generate_value(op.args[0])}->begin(), {self.generate_value(op.args[0])}->end(),[&](const auto& left, const auto& right){{return {call(op.args[1],"left,right")};}});"
             case "set.from_list":
                 return f"{self.generate_result(op.result)} = builtin::make_fast<std::unordered_set<{self.generate_type(op.result.type.element_type)}>>({self.generate_value(op.args[0])}->begin(), {self.generate_value(op.args[0])}->end());"
             case "set.create":
@@ -696,7 +826,7 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
                             f"{self.generate_result(op.result)}(&{storage_var});")
                 return f"{self.generate_result(op.result)} = builtin::make_fast<std::unordered_set<{elem_t}>>();"
             case "set.insert":
-                return f"{self.generate_value(op.args[0])}->insert({self.generate_value(op.args[1])});"
+                return f"{self.generate_value(op.args[0])}->insert({self.maybe_move(op, op.args[1])});"
             case "set.to_list":
                 return f"{self.generate_result(op.result)} = builtin::make_fast<std::vector<{self.generate_type(op.result.type.element_type)}>>({self.generate_value(op.args[0])}->begin(), {self.generate_value(op.args[0])}->end());"
             case "set.length":
@@ -813,7 +943,7 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
                             f"{self.generate_result(op.result)}(&{storage_var});")
                 return f"{self.generate_result(op.result)} = builtin::make_fast<std::unordered_map<{key_t},{val_t}>>();"
             case "dict.set":
-                return f"{self.generate_value(op.args[0])}->operator[]({self.generate_value(op.args[1])}) = {self.generate_value(op.args[2])};"
+                return f"{self.generate_value(op.args[0])}->operator[]({self.maybe_move(op, op.args[1])}) = {self.maybe_move(op, op.args[2])};"
             case "null.set":
                 return "builtin::hipy_set_null();"
             case "dict.get":
@@ -1314,6 +1444,66 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
                         return f"{self.generate_value(v)}.reset();"
                     case _:
                         return "// free not implemented for this type"
+            case ir.Constant(result=r, v=v) if isinstance(v, (set, frozenset)):
+                # A constant-foldable set/frozenset (hipy/context.py's
+                # get_by_name fast path for a module-level `set([...])`
+                # global, e.g. UDFBench's 3881-entry `_stopwords`) --
+                # hoisted to a single process-lifetime C++ global, built
+                # once at static-init time, exactly like the StringType
+                # case below already does for string literals. Without
+                # this, every reference to such a name re-traced the
+                # entire "build it" sequence -- catastrophic when that
+                # reference sat inside a per-element loop body, rebuilding
+                # the whole set from scratch on every iteration.
+                #
+                # A plain global (never thread_local): the value is
+                # read-only after this one construction, so there is
+                # nothing per-thread to protect and nothing to gain from
+                # a separate copy per thread.
+                #
+                # std::unordered_set's constructor overload set includes
+                # one taking std::initializer_list<value_type>, but that
+                # overload can't be reached by simply writing
+                # make_fast<unordered_set<T>>({e1, e2, ...}): template
+                # argument deduction cannot infer a forwarding-reference
+                # parameter pack from a bare, untyped braced-init-list.
+                # Spelling it as an explicitly-typed
+                # std::initializer_list<T>{...} makes the argument's type
+                # concrete, so deduction (and then perfect-forwarding into
+                # unordered_set's initializer_list constructor) succeeds.
+                elem_t = self.generate_type(r.type.element_type)
+                elems = ", ".join(self.generate_constant(e) for e in v)
+                init_list = f"std::initializer_list<{elem_t}>{{{elems}}}"
+                str = f"{self.generate_result(r)} = builtin::make_fast<std::unordered_set<{elem_t}>>({init_list});"
+                self.global_constants += str + "\n"
+                return ""
+            case ir.Constant(result=r, v=v) if isinstance(v, dict):
+                # A constant-foldable dict literal (hipy/lib/builtins.py's
+                # _concrete_dict.__abstract__ fast path, e.g. a
+                # function-local `{"EUR": 1.0, "USD": 1.09, ...}` literal
+                # like UDFBench's converttoeuro) -- hoisted to a single
+                # process-lifetime C++ global, built once at static-init
+                # time, exactly like the set/frozenset case just above.
+                # Without this, the dict was rebuilt (one dict.create plus
+                # one insert per entry) every time it was forced to a real
+                # value -- for a dict literal written inside a function
+                # body, that's every single call.
+                #
+                # std::unordered_map's constructor overload set includes
+                # one taking std::initializer_list<value_type> (value_type
+                # here being std::pair<const K, V>), reached the same way
+                # as the set case above: an explicitly-typed
+                # std::initializer_list<...>{...} so template argument
+                # deduction has a concrete type to deduce Args from.
+                key_t = self.generate_type(r.type.key_type)
+                val_t = self.generate_type(r.type.val_type)
+                pair_t = f"std::pair<const {key_t}, {val_t}>"
+                entries = ", ".join(
+                    f"{{{self.generate_constant(k)}, {self.generate_constant(val)}}}" for k, val in v.items())
+                init_list = f"std::initializer_list<{pair_t}>{{{entries}}}"
+                str = f"{self.generate_result(r)} = builtin::make_fast<std::unordered_map<{key_t},{val_t}>>({init_list});"
+                self.global_constants += str + "\n"
+                return ""
             case ir.Constant(result=r, v=v):
                 str = f"{self.generate_result(r)} = {self.generate_constant(v)};"
                 if isinstance(r.type, ir.StringType):
@@ -1326,12 +1516,32 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
             case ir.CallBuiltin():
                 return self.generate_builtin(op)
             case ir.MakeRecord(values=values, result=r):
-                vals = [self.generate_value(values[field]) for field, _ in r.type.members]
+                vals = [self.maybe_move(op, values[field]) for field, _ in r.type.members]
                 return f"{self.generate_result(r)} = std::make_tuple({', '.join(vals)});"
             case ir.RecordGet(record=record, member=field, result=r):
+                # Binds a reference to the field inside `record` instead of
+                # copying it out, for exactly the types where that copy is
+                # worth avoiding (see _expensive_to_copy) -- safe because
+                # (a) `record` (now itself taken by const reference at any
+                # function boundary, per generate_param_type) outlives this
+                # op's own scope, and (b) records are never mutated in
+                # place once built (MakeRecord always constructs a fresh
+                # tuple; nothing ever assigns through std::get<i>(...)), so
+                # there's no risk of the reference observing a later
+                # mutation that wouldn't already be visible in Python's own
+                # (copy-free, immutable-tuple) semantics. C++ doesn't
+                # distinguish a `const T&` from a `T` at any later use site
+                # (arithmetic, comparisons, passing to another `const&`
+                # parameter all just work) -- the only thing this forecloses
+                # is later `std::move`-ing out of this specific value, which
+                # would just silently fall back to a copy, not break.
                 field_names = [m[0] for m in record.type.members]
                 pos = field_names.index(field)
-                return f"{self.generate_result(r)} = std::get<{pos}>({self.generate_value(record)});"
+                get_expr = f"std::get<{pos}>({self.generate_value(record)})"
+                if self._expensive_to_copy(r.type):
+                    return f"const {self.generate_type(r.type)}& {self.generate_value(r)} = {get_expr};"
+                else:
+                    return f"{self.generate_result(r)} = {get_expr};"
             case ir.PyImport(name=name, result=r):
                 self.global_py_constants[self.generate_value(r)] = f"py::module::import(\"{(name)}\")";
                 return ""
@@ -1388,6 +1598,38 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
             case _:
                 raise NotImplementedError(f"Op {op} not implemented")
 
+    def maybe_move(self, op, v):
+        """Returns generate_value(v), wrapped in std::move(...) iff `op` is
+        exactly v's last use in the current function (self.last_use,
+        computed fresh per function by generate_function below) and v's
+        type is one _expensive_to_copy says is actually worth moving.
+
+        Only call this from an op's own codegen case, passing that same
+        op -- never speculatively. It's only safe to call from a
+        whitelisted, audited set of op kinds whose generated C++ text
+        references each of their used values exactly once, unconditionally
+        (MakeRecord, "list.append", "set.insert", "dict.set" today): a
+        value's IR-level "last use" is a single op instance, but that op's
+        *generated text* isn't always single-shot -- "list.iter" and
+        "scalar.string.iter" (see generate_builtin) each reference their
+        closure/accumulator arguments exactly once in the Python template
+        string, but that template is a for-loop body, so the real,
+        run-time last read of that argument is on the *final* iteration,
+        not textually visible to any per-op analysis. Wrapping such an
+        argument in std::move here would move it out from under every
+        iteration but the last -- silently reading a moved-from value on
+        every earlier one. Because self.last_use only ever maps a value to
+        the *one* op object that is its recorded last use, calling this
+        from any op other than that exact one is already a no-op (the
+        identity check fails and it falls back to a plain copy) -- the
+        discipline that matters is not calling it at all from a
+        non-whitelisted op's case, so a future whitelist addition needs
+        the same "does this op's own codegen text use each argument
+        exactly once, unconditionally" audit before being added here."""
+        if self.last_use.get(v) is op and self._expensive_to_copy(v.type):
+            return f"std::move({self.generate_value(v)})"
+        return self.generate_value(v)
+
     def generate_function(self, func: ir.Function):
         template = env.from_string("""
     inline {{ret_type}} {{fn_name}}({{fn_args}}){
@@ -1398,6 +1640,7 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
         def generate_args():
             return ", ".join(map(lambda arg: f"{self.generate_param_type(arg.type)} val_{arg.id}", func.args))
 
+        self.last_use = self._compute_last_use(func)
         return template.render(ret_type=self.generate_type(func.res_type), fn_name=func.name, fn_args=generate_args(),
                                fn_ops=textwrap.indent(
                                    "\n".join(map(lambda op: self.generate_op(op), func.body.ops)),

@@ -1657,6 +1657,36 @@ class _concrete_dict(dict):
                                                                             self._to_insert])
 
     def __abstract__(self, _context):
+        # Fast path: every key and value is a plain constant-foldable
+        # scalar (str/int/float/bool -- exactly what
+        # cppbackend.generate_constant knows how to emit), and nothing's
+        # been appended via __setitem__ with a non-constant key
+        # (self._to_insert empty) -- hoist the WHOLE dict to a single
+        # process-lifetime C++ global, built once at static-init time.
+        # This mirrors the identical fast path added to
+        # Context.get_by_name for a module-level `set(...)` constant
+        # (see there for the full story and the corresponding
+        # cppbackend/__init__.py codegen), just for a dict literal
+        # instead of a set literal.
+        #
+        # Without this, __abstract__ -- the general path just below,
+        # one dict.create call plus one traced __setitem__ call per
+        # entry -- runs fresh, from scratch, every single time this
+        # dict is ever forced to a real runtime value: for a dict
+        # literal written inside a function body (e.g.
+        # `euro_equals = {"EUR": 1.0, ...}`), that's every call to the
+        # enclosing function, not once ever.
+        if (len(self._to_insert) == 0 and len(self.c_dict) > 0
+                and all(isinstance(k, (builtins.bool, builtins.int, builtins.float, builtins.str))
+                        for k in self.c_dict.keys())
+                and all(isinstance(v.value, CValue)
+                        and isinstance(v.value.cval, (builtins.bool, builtins.int, builtins.float, builtins.str))
+                        for v in self.c_dict.values())):
+            py_dict = {k: v.value.cval for k, v in self.c_dict.items()}
+            dict_type = dict.DictType(self._key_type, self._value_type)
+            const_op = ir.Constant(_context.block, py_dict, dict_type.ir_type())
+            return _context.wrap(dict_type.construct(const_op.result, _context))
+
         l = ValueHolder(_context.call_builtin("dict.create", self.__hipy_get_type__(), [], side_effects=False), _context)
 
         for k, v in self.c_dict.items():
