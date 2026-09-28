@@ -186,7 +186,7 @@ namespace builtin {
                 strides[D - i - 1] = strides[D - i] * dimensions[D - i];
             }
             offset = 0;
-            array_data = builtin::make_fast<ndarray_data<EleT>>(num_elements);
+            array_data = builtin::make_ref<ndarray_data<EleT>>(num_elements);
             data = array_data->get_data();
             view = false;
         }
@@ -249,10 +249,10 @@ namespace builtin {
 
         template<class OtherEleT>
         builtin::ref_ptr<ndarray<OtherEleT, D>> with_same_dims() {
-            return builtin::make_fast<ndarray<OtherEleT, D>>(dimensions);
+            return builtin::make_ref<ndarray<OtherEleT, D>>(dimensions);
         }
         builtin::ref_ptr<ndarray<EleT,D>> materialize() {
-            auto tempData_ = builtin::make_fast<ndarray_data<EleT>>(num_elements);
+            auto tempData_ = builtin::make_ref<ndarray_data<EleT>>(num_elements);
             auto tempData= tempData_->get_data();
             std::array<int64_t, D> natural_strides;
             natural_strides[D - 1] = 1;
@@ -268,14 +268,14 @@ namespace builtin {
                 }
                 tempData[i] = data[index];
             }
-            return builtin::make_fast<ndarray<EleT, D>>(tempData_, dimensions, natural_strides, 0,false);
+            return builtin::make_ref<ndarray<EleT, D>>(tempData_, dimensions, natural_strides, 0,false);
         }
 
         template<size_t ND>
         builtin::ref_ptr<ndarray<EleT, ND>> reshape(std::array<int64_t, ND> newdims) {
             auto [success, newstrides] = try_reshape<ND,D>(dimensions, strides, newdims);
             if(success) {
-                return builtin::make_fast<ndarray<EleT, ND>>(array_data,newdims, newstrides, offset,true);
+                return builtin::make_ref<ndarray<EleT, ND>>(array_data,newdims, newstrides, offset,true);
             }else {
                 return materialize()->reshape(newdims);
             }

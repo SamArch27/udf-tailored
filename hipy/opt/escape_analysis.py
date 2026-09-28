@@ -1,6 +1,6 @@
 # --- Analysis-only pass: unboxing candidates. --------------------------
 #
-# Every list/dict/set value HiPy generates is `fast_ptr<container>` --
+# Every list/dict/set value HiPy generates is `ref_ptr<container>` --
 # heap-allocated, non-atomically refcounted (see builtin_commons.h). That
 # representation exists to give Python's reference/aliasing semantics
 # (`y = x` makes `y` and `x` the same object; mutating one is visible
@@ -18,7 +18,7 @@
 # record packing used everywhere to hand a value into a loop body by
 # reference) would need a second codegen path aware of it, and the
 # read-only-input record's generated C++ tuple type would need to hold a
-# real reference (`std::vector<T>&`) instead of a `fast_ptr<...>` member
+# real reference (`std::vector<T>&`) instead of a `ref_ptr<...>` member
 # for an unboxed field. That is real, separate follow-up work. What this
 # pass gives first is the *proof*: which values are provably safe to
 # unbox, so that follow-up work's payoff can be measured concretely
@@ -70,6 +70,27 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Set
 
 _CONTAINER_CREATE = {"list.create", "dict.create", "set.create"}
+
+# Builtins that return a *fully populated* container in one call (as
+# opposed to _CONTAINER_CREATE's empty-then-filled-via-append/insert/set
+# shape) -- e.g. str.split() or json.loads() building and returning a
+# whole list/dict at once. Escaping is a property of how the *result* is
+# used afterward, not of how it was produced, so the same soundness
+# argument (_is_safe below) applies to these unchanged; they're kept in
+# a separate set purely because find_unboxing_candidates' `len(op.args)
+# == 0` sanity check (which only makes sense for the empty-container
+# ops) doesn't apply to them -- these all take real arguments (the
+# string being split, the JSON text, ...). Each entry here needs a
+# matching boxed=False codegen path in cppbackend/__init__.py's
+# generate_builtin *and* an "_into" variant in cppbackend/builtin.h
+# that fills a caller-owned container instead of always heap-allocating
+# one -- see e.g. builtin::string::split_into.
+_BULK_CONTAINER_PRODUCE = {
+    "scalar.string.split", "scalar.string.split_whitespace",
+    "set.to_list", "dict.top_n_keys_by_value",
+    "json.loads_list_str", "json.loads_dict_str_str",
+}
+
 _ITER_FAMILY = {"list.iter", "dict.iter_keys", "dict.iter_items", "scalar.string.iter"}
 
 # builtin name -> set of argument indices at which a container-typed
@@ -146,6 +167,27 @@ def _is_safe(value: ir.SSAValue, idx: _ModuleIndex, seen: Set[ir.SSAValue]) -> b
     seen = seen | {value}
 
     for op in idx.uses_by_value.get(value, []):
+        if isinstance(op, ir.IfElse):
+            # _ModuleIndex.build walks _all_ops, which yields an IfElse
+            # op *and* every op nested inside its ifBody/elseBody
+            # separately -- so a value used by some op inside a branch
+            # gets registered as a use of *that op* (checked normally,
+            # below) *and*, via IfElse.get_used_values()'s own
+            # flattening of both branches, as a use of the IfElse op
+            # itself. That second registration is a pure bookkeeping
+            # artifact of the flattening, not a real, independent use
+            # this pass needs to reason about on its own: a
+            # container-typed value (the only kind ever checked here --
+            # see _is_container_type) is never itself a legitimate
+            # if-condition, so the only way it can end up "used" at the
+            # IfElse's own position is exactly this artifact. Skipping
+            # it here is what makes a value produced *and* consumed
+            # entirely inside one branch (e.g. `project.split("::")[2]`
+            # inside `if project: ...`) reachable as a genuine unboxing
+            # candidate at all -- without this, the mere presence of an
+            # enclosing if/else around a value's real (and otherwise
+            # perfectly safe) uses would always disqualify it.
+            continue
         if isinstance(op, ir.CallBuiltin):
             safe_positions = _SAFE_CONTAINER_ARG.get(op.name)
             if op.name in _ITER_FAMILY and len(op.args) >= 1 and op.args[-1] == value:
@@ -249,7 +291,7 @@ def apply_unboxing(module: ir.Module):
     assume can't happen. Purely a type-annotation change -- no ops are
     added, removed, or moved -- so cppbackend is the only thing that acts
     differently afterward (see hipy/cppbackend/__init__.py's boxed checks
-    and builtin_commons.h's fast_stack_ptr)."""
+    and builtin_commons.h's stack_ptr)."""
     idx = _ModuleIndex.build(module)
     candidates = find_unboxing_candidates(module)
     for ops in candidates.values():
@@ -258,18 +300,40 @@ def apply_unboxing(module: ir.Module):
     return module
 
 
+def _is_container_producer(op) -> bool:
+    if not isinstance(op, ir.CallBuiltin) or not _is_container_type(op.result.type):
+        return False
+    if op.name in _CONTAINER_CREATE:
+        # The empty-then-filled-via-append/insert/set shape only makes
+        # sense with no arguments; a same-named builtin called with args
+        # would be a different, unrelated thing (there isn't one today,
+        # but this keeps the two categories cleanly separated).
+        return len(op.args) == 0
+    return op.name in _BULK_CONTAINER_PRODUCE
+
+
 def find_unboxing_candidates(module: ir.Module):
-    """Returns {function_name: [ir.CallBuiltin (the *.create op)]} for
-    every container-creating op in the module whose result is provably
-    never aliased beyond the function that creates it, per the soundness
-    condition above. Read-only, makes no changes to `module`."""
+    """Returns {function_name: [ir.CallBuiltin (the *.create/bulk-produce
+    op)]} for every container-creating or container-bulk-producing op in
+    the module whose result is provably never aliased beyond the
+    function that creates it, per the soundness condition above.
+    Read-only, makes no changes to `module`.
+
+    Walks every op reachable from `fn.body` via `_all_ops` -- i.e.
+    including ops nested inside an ir.IfElse's ifBody/elseBody, not just
+    `fn.body.ops` itself -- so a producer sitting inside a branch (e.g.
+    `project.split("::")` inside `if project: ...`) is considered too.
+    This is sound for the same reason _ModuleIndex.build already indexes
+    uses the same way: _is_safe only ever asks "where is this value
+    *used*", never "where was it *produced*", so nothing about its
+    soundness argument assumed a top-level producer -- that assumption
+    only lived in this function's own scan, now removed."""
     idx = _ModuleIndex.build(module)
     results = {}
     for fn in module.block.ops:
         candidates = []
-        for op in fn.body.ops:
-            if (isinstance(op, ir.CallBuiltin) and op.name in _CONTAINER_CREATE
-                    and len(op.args) == 0 and _is_container_type(op.result.type)):
+        for op in _all_ops(fn.body):
+            if _is_container_producer(op):
                 if _is_safe(op.result, idx, set()):
                     candidates.append(op)
         if candidates:
@@ -280,8 +344,8 @@ def find_unboxing_candidates(module: ir.Module):
 def report(module: ir.Module) -> str:
     candidates = find_unboxing_candidates(module)
     total_creates = sum(
-        1 for fn in module.block.ops for op in fn.body.ops
-        if isinstance(op, ir.CallBuiltin) and op.name in _CONTAINER_CREATE and len(op.args) == 0
+        1 for fn in module.block.ops for op in _all_ops(fn.body)
+        if _is_container_producer(op)
     )
     total_candidates = sum(len(v) for v in candidates.values())
     lines = [f"{total_candidates}/{total_creates} container allocations are unboxing candidates"]

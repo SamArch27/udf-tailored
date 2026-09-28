@@ -133,7 +133,7 @@ namespace builtin {
         friend bool operator!=(const ref_ptr& a, std::nullptr_t) noexcept { return a.ptr_ != nullptr; }
 
         template<class U, class... Args>
-        friend ref_ptr<U> make_fast(Args&&... args);
+        friend ref_ptr<U> make_ref(Args&&... args);
 
     private:
         explicit ref_ptr(T* ptr, long* ctrl) noexcept : ptr_(ptr), ctrl_(ctrl) {}
@@ -154,7 +154,7 @@ namespace builtin {
     };
 
     template<class T, class... Args>
-    ref_ptr<T> make_fast(Args&&... args) {
+    ref_ptr<T> make_ref(Args&&... args) {
         T* ptr = new T(std::forward<Args>(args)...);
         long* ctrl = new long(1);
         return ref_ptr<T>(ptr, ctrl);

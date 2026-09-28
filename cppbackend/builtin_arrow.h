@@ -67,13 +67,13 @@ namespace builtin::tabular {
         }
 
         ref_ptr<Column> unique() {
-            return builtin::make_fast<Column>(
+            return builtin::make_ref<Column>(
                 arrow::ChunkedArray::Make({arrow::compute::Unique(data).ValueOrDie()}).ValueOrDie());
         }
 
         ref_ptr<Column> isIn(ref_ptr<Column> other) {
             auto boolv = arrow::compute::IsIn(data, other->getData()).ValueOrDie().chunked_array();
-            return builtin::make_fast<Column>(boolv);
+            return builtin::make_ref<Column>(boolv);
         }
 
         int64_t size() {
@@ -156,7 +156,7 @@ namespace builtin::tabular {
             for (size_t i = 0; i < subarray->length(); i++) {
                 result.push_back(subAccessor.access(i));
             }
-            return builtin::make_fast<std::vector<typename ElementAccessorT::element_type>>(result);
+            return builtin::make_ref<std::vector<typename ElementAccessorT::element_type>>(result);
         }
     };
     template<class FB>
@@ -195,7 +195,7 @@ namespace builtin::tabular {
         ref_ptr<Column> build() {
             std::shared_ptr<arrow::Array> arr = builder.Finish().ValueOrDie();
             additionalArrays.push_back(arr);
-            return builtin::make_fast<Column>(std::make_shared<arrow::ChunkedArray>(additionalArrays));
+            return builtin::make_ref<Column>(std::make_shared<arrow::ChunkedArray>(additionalArrays));
         }
     };
 
@@ -226,7 +226,7 @@ namespace builtin::tabular {
 
         ref_ptr<Column> build() {
             std::shared_ptr<arrow::Array> arr = builder.Finish().ValueOrDie();
-            return builtin::make_fast<Column>(std::make_shared<arrow::ChunkedArray>(arr));
+            return builtin::make_ref<Column>(std::make_shared<arrow::ChunkedArray>(arr));
         }
     };
 
@@ -247,7 +247,7 @@ namespace builtin::tabular {
             }
             auto schema = std::make_shared<arrow::Schema>(fields);
             auto table = arrow::Table::Make(schema, arrays);
-            return builtin::make_fast<Table>(table);
+            return builtin::make_ref<Table>(table);
         }
 
         py::object to_python() {
@@ -264,7 +264,7 @@ namespace builtin::tabular {
             }
             auto indices = arrow::compute::SortIndices(data, options).ValueOrDie();
             auto sorted = arrow::compute::Take(data, indices).ValueOrDie().table();
-            return builtin::make_fast<Table>(sorted);
+            return builtin::make_ref<Table>(sorted);
         }
 
         template<class Fn>
@@ -277,7 +277,7 @@ namespace builtin::tabular {
         }
 
         ref_ptr<Table> slice(int64_t start, int64_t end) {
-            return builtin::make_fast<Table>(data->Slice(start, end - start));
+            return builtin::make_ref<Table>(data->Slice(start, end - start));
         }
 
         int64_t size() {
@@ -285,7 +285,7 @@ namespace builtin::tabular {
         }
 
         ref_ptr<Column> getColumn(std::string name) {
-            return builtin::make_fast<Column>(data->GetColumnByName(name));
+            return builtin::make_ref<Column>(data->GetColumnByName(name));
         }
 
         ref_ptr<Table> selectColumns(std::vector<std::string> columns) {
@@ -293,14 +293,14 @@ namespace builtin::tabular {
             for (auto& name: columns) {
                 indices.push_back(data->schema()->GetFieldIndex(name));
             }
-            return builtin::make_fast<Table>(data->SelectColumns(indices).ValueOrDie());
+            return builtin::make_ref<Table>(data->SelectColumns(indices).ValueOrDie());
         }
         ref_ptr<Table> selectColumns(List<std::string> columns) {
             std::vector<int> indices;
             for (auto& name: *columns) {
                 indices.push_back(data->schema()->GetFieldIndex(name));
             }
-            return builtin::make_fast<Table>(data->SelectColumns(indices).ValueOrDie());
+            return builtin::make_ref<Table>(data->SelectColumns(indices).ValueOrDie());
         }
 
         ref_ptr<Table> setColumn(std::string name, ref_ptr<Column> column) {
@@ -315,12 +315,12 @@ namespace builtin::tabular {
                 fields[idx] = arrow::field(name, column->getData()->type());
             }
             auto schema = std::make_shared<arrow::Schema>(fields);
-            return builtin::make_fast<Table>(arrow::Table::Make(schema, arrays));
+            return builtin::make_ref<Table>(arrow::Table::Make(schema, arrays));
         }
 
         ref_ptr<Table> filterByColumn(ref_ptr<Column> mask) {
             auto filtered = arrow::compute::Filter(data, mask->getData()).ValueOrDie().table();
-            return builtin::make_fast<Table>(filtered);
+            return builtin::make_ref<Table>(filtered);
         }
     };
 	ref_ptr<Table> load(std::string path) {
@@ -330,7 +330,7 @@ namespace builtin::tabular {
         for (int i = 0; i < batchReader->num_record_batches(); i++) {
            batches.push_back(batchReader->ReadRecordBatch(i).ValueOrDie());
         }
-        return builtin::make_fast<Table>(arrow::Table::FromRecordBatches(batchReader->schema(), batches).ValueOrDie());
+        return builtin::make_ref<Table>(arrow::Table::FromRecordBatches(batchReader->schema(), batches).ValueOrDie());
     }
 }
 

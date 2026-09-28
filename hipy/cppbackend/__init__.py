@@ -125,37 +125,21 @@ class CPPBackend:
         self.last_use = {}
 
     def _compute_last_use(self, fn: ir.Function):
-        """Returns {SSAValue: Operation}: for every value produced within
-        this function's own straight-line, top-level op list (fn.body.ops
-        -- the same scope hipy/opt/eager_free.py's insert_free_func already
-        operates on, for the same reason: neither this nor that pass
-        currently recurses into a nested block, e.g. IfElse's ifBody/
-        elseBody, so a value whose true last use is inside one branch of an
-        if/else is never recorded here -- see maybe_move's docstring for
-        what that means in practice), the single Operation that is its
-        last use, in forward execution order.
+        """Returns {SSAValue: Operation}: for every value this function
+        computes, the single Operation that is its last use, in forward
+        execution order -- recursing into nested ir.IfElse branches (see
+        _scan_last_use_block below), so a value produced and consumed
+        entirely inside one branch (e.g. a list built and indexed only
+        inside an `if`) gets a genuine, branch-local last-use entry
+        instead of none at all. hipy/opt/eager_free.py's own reverse
+        scan is a *different* pass (it decides where to .reset() a
+        ref_ptr) and intentionally stays top-level-only for its own
+        reasons; this one doesn't need to match its scope.
 
-        This mirrors eager_free.insert_free_func's reverse scan exactly
-        (same op.get_used_values() traversal, same skip of values produced
-        by the ir.Function itself i.e. this function's own parameters --
-        those are already taken by const reference, per generate_param_type,
-        so there's nothing to gain by ever wrapping one in std::move, and
-        excluding them here just keeps that out of the result cleanly). The
-        two passes solve different problems (eager_free decides where to
-        .reset() a ref_ptr; this decides where a std::move is provably
-        safe) but rest on the identical liveness fact: the last op, in
-        textual/IR order, to use a value is the last op that will *ever*
-        use it, for any op sequence eager_free itself already handles
-        soundly -- including a for-loop's single, opaque "call this
-        function once per element" op (e.g. "list.iter"/"scalar.string.iter"
-        in generate_builtin): such an op's *single* IR-level use of its
-        closure/accumulator arguments is exactly why this scan is safe by
-        construction for those two, while still being unsafe to build a
-        *codegen-level* move around inside such an op's own generated C++
-        (its argument text is emitted once but executes once per loop
-        iteration) -- which is exactly why maybe_move only ever fires for
-        an explicit, audited whitelist of single-shot ops (MakeRecord,
-        list.append, set.insert, dict.set), never generically.
+        Excludes a value produced by the ir.Function itself, i.e. this
+        function's own parameters -- those are already taken by const
+        reference, per generate_param_type, so there's nothing to gain
+        by ever wrapping one in std::move.
 
         Also excludes a value produced by an ir.Constant whose type is
         ir.StringType, or whose constant value is a set/frozenset/dict:
@@ -164,33 +148,123 @@ class CPPBackend:
         constant's result, or a constant-foldable *set* or *dict*
         literal's result, out to self.global_constants -- a single
         process-lifetime C++ global, initialized once, shared by *every*
-        call to this function
-        (and every other function that happens to reference the
-        identical constant) -- not a fresh local recomputed on each
-        invocation the way this whole analysis otherwise assumes per
-        function. This was found the hard way: an
+        call to this function (and every other function that happens to
+        reference the identical constant) -- not a fresh local
+        recomputed on each invocation the way this whole analysis
+        otherwise assumes per function. This was found the hard way: an
         earlier version of this pass moved a join separator's " " string
         constant out of a closure record on its first use, leaving the
-        shared global itself moved-from (empty) for every subsequent call
-        -- 'sortname("x y")' silently became "xy" starting on the second
-        call. Every other producer this scan sees is a genuine per-call
-        local, so this is the one deliberate, narrow carve-out."""
+        shared global itself moved-from (empty) for every subsequent
+        call -- 'sortname("x y")' silently became "xy" starting on the
+        second call. Every other producer this scan sees is a genuine
+        per-call local, so this is the one deliberate, narrow carve-out.
+
+        A for-loop is represented as a single, opaque "call this
+        function once per element" op (e.g. "list.iter"/
+        "scalar.string.iter" in generate_builtin): such an op's *single*
+        IR-level use of its closure/accumulator arguments is exactly why
+        this scan is safe by construction for those two, while still
+        being unsafe to build a *codegen-level* move around inside such
+        an op's own generated C++ (its argument text is emitted once but
+        executes once per loop iteration) -- which is exactly why
+        maybe_move only ever fires for an explicit, audited whitelist of
+        single-shot ops (MakeRecord, list.append, set.insert, dict.set),
+        never generically."""
         last_use = {}
-        used = set()
-        for op in reversed(fn.body.ops):
-            if isinstance(op, (ir.Return, ir.Yield)):
+        self._scan_last_use_block(fn.body.ops, last_use, set())
+        return last_use
+
+    def _scan_last_use_block(self, ops, last_use, used):
+        """Reverse-scans one straight-line op list -- a function body, or
+        one branch of an ir.IfElse -- recording each value's last use
+        into the shared `last_use` dict (mutated in place) and recursing
+        into nested IfElse branches. `used` accumulates, going backward,
+        every value definitely referenced at or after the current scan
+        position on some execution path reaching here; a branch is
+        scanned with its own independent *copy* of the caller's `used`
+        (see the ir.IfElse case below).
+
+        Correctness note this pass got wrong once already (found by
+        hand-building IR for `def f(x): y = x + "!"; lst = [];
+        lst.append(y); return y` and inspecting the generated code): a
+        plain `if isinstance(op, (ir.Return, ir.Yield)): continue` at the
+        top of the old, non-recursive version of this scan skipped
+        Return/Yield ops *entirely*, including adding their operands to
+        `used` -- so a value that was both passed to a whitelisted
+        single-shot op (list.append, ...) *and* later returned/yielded
+        never got marked "used again after this point", and the
+        whitelisted op's own use was wrongly treated as the value's last
+        use. Generated code moved `y` into the list and then `return y;`
+        returned an empty, moved-from string. Fixed by still walking
+        Return/Yield's used values (so `used` reflects the real
+        obligation), just never recording a last_use entry for the
+        Return/Yield op itself -- harmless either way, since neither
+        op's own codegen ever calls maybe_move, but recording one would
+        invite exactly this bug back in if that ever changed."""
+        for op in reversed(ops):
+            if isinstance(op, ir.IfElse):
+                # The two branches are mutually exclusive at runtime, so
+                # each gets its own independent copy of `used`: a value
+                # used inside just one branch can get its own, purely
+                # branch-local last-use entry there even if the *other*
+                # branch also uses the same value (that other use will
+                # never execute on this branch's path, and vice versa --
+                # whichever entry ends up in the shared `last_use` dict,
+                # last write wins, is always one of the two genuinely
+                # correct last-use ops, never a wrong one).
+                used_if = set(used)
+                used_else = set(used)
+                self._scan_last_use_block(op.ifBody.ops, last_use, used_if)
+                self._scan_last_use_block(op.elseBody.ops, last_use, used_else)
+                # Merging back: a value used on EITHER path must be
+                # treated as "possibly used later" from here backward,
+                # since op.cond picks one of the two branches at runtime
+                # and an op *before* this IfElse executes unconditionally
+                # on every path -- it can never treat such a value as
+                # safe to move away.
+                used |= used_if
+                used |= used_else
+                used.add(op.cond)
                 continue
             for v in op.get_used_values():
                 if v not in used:
                     used.add(v)
                     if isinstance(v.producer, ir.Function):
                         continue
+                    if isinstance(v.producer, ir.RecordGet):
+                        # A RecordGet doesn't create a fresh, independently-
+                        # owned value -- generate_param_type/RecordGet's own
+                        # codegen (Phase 2) binds it as a `const&` straight
+                        # into the record's own storage specifically because
+                        # the record is typically a per-iteration loop
+                        # function's "read-only input" parameter: the exact
+                        # same underlying vector/dict/etc. is handed to
+                        # *every* call of that function, unchanged, so the
+                        # caller (and every other iteration) still needs it
+                        # intact after this one call returns. Found the hard
+                        # way: hoisting a matrix (list[list[int]]) into a
+                        # loop's read-only-input record, then reading a row
+                        # via RecordGet and indexing into *that* row with
+                        # list.at -- maybe_move_element saw the row's list.at
+                        # as its own "last use" (nothing else in *this* call
+                        # touched it again) and moved an element out of it;
+                        # the very same row, shared unchanged across every
+                        # other call to the same loop function, came back
+                        # moved-from on the next iteration -- a segfault
+                        # (test_schulze) once the resulting corrupted
+                        # pointer/size was dereferenced. A function
+                        # parameter is already excluded just above for the
+                        # identical reason; a RecordGet result is, in every
+                        # way that matters here, a view into someone else's
+                        # parameter, not a value of its own.
+                        continue
                     if isinstance(v.producer, ir.Constant) and (
                         isinstance(v.type, ir.StringType) or isinstance(v.producer.v, (set, frozenset, dict))
                     ):
                         continue
+                    if isinstance(op, (ir.Return, ir.Yield)):
+                        continue
                     last_use[v] = op
-        return last_use
 
     def _ensure_json_shape_helpers(self, shape):
         """Returns (is_fn_name, convert_fn_name): the names of the C++
@@ -230,7 +304,7 @@ inline bool {is_name}(const nlohmann::json& __v) {{
     return true;
 }}
 inline {result_t} {conv_name}(const nlohmann::json& __v) {{
-    auto __result = builtin::make_fast<std::vector<{elem_t}>>();
+    auto __result = builtin::make_ref<std::vector<{elem_t}>>();
     __result->reserve(__v.size());
     for (const auto& __el : __v) {{ __result->push_back({inner_conv}(__el)); }}
     return __result;
@@ -247,7 +321,7 @@ inline bool {is_name}(const nlohmann::json& __v) {{
     return true;
 }}
 inline {result_t} {conv_name}(const nlohmann::json& __v) {{
-    auto __result = builtin::make_fast<std::unordered_map<std::string,{val_t}>>();
+    auto __result = builtin::make_ref<std::unordered_map<std::string,{val_t}>>();
     for (const auto& [__k, __val] : __v.items()) {{ (*__result)[__k] = {inner_conv}(__val); }}
     return __result;
 }}
@@ -380,6 +454,35 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
             return f"const {self.generate_type(t)}&"
         else:
             return self.generate_type(t)
+
+    def generate_bulk_fill(self, op, cpp_storage_type: str, into_call: str):
+        """Codegen for a "bulk producer" builtin (one that returns a
+        fully-populated list/dict in a single call -- str.split(),
+        json.loads(), ... -- as opposed to an empty container filled by
+        separate append/insert/set ops) whose result
+        hipy/opt/escape_analysis.py's _BULK_CONTAINER_PRODUCE-aware pass
+        may have proven safe to unbox.
+
+        `cpp_storage_type` is the plain (non-ref_ptr/stack_ptr) C++
+        container type, e.g. "std::vector<std::string>". `into_call` is
+        a full C++ statement that fills a variable named `__hipy_out`
+        (already declared, of type `cpp_storage_type&` or the container
+        itself) in place -- e.g.
+        'builtin::string::split_into(__hipy_out, val_1, val_2, val_3);'.
+
+        boxed (the common case, and the only option before this): heap
+        allocate via make_ref exactly as before, with `__hipy_out` bound
+        to *that* storage. Unboxed: declare the same plain local storage
+        this function's other boxed=False codegen (list.create,
+        set.create, ...) already uses, and fill it directly -- no heap
+        allocation, no ref_ptr, no refcounting at all."""
+        if not op.result.type.boxed:
+            storage_var = f"{self.generate_value(op.result)}_storage"
+            return (f"{cpp_storage_type} {storage_var};\n"
+                    f"{self.generate_result(op.result)}(&{storage_var});\n"
+                    f"{{ auto& __hipy_out = {storage_var}; {into_call} }}")
+        return (f"{self.generate_result(op.result)} = builtin::make_ref<{cpp_storage_type}>();\n"
+                f"{{ auto& __hipy_out = *{self.generate_value(op.result)}; {into_call} }}")
 
     def generate_value(self, val: ir.SSAValue):
         return f"val_{val.id}"
@@ -633,9 +736,13 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
             case "scalar.string.rstrip":
                 return f"{self.generate_result(op.result)} =  builtin::string::rstrip({self.generate_value(op.args[0])});"
             case "scalar.string.split":
-                return f"{self.generate_result(op.result)} =  builtin::string::split({self.generate_value(op.args[0])},{self.generate_value(op.args[1])},{self.generate_value(op.args[2])});"
+                into = (f"builtin::string::split_into(__hipy_out, {self.generate_value(op.args[0])},"
+                        f"{self.generate_value(op.args[1])},{self.generate_value(op.args[2])});")
+                return self.generate_bulk_fill(op, "std::vector<std::string>", into)
             case "scalar.string.split_whitespace":
-                return f"{self.generate_result(op.result)} =  builtin::string::split_whitespace({self.generate_value(op.args[0])},{self.generate_value(op.args[1])});"
+                into = (f"builtin::string::split_whitespace_into(__hipy_out, {self.generate_value(op.args[0])},"
+                        f"{self.generate_value(op.args[1])});")
+                return self.generate_bulk_fill(op, "std::vector<std::string>", into)
             case "scalar.string.count":
                 return f"{self.generate_result(op.result)} =  builtin::string::count({self.generate_value(op.args[0])},{self.generate_value(op.args[1])});"
             case "scalar.string.startswith":
@@ -647,9 +754,11 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
             case "re.findall_group1" | "re.test" | "re.match_group1_start" | "re.sub_group1":
                 return self.generate_re_builtin(op)
             case "json.loads_list_str":
-                return f"{self.generate_result(op.result)} =  builtin::json_loads_list_str({self.generate_value(op.args[0])});"
+                into = f"builtin::json_loads_list_str_into(__hipy_out, {self.generate_value(op.args[0])});"
+                return self.generate_bulk_fill(op, "std::vector<std::string>", into)
             case "json.loads_dict_str_str":
-                return f"{self.generate_result(op.result)} =  builtin::json_loads_dict_str_str({self.generate_value(op.args[0])});"
+                into = f"builtin::json_loads_dict_str_str_into(__hipy_out, {self.generate_value(op.args[0])});"
+                return self.generate_bulk_fill(op, "std::unordered_map<std::string,std::string>", into)
             case "json.loads_list_dict_str_str":
                 return f"{self.generate_result(op.result)} =  builtin::json_loads_list_dict_str_str({self.generate_value(op.args[0])});"
             case "json.loads_list_list_str":
@@ -759,7 +868,7 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
                     storage_var = f"{self.generate_value(op.result)}_storage"
                     return (f"std::vector<{elem_t}> {storage_var};\n"
                             f"{self.generate_result(op.result)}(&{storage_var});")
-                return f"{self.generate_result(op.result)} = builtin::make_fast<std::vector<{elem_t}>>();"
+                return f"{self.generate_result(op.result)} = builtin::make_ref<std::vector<{elem_t}>>();"
             case "list.append":
                 return f"{self.generate_value(op.args[0])}->push_back({self.maybe_move(op, op.args[1])});"
             case "list.iter":
@@ -781,6 +890,7 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
             case "list.length":
                 return f"{self.generate_result(op.result)} = {self.generate_value(op.args[0])}->size();"
             case "list.at":
+                elem = self.maybe_move_element(op, op.args[0], "__hipy_lst[__hipy_idx]", op.result.type)
                 return f"""
     {self.generate_result(op.result)};
     {{
@@ -789,7 +899,7 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
         if (__hipy_idx < 0 || static_cast<size_t>(__hipy_idx) >= __hipy_lst.size()) {{
             throw builtin::HipyError("list index out of range");
         }}
-        {self.generate_value(op.result)} = __hipy_lst[__hipy_idx];
+        {self.generate_value(op.result)} = {elem};
     }}
     """
             case "list.set":
@@ -809,7 +919,7 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
                 # move assignment regardless of this lambda's signature.
                 return f"std::sort({self.generate_value(op.args[0])}->begin(), {self.generate_value(op.args[0])}->end(),[&](const auto& left, const auto& right){{return {call(op.args[1],"left,right")};}});"
             case "set.from_list":
-                return f"{self.generate_result(op.result)} = builtin::make_fast<std::unordered_set<{self.generate_type(op.result.type.element_type)}>>({self.generate_value(op.args[0])}->begin(), {self.generate_value(op.args[0])}->end());"
+                return f"{self.generate_result(op.result)} = builtin::make_ref<std::unordered_set<{self.generate_type(op.result.type.element_type)}>>({self.generate_value(op.args[0])}->begin(), {self.generate_value(op.args[0])}->end());"
             case "set.create":
                 # Empty-set counterpart to set.from_list above, plus
                 # set.insert below for single-element mutation -- see
@@ -824,11 +934,13 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
                     storage_var = f"{self.generate_value(op.result)}_storage"
                     return (f"std::unordered_set<{elem_t}> {storage_var};\n"
                             f"{self.generate_result(op.result)}(&{storage_var});")
-                return f"{self.generate_result(op.result)} = builtin::make_fast<std::unordered_set<{elem_t}>>();"
+                return f"{self.generate_result(op.result)} = builtin::make_ref<std::unordered_set<{elem_t}>>();"
             case "set.insert":
                 return f"{self.generate_value(op.args[0])}->insert({self.maybe_move(op, op.args[1])});"
             case "set.to_list":
-                return f"{self.generate_result(op.result)} = builtin::make_fast<std::vector<{self.generate_type(op.result.type.element_type)}>>({self.generate_value(op.args[0])}->begin(), {self.generate_value(op.args[0])}->end());"
+                elem_t = self.generate_type(op.result.type.element_type)
+                into = f"__hipy_out.assign({self.generate_value(op.args[0])}->begin(), {self.generate_value(op.args[0])}->end());"
+                return self.generate_bulk_fill(op, f"std::vector<{elem_t}>", into)
             case "set.length":
                 return f"{self.generate_result(op.result)} = {self.generate_value(op.args[0])}->size();"
             case "set.contains":
@@ -838,7 +950,7 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
                 a = self.generate_value(op.args[0])
                 b = self.generate_value(op.args[1])
                 return f"""
-    {self.generate_result(op.result)} = builtin::make_fast<std::unordered_set<{elem_t}>>();
+    {self.generate_result(op.result)} = builtin::make_ref<std::unordered_set<{elem_t}>>();
     {{
         auto& __hipy_small = {a}->size() < {b}->size() ? *{a} : *{b};
         auto& __hipy_big = {a}->size() < {b}->size() ? *{b} : *{a};
@@ -854,7 +966,7 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
                 a = self.generate_value(op.args[0])
                 b = self.generate_value(op.args[1])
                 return f"""
-    {self.generate_result(op.result)} = builtin::make_fast<std::unordered_set<{elem_t}>>(*{a});
+    {self.generate_result(op.result)} = builtin::make_ref<std::unordered_set<{elem_t}>>(*{a});
     {self.generate_value(op.result)}->insert({b}->begin(), {b}->end());
     """
             case "try_or_default":
@@ -941,12 +1053,13 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
                     storage_var = f"{self.generate_value(op.result)}_storage"
                     return (f"std::unordered_map<{key_t},{val_t}> {storage_var};\n"
                             f"{self.generate_result(op.result)}(&{storage_var});")
-                return f"{self.generate_result(op.result)} = builtin::make_fast<std::unordered_map<{key_t},{val_t}>>();"
+                return f"{self.generate_result(op.result)} = builtin::make_ref<std::unordered_map<{key_t},{val_t}>>();"
             case "dict.set":
                 return f"{self.generate_value(op.args[0])}->operator[]({self.maybe_move(op, op.args[1])}) = {self.maybe_move(op, op.args[2])};"
             case "null.set":
                 return "builtin::hipy_set_null();"
             case "dict.get":
+                elem = self.maybe_move_element(op, op.args[0], "__hipy_it->second", op.result.type)
                 return f"""
     {self.generate_result(op.result)};
     {{
@@ -955,7 +1068,7 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
         if (__hipy_it == __hipy_map.end()) {{
             throw builtin::HipyError("key not found");
         }}
-        {self.generate_value(op.result)} = __hipy_it->second;
+        {self.generate_value(op.result)} = {elem};
     }}
     """
             case "dict.contains":
@@ -983,9 +1096,7 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
                 val_t = self.generate_type(op.args[0].type.val_type)
                 d = self.generate_value(op.args[0])
                 n = self.generate_value(op.args[1])
-                return f"""
-    {self.generate_result(op.result)} = builtin::make_fast<std::vector<{key_t}>>();
-    {{
+                into = f"""
         std::vector<std::pair<{val_t}, {key_t}>> __hipy_pairs;
         __hipy_pairs.reserve({d}->size());
         for (auto& __hipy_kv : *{d}) {{ __hipy_pairs.emplace_back(__hipy_kv.second, __hipy_kv.first); }}
@@ -993,14 +1104,14 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
         std::partial_sort(__hipy_pairs.begin(), __hipy_pairs.begin() + __hipy_n, __hipy_pairs.end(),
             [](const auto& a, const auto& b) {{ return a.first > b.first; }});
         for (int64_t __hipy_i = 0; __hipy_i < __hipy_n; __hipy_i++) {{
-            {self.generate_value(op.result)}->push_back(__hipy_pairs[__hipy_i].second);
+            __hipy_out.push_back(__hipy_pairs[__hipy_i].second);
         }}
-    }}
     """
+                return self.generate_bulk_fill(op, f"std::vector<{key_t}>", into)
             case "array.create_empty":
                 num_dimensions = len(op.result.type.shape)
                 dims = f"builtin::tupleToArray({self.generate_value(op.args[0])})"
-                return f"{self.generate_result(op.result)} = builtin::make_fast<builtin::ndarray<{self.generate_type(op.result.type.element_type)},{num_dimensions}>>({dims});"
+                return f"{self.generate_result(op.result)} = builtin::make_ref<builtin::ndarray<{self.generate_type(op.result.type.element_type)},{num_dimensions}>>({dims});"
             case "array.reshape":
                 num_dimensions = len(op.result.type.shape)
                 dims = f"builtin::tupleToArray({self.generate_value(op.args[1])})"
@@ -1052,7 +1163,7 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
                 std::vector<builtin::view_info> {info_vector};
                 {"\n".join([f"{info_vector}.push_back({create_view_info(view_info)});" for view_info in op.args[1:]])}
                 auto [{offset}, {dims}, {strides}] = builtin::computeOffsetAndStrides<{len(op.result.type.shape)}>({info_vector}, {self.generate_value(array)}->getStrides(), {self.generate_value(array)}->getOffset());
-                {self.generate_result(op.result)} = builtin::make_fast<builtin::ndarray<{self.generate_type(array.type.element_type)},{len(op.result.type.shape)}>>({self.generate_value(array)}->get_data(), {dims}, {strides}, {offset});
+                {self.generate_result(op.result)} = builtin::make_ref<builtin::ndarray<{self.generate_type(array.type.element_type)},{len(op.result.type.shape)}>>({self.generate_value(array)}->get_data(), {dims}, {strides}, {offset});
                 """
             case "array.dim":
                 return f"{self.generate_result(op.result)} = {self.generate_value(op.args[0])}->getDimension({self.generate_value(op.args[1])});"
@@ -1061,7 +1172,7 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
                 dims = f"dims{self.generate_unique_id()}"
                 res = f"std::array<int64_t,{num_dimensions}> {dims} = {{ {",".join(["-1" for i in range(num_dimensions)])} }};"
                 res += f"builtin::dimensions_from_nested_list({self.generate_value(op.args[0])},0, {dims});"
-                res += f"{self.generate_result(op.result)} = builtin::make_fast<builtin::ndarray<{self.generate_type(op.result.type.element_type)},{num_dimensions}>>({dims});\n"
+                res += f"{self.generate_result(op.result)} = builtin::make_ref<builtin::ndarray<{self.generate_type(op.result.type.element_type)},{num_dimensions}>>({dims});\n"
                 res += iter_rec(op.result, len(op.result.type.shape), 0, [], lambda
                     indices: f"{self.generate_value(op.result)}->byIndices({{ {",".join(indices)} }}) = {self.generate_value(op.args[1])}({self.generate_value(op.args[0])}->operator[]({")->operator[](".join(indices)}));")
                 return res
@@ -1464,7 +1575,7 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
                 # std::unordered_set's constructor overload set includes
                 # one taking std::initializer_list<value_type>, but that
                 # overload can't be reached by simply writing
-                # make_fast<unordered_set<T>>({e1, e2, ...}): template
+                # make_ref<unordered_set<T>>({e1, e2, ...}): template
                 # argument deduction cannot infer a forwarding-reference
                 # parameter pack from a bare, untyped braced-init-list.
                 # Spelling it as an explicitly-typed
@@ -1474,7 +1585,7 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
                 elem_t = self.generate_type(r.type.element_type)
                 elems = ", ".join(self.generate_constant(e) for e in v)
                 init_list = f"std::initializer_list<{elem_t}>{{{elems}}}"
-                str = f"{self.generate_result(r)} = builtin::make_fast<std::unordered_set<{elem_t}>>({init_list});"
+                str = f"{self.generate_result(r)} = builtin::make_ref<std::unordered_set<{elem_t}>>({init_list});"
                 self.global_constants += str + "\n"
                 return ""
             case ir.Constant(result=r, v=v) if isinstance(v, dict):
@@ -1501,7 +1612,7 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
                 entries = ", ".join(
                     f"{{{self.generate_constant(k)}, {self.generate_constant(val)}}}" for k, val in v.items())
                 init_list = f"std::initializer_list<{pair_t}>{{{entries}}}"
-                str = f"{self.generate_result(r)} = builtin::make_fast<std::unordered_map<{key_t},{val_t}>>({init_list});"
+                str = f"{self.generate_result(r)} = builtin::make_ref<std::unordered_map<{key_t},{val_t}>>({init_list});"
                 self.global_constants += str + "\n"
                 return ""
             case ir.Constant(result=r, v=v):
@@ -1629,6 +1740,38 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
         if self.last_use.get(v) is op and self._expensive_to_copy(v.type):
             return f"std::move({self.generate_value(v)})"
         return self.generate_value(v)
+
+    def maybe_move_element(self, op, container: ir.SSAValue, element_expr: str, element_type):
+        """Returns `element_expr` (a C++ expression reading one element
+        out of `container`, e.g. "__hipy_lst[__hipy_idx]" or
+        "__hipy_it->second"), wrapped in std::move(...) iff `op` is
+        exactly `container`'s last use in the current function -- in
+        which case the whole container is dead immediately after this
+        read, so moving this one element out of it can never be observed
+        by anything else.
+
+        This is the mirror image of maybe_move: that one moves an
+        incoming value *into* a container at the container's own last
+        write; this one moves a value *out of* a container at the
+        container's own last read. Only call this from "list.at" and
+        "dict.get"'s own codegen: both read via a single, textually
+        single-shot index/lookup (never a loop template), same audit
+        requirement as maybe_move's whitelist.
+
+        Safe even for a container that's actually a function parameter
+        (read repeatedly across many calls) or the read-only-input record
+        field of a per-iteration loop function (read once per element,
+        many iterations overall): self.last_use never has an entry for
+        either kind of value (parameters and loop-carried record fields
+        are excluded/never tracked -- see _compute_last_use and
+        _scan_last_use_block), so `self.last_use.get(container) is op`
+        is always False for them and this always falls back to a plain
+        copy, exactly as before. It only ever fires for a container this
+        function created and will never touch again -- e.g. the result
+        of a locally-computed str.split() indexed exactly once."""
+        if self.last_use.get(container) is op and self._expensive_to_copy(element_type):
+            return f"std::move({element_expr})"
+        return element_expr
 
     def generate_function(self, func: ir.Function):
         template = env.from_string("""

@@ -135,7 +135,11 @@ namespace builtin {
         return dist(hipy_rng);
     }
 
-    inline builtin::ref_ptr<std::vector<std::string>> json_loads_list_str(const std::string& s) {
+    // Fills `result` (assumed empty) in place -- shared by the
+    // heap-allocating json_loads_list_str below and cppbackend's
+    // boxed=False codegen path, same rationale as string::split_into
+    // above.
+    inline void json_loads_list_str_into(std::vector<std::string>& result, const std::string& s) {
         // nlohmann::json::parse throws its own exception type internally;
         // caught here and re-thrown as our own HipyError so every HiPy
         // failure -- JSON-related or not -- is the same exception type.
@@ -148,14 +152,18 @@ namespace builtin {
         if (!parsed.is_array()) {
             throw HipyError("json.loads: expected a JSON array, got a different JSON type");
         }
-        auto result = builtin::make_fast<std::vector<std::string>>();
-        result->reserve(parsed.size());
+        result.reserve(parsed.size());
         for (const auto& element : parsed) {
             if (!element.is_string()) {
                 throw HipyError("json.loads: expected every array element to be a JSON string");
             }
-            result->push_back(element.get<std::string>());
+            result.push_back(element.get<std::string>());
         }
+    }
+
+    inline builtin::ref_ptr<std::vector<std::string>> json_loads_list_str(const std::string& s) {
+        auto result = builtin::make_ref<std::vector<std::string>>();
+        json_loads_list_str_into(*result, s);
         return result;
     }
 
@@ -203,7 +211,9 @@ namespace builtin {
     // static dict[str,str] type is all HiPy can give this without a much
     // larger variant/union-typing effort, so this rejects (sets an error)
     // anything that isn't shaped that way, same as the list[str] version.
-    inline builtin::ref_ptr<std::unordered_map<std::string, std::string>> json_loads_dict_str_str(const std::string& s) {
+    // Fills `result` (assumed empty) in place -- see
+    // json_loads_list_str_into above for the rationale.
+    inline void json_loads_dict_str_str_into(std::unordered_map<std::string, std::string>& result, const std::string& s) {
         nlohmann::json parsed;
         try {
             parsed = nlohmann::json::parse(s);
@@ -213,13 +223,17 @@ namespace builtin {
         if (!parsed.is_object()) {
             throw HipyError("json.loads: expected a JSON object, got a different JSON type");
         }
-        auto result = builtin::make_fast<std::unordered_map<std::string, std::string>>();
         for (auto& [key, value] : parsed.items()) {
             if (!value.is_string()) {
                 throw HipyError("json.loads: expected every object value to be a JSON string");
             }
-            (*result)[key] = value.get<std::string>();
+            result[key] = value.get<std::string>();
         }
+    }
+
+    inline builtin::ref_ptr<std::unordered_map<std::string, std::string>> json_loads_dict_str_str(const std::string& s) {
+        auto result = builtin::make_ref<std::unordered_map<std::string, std::string>>();
+        json_loads_dict_str_str_into(*result, s);
         return result;
     }
 
@@ -241,13 +255,13 @@ namespace builtin {
         if (!parsed.is_array()) {
             throw HipyError("json.loads: expected a JSON array, got a different JSON type");
         }
-        auto result = builtin::make_fast<std::vector<builtin::ref_ptr<std::unordered_map<std::string, std::string>>>>();
+        auto result = builtin::make_ref<std::vector<builtin::ref_ptr<std::unordered_map<std::string, std::string>>>>();
         result->reserve(parsed.size());
         for (const auto& element : parsed) {
             if (!element.is_object()) {
                 throw HipyError("json.loads: expected every array element to be a JSON object");
             }
-            auto obj = builtin::make_fast<std::unordered_map<std::string, std::string>>();
+            auto obj = builtin::make_ref<std::unordered_map<std::string, std::string>>();
             for (auto& [key, value] : element.items()) {
                 if (!value.is_string()) {
                     throw HipyError("json.loads: expected every object value to be a JSON string");
@@ -275,13 +289,13 @@ namespace builtin {
         if (!parsed.is_array()) {
             throw HipyError("json.loads: expected a JSON array, got a different JSON type");
         }
-        auto result = builtin::make_fast<std::vector<builtin::ref_ptr<std::vector<std::string>>>>();
+        auto result = builtin::make_ref<std::vector<builtin::ref_ptr<std::vector<std::string>>>>();
         result->reserve(parsed.size());
         for (const auto& element : parsed) {
             if (!element.is_array()) {
                 throw HipyError("json.loads: expected every array element to be a JSON array");
             }
-            auto inner = builtin::make_fast<std::vector<std::string>>();
+            auto inner = builtin::make_ref<std::vector<std::string>>();
             inner->reserve(element.size());
             for (const auto& item : element) {
                 if (!item.is_string()) {
@@ -313,8 +327,15 @@ namespace builtin {
         }
 
 
-        inline builtin::ref_ptr<std::vector<std::string>> split(const std::string& s, const std::string& pattern,int64_t maxsplit) {
-            std::vector<std::string> result;
+        // Fills `result` (assumed empty) in place -- the actual split
+        // logic, shared by the heap-allocating `split` below (for a
+        // value that escapes its creating function, so needs the usual
+        // ref_ptr) and cppbackend's boxed=False codegen path (for a
+        // value hipy/opt/escape_analysis.py has proven never escapes,
+        // which instead declares a plain stack std::vector at the call
+        // site and fills it directly via this same helper -- see
+        // generate_builtin's "scalar.string.split" case).
+        inline void split_into(std::vector<std::string>& result, const std::string& s, const std::string& pattern, int64_t maxsplit) {
             size_t pos = 0;
             while (pos != std::string::npos) {
                 if(result.size()==maxsplit) {
@@ -329,14 +350,17 @@ namespace builtin {
                 result.push_back(s.substr(pos, foundPos - pos));
                 pos = foundPos + pattern.size();
             }
-            return builtin::make_fast<std::vector<std::string>>(std::move(result));
         }
 
-        // Mirrors Python's str.split() with no separator: split on runs of
-        // whitespace, discarding leading/trailing whitespace and producing
-        // no empty tokens (unlike split(' ', ...), which does).
-        inline builtin::ref_ptr<std::vector<std::string>> split_whitespace(const std::string& s, int64_t maxsplit) {
+        inline builtin::ref_ptr<std::vector<std::string>> split(const std::string& s, const std::string& pattern,int64_t maxsplit) {
             std::vector<std::string> result;
+            split_into(result, s, pattern, maxsplit);
+            return builtin::make_ref<std::vector<std::string>>(std::move(result));
+        }
+
+        // Fills `result` in place -- see split_into above for why this
+        // split exists separately from split_whitespace below.
+        inline void split_whitespace_into(std::vector<std::string>& result, const std::string& s, int64_t maxsplit) {
             size_t pos = 0;
             size_t n = s.size();
             auto is_space = [](unsigned char c) { return std::isspace(c) != 0; };
@@ -351,7 +375,15 @@ namespace builtin {
                 while (pos < n && !is_space(s[pos])) pos++;
                 result.push_back(s.substr(start, pos - start));
             }
-            return builtin::make_fast<std::vector<std::string>>(std::move(result));
+        }
+
+        // Mirrors Python's str.split() with no separator: split on runs of
+        // whitespace, discarding leading/trailing whitespace and producing
+        // no empty tokens (unlike split(' ', ...), which does).
+        inline builtin::ref_ptr<std::vector<std::string>> split_whitespace(const std::string& s, int64_t maxsplit) {
+            std::vector<std::string> result;
+            split_whitespace_into(result, s, maxsplit);
+            return builtin::make_ref<std::vector<std::string>>(std::move(result));
         }
 
         // Mirrors Python's str.count(sub): number of non-overlapping
@@ -522,7 +554,7 @@ namespace builtin {
                 offset = (match_end == offset) ? match_end + 1 : match_end;
             }
             pcre2_match_data_free(match_data);
-            return builtin::make_fast<std::vector<std::string>>(std::move(result));
+            return builtin::make_ref<std::vector<std::string>>(std::move(result));
         }
 
         inline std::string lower(std::string s) {
@@ -613,7 +645,7 @@ namespace builtin {
         }
 
         // Create a vector to store lines
-        auto lines = builtin::make_fast<std::vector<std::string>>();
+        auto lines = builtin::make_ref<std::vector<std::string>>();
 
         // Read file line by line
         std::string line;
