@@ -38,7 +38,7 @@
 #      valid outcome.
 #   3. Generates one dispatcher function, with the UDF's own signature,
 #      that parses each `json.loads(...)` call site's input exactly ONCE
-#      via the "json.parse_dispatch" builtin (one nlohmann::json::parse
+#      via the "json.parse_dispatch" builtin (one simdjson DOM parse
 #      per call site -- see hipy/cppbackend/__init__.py's codegen for
 #      it), passing it the *entire, priority-ordered* candidate_types
 #      list for that call site. Unlike an classify-then-reparse design,
@@ -197,7 +197,7 @@ class _RewriteJsonLoads(ast.NodeTransformer):
     an extra trailing parameter to the candidate function for exactly
     this purpose). This is a plain dot-attribute read, not a call: it
     compiles to a zero-cost std::get<...> on a std::tuple the dispatcher
-    already built with one nlohmann::json::parse -- no second parse, no
+    already built with one simdjson DOM parse -- no second parse, no
     exception machinery, for any candidate. Only matches calls whose
     callee is literally the attribute `loads` on a bare name `json` --
     exactly the shape every UDFBench UDF in this codebase uses (`import
@@ -248,7 +248,7 @@ def _make_parse_dispatch_loader(candidate_types, unique_suffix):
     candidate_types, of the first (highest-priority) shape the actual
     JSON matches (or -1), and `v{i}` is the concretely-typed value for
     candidate_types[i] -- *all* computed from a single
-    nlohmann::json::parse in the generated C++ (see
+    simdjson DOM parse in the generated C++ (see
     hipy/cppbackend/__init__.py's "json.parse_dispatch" case). Called
     exactly once per distinct json.loads(...) call-site argument name by
     compile_speculative, and the one resulting record is shared by the
@@ -393,7 +393,7 @@ def compile_speculative(pyfunc, candidate_types):
 
     Note on performance (not correctness): the dispatcher parses each
     `json.loads(...)` call site's input exactly once, up front (one
-    nlohmann::json::parse each, via the "json.parse_dispatch" builtin --
+    simdjson DOM parse each, via the "json.parse_dispatch" builtin --
     see the module docstring), which directly returns *both* the
     *position* of the first (i.e. highest-priority) candidate in
     `candidate_types` the data actually matches (or -1) *and* the

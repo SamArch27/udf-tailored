@@ -20,10 +20,6 @@ namespace py = pybind11;
 #include <iomanip>
 #include <sstream>
 #include <chrono>
-#include "json.h"
-#if PY_ENABLED==1
-using json = nlohmann::json;
-#endif
 {{global_constants}}
 {{global_py_decl}}
 
@@ -51,11 +47,23 @@ int main(){
         auto end = std::chrono::high_resolution_clock::now();
                 std::chrono::duration<double> duration = end - start;
 
-        json output;
-    output["runtime"] = duration.count(); // Duration in seconds
-    output["res"] = res_builder.build()->getData()->ToString();
-    // Writing JSON to stdout
-    std::cout << output.dump(4) << std::endl; // Dump with indentation of 4 spaces
+        // Hand-rolled two-field JSON object writer, replacing nlohmann's
+        // json/dump(4) (removed along with json.h -- see builtin.h's
+        // simdjson migration). Only two fixed fields, so there's no need
+        // for a general serializer: "runtime" is a plain finite double
+        // (std::chrono::duration::count(), never NaN/Inf) written with
+        // enough precision to round-trip, and "res" is an arbitrary
+        // string that must be JSON-escaped, for which this reuses
+        // builtin::json_escape_string_into -- the same escaper
+        // json_dumps_str_escape/json_dumps_list_str use -- so this stays
+        // in lockstep with HiPy's own json.dumps() escaping rather than
+        // drifting from it.
+        std::ostringstream runtime_stream;
+        runtime_stream << std::setprecision(17) << duration.count();
+        std::string res_escaped;
+        builtin::json_escape_string_into(res_escaped, res_builder.build()->getData()->ToString());
+        std::cout << "{\n    \"runtime\": " << runtime_stream.str()
+                   << ",\n    \"res\": " << res_escaped << "\n}" << std::endl;
     {{global_py_deinit}}
 
     return 0;

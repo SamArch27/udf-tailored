@@ -51,7 +51,14 @@ find_package(pybind11 REQUIRED PATHS ${Pybind11_DIR})
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(PCRE2 REQUIRED IMPORTED_TARGET libpcre2-8)
 
-add_executable(standalone standalone.cpp)
+# simdjson (vendored amalgamation: simdjson.h + simdjson.cpp, checked
+# directly into cppbackend/, same "no separate install" rationale as the
+# vendored DuckDB below). Unlike the nlohmann::json single header it
+# replaces, simdjson's runtime-CPU-dispatch machinery isn't fully
+# header-only -- its out-of-line implementation must be compiled exactly
+# once and linked in, so simdjson.cpp is added as a second source file to
+# every executable that (transitively, via builtin.h) references it.
+add_executable(standalone standalone.cpp simdjson.cpp)
 target_include_directories(standalone PRIVATE ${PYARROW_INCLUDE_PATH})
 if(APPLE)
 # Apple's ld has no --no-as-needed; it does not drop unreferenced libs anyway.
@@ -71,7 +78,7 @@ else()
 set(DUCKDB_LIB "${CMAKE_CURRENT_SOURCE_DIR}/libduckdb.so")
 endif()
 
-add_executable(clean_bench ${CMAKE_CURRENT_SOURCE_DIR}/../benchmarking/UDFBench/clean_bench.cpp)
+add_executable(clean_bench ${CMAKE_CURRENT_SOURCE_DIR}/../benchmarking/UDFBench/clean_bench.cpp ${CMAKE_CURRENT_SOURCE_DIR}/simdjson.cpp)
 target_include_directories(clean_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PYARROW_INCLUDE_PATH})
 target_link_libraries(clean_bench PRIVATE ${DUCKDB_LIB})
 set_target_properties(clean_bench PROPERTIES BUILD_RPATH "${CMAKE_CURRENT_SOURCE_DIR}")

@@ -495,7 +495,7 @@ def _is_container_producer(op) -> bool:
         # other candidate here, this value isn't produced by its own
         # *.create/bulk-produce CallBuiltin at all: json.parse_dispatch
         # builds its whole result tuple (idx + one field per candidate
-        # shape) from a single nlohmann::json::parse, entirely inside
+        # shape) from a single simdjson DOM parse, entirely inside
         # one already-atomic codegen block, and this RecordGet just
         # extracts one of those fields back out -- but the soundness
         # condition below only cares how a value is *used* afterward,

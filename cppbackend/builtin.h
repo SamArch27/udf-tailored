@@ -1,6 +1,6 @@
 #ifndef BUILTIN_H
 #define BUILTIN_H
-#include "json.h"
+#include "simdjson.h"
 #include "builtin_commons.h"
 #include "builtin_date.h"
 #include <iostream>
@@ -139,25 +139,51 @@ namespace builtin {
     // heap-allocating json_loads_list_str below and cppbackend's
     // boxed=False codegen path, same rationale as string::split_into
     // above.
+    //
+    // Uses simdjson's DOM API (simdjson::dom::parser/element), not its
+    // on-demand API: unlike on-demand's forward-only iterators, a DOM
+    // element is a freely re-examinable handle into an already-fully-
+    // materialized tape/tree -- parser.parse(s) eagerly parses and
+    // unescapes the whole document up front, the same way
+    // nlohmann::json::parse(s) (what this replaces) did, and .parse()
+    // takes a std::string directly with no separate padded_string step
+    // needed (unlike on-demand's parser::iterate). That eager-parse cost
+    // is paid regardless of API choice for these functions -- each of
+    // them only ever needs a single fixed shape, walked once, so DOM's
+    // up-front tree-building buys back a real win: array/object know
+    // their own size() in O(1) (a tape lookup) rather than needing a
+    // full scan, letting the std::vector `.reserve()` below actually
+    // happen for the first time since the nlohmann version.
+    //
+    // Every simdjson call below goes through its error-code style (a
+    // `simdjson_result<T>`'s two-argument `.get(out)`, checked as a
+    // bool) rather than its exception-throwing style (assigning/
+    // converting a `simdjson_result<T>` directly, which throws
+    // simdjson::simdjson_error on failure). Both styles coexist in the
+    // same simdjson build; this file deliberately never lets a bare
+    // simdjson::simdjson_error cross one of these functions' boundary --
+    // HipyError is the only exception type any HiPy runtime function
+    // throws, so every simdjson failure (malformed input, or input
+    // that's valid JSON but the wrong shape) is turned into one
+    // explicitly, at the point it's detected, rather than caught after
+    // the fact from a try/catch around the whole function.
     inline void json_loads_list_str_into(std::vector<std::string>& result, const std::string& s) {
-        // nlohmann::json::parse throws its own exception type internally;
-        // caught here and re-thrown as our own HipyError so every HiPy
-        // failure -- JSON-related or not -- is the same exception type.
-        nlohmann::json parsed;
-        try {
-            parsed = nlohmann::json::parse(s);
-        } catch (const nlohmann::json::parse_error&) {
+        simdjson::dom::parser parser;
+        simdjson::dom::element doc;
+        if (parser.parse(s).get(doc)) {
             throw HipyError("json.loads: malformed JSON");
         }
-        if (!parsed.is_array()) {
+        simdjson::dom::array arr;
+        if (doc.get_array().get(arr)) {
             throw HipyError("json.loads: expected a JSON array, got a different JSON type");
         }
-        result.reserve(parsed.size());
-        for (const auto& element : parsed) {
-            if (!element.is_string()) {
+        result.reserve(arr.size());
+        for (auto element : arr) {
+            std::string_view sv;
+            if (element.get_string().get(sv)) {
                 throw HipyError("json.loads: expected every array element to be a JSON string");
             }
-            result.push_back(element.get<std::string>());
+            result.emplace_back(sv);
         }
     }
 
@@ -167,16 +193,66 @@ namespace builtin {
         return result;
     }
 
+    // JSON-quotes/escapes a single string the way Python's json.dumps
+    // does with its defaults (ensure_ascii=False, i.e. the encoder HiPy's
+    // nlohmann-based version already matched): '"' and '\\' backslash-
+    // escaped, the six named short escapes for \b \f \n \r \t, every other
+    // C0 control character (U+0000-U+001F) as a lowercase-hex \u00XX
+    // escape, and every other byte -- including raw multi-byte UTF-8
+    // sequences -- passed through unescaped. simdjson has no equivalent to
+    // nlohmann::json(s).dump() (it's a parser, not a serializer), so this
+    // replaces it directly; shared by json_dumps_str_escape and
+    // json_dumps_list_str below so the two can't drift apart.
+    inline void json_escape_string_into(std::string& out, std::string_view s) {
+        out.push_back('"');
+        for (unsigned char c : s) {
+            switch (c) {
+                case '"': out += "\\\""; break;
+                case '\\': out += "\\\\"; break;
+                case '\b': out += "\\b"; break;
+                case '\f': out += "\\f"; break;
+                case '\n': out += "\\n"; break;
+                case '\r': out += "\\r"; break;
+                case '\t': out += "\\t"; break;
+                default:
+                    if (c < 0x20) {
+                        static const char hexdigits[] = "0123456789abcdef";
+                        out += "\\u00";
+                        out.push_back(hexdigits[(c >> 4) & 0xF]);
+                        out.push_back(hexdigits[c & 0xF]);
+                    } else {
+                        out.push_back(static_cast<char>(c));
+                    }
+            }
+        }
+        out.push_back('"');
+    }
+
+    // One-element counterpart to json_dumps_list_str below: JSON-quote/
+    // escape a single string. hipy/lib/json.py's dumps() is written as a
+    // plain traced for loop that calls this once per list element rather
+    // than calling json_dumps_list_str on the whole list, specifically so
+    // that when its input is itself a comprehension/genexp result, HiPy's
+    // generic loop-fusion pass (hipy/opt/list_patterns.py) can fuse the
+    // two loops and skip materializing the intermediate list -- this
+    // leaf is the only genuinely new C++ that took, everything else is
+    // the existing str.join-shaped accumulation loop.
+    inline std::string json_dumps_str_escape(const std::string& s) {
+        std::string result;
+        json_escape_string_into(result, s);
+        return result;
+    }
+
     // Specialized json.dumps: takes list[str] and serializes it to a JSON
     // array string, with standard JSON string escaping (quotes, backslashes,
-    // control characters, etc.) handled by nlohmann::json for each element.
+    // control characters, etc.) handled by json_escape_string_into for each
+    // element.
     //
-    // nlohmann::json's own dump() is fully compact ("[\"a\",\"b\"]"), but
     // Python's json.dumps default separators are (", ", ": ") -- i.e. a
     // space after every comma (and colon, for objects) even without
     // indent=. To match CPython's actual output byte-for-byte, this joins
-    // the per-element dumps with ", " by hand rather than calling dump()
-    // on the whole array.
+    // the per-element escaped strings with ", " by hand rather than
+    // producing a fully compact array.
     inline std::string json_dumps_list_str(const builtin::ref_ptr<std::vector<std::string>>& list) {
         std::string result = "[";
         bool first = true;
@@ -185,24 +261,10 @@ namespace builtin {
                 result += ", ";
             }
             first = false;
-            result += nlohmann::json(s).dump();
+            json_escape_string_into(result, s);
         }
         result += "]";
         return result;
-    }
-
-    // One-element counterpart to json_dumps_list_str above: JSON-quote/
-    // escape a single string (the same nlohmann::json(s).dump() used per
-    // element there). hipy/lib/json.py's dumps() is written as a plain
-    // traced for loop that calls this once per list element rather than
-    // calling json_dumps_list_str on the whole list, specifically so that
-    // when its input is itself a comprehension/genexp result, HiPy's
-    // generic loop-fusion pass (hipy/opt/list_patterns.py) can fuse the
-    // two loops and skip materializing the intermediate list -- this
-    // leaf is the only genuinely new C++ that took, everything else is
-    // the existing str.join-shaped accumulation loop.
-    inline std::string json_dumps_str_escape(const std::string& s) {
-        return nlohmann::json(s).dump();
     }
 
     // Specialized json.loads: like json_loads_list_str above, but for a
@@ -214,20 +276,21 @@ namespace builtin {
     // Fills `result` (assumed empty) in place -- see
     // json_loads_list_str_into above for the rationale.
     inline void json_loads_dict_str_str_into(builtin::string_keyed_map<std::string>& result, const std::string& s) {
-        nlohmann::json parsed;
-        try {
-            parsed = nlohmann::json::parse(s);
-        } catch (const nlohmann::json::parse_error&) {
+        simdjson::dom::parser parser;
+        simdjson::dom::element doc;
+        if (parser.parse(s).get(doc)) {
             throw HipyError("json.loads: malformed JSON");
         }
-        if (!parsed.is_object()) {
+        simdjson::dom::object obj;
+        if (doc.get_object().get(obj)) {
             throw HipyError("json.loads: expected a JSON object, got a different JSON type");
         }
-        for (auto& [key, value] : parsed.items()) {
-            if (!value.is_string()) {
+        for (auto [key, value] : obj) {
+            std::string_view sv;
+            if (value.get_string().get(sv)) {
                 throw HipyError("json.loads: expected every object value to be a JSON string");
             }
-            result[key] = value.get<std::string>();
+            result[std::string(key)] = std::string(sv);
         }
     }
 
@@ -257,28 +320,30 @@ namespace builtin {
     // real savings whenever the list itself never escapes (e.g. it's
     // only iterated), which is the common case.
     inline void json_loads_list_dict_str_str_into(std::vector<builtin::ref_ptr<builtin::string_keyed_map<std::string>>>& result, const std::string& s) {
-        nlohmann::json parsed;
-        try {
-            parsed = nlohmann::json::parse(s);
-        } catch (const nlohmann::json::parse_error&) {
+        simdjson::dom::parser parser;
+        simdjson::dom::element doc;
+        if (parser.parse(s).get(doc)) {
             throw HipyError("json.loads: malformed JSON");
         }
-        if (!parsed.is_array()) {
+        simdjson::dom::array arr;
+        if (doc.get_array().get(arr)) {
             throw HipyError("json.loads: expected a JSON array, got a different JSON type");
         }
-        result.reserve(parsed.size());
-        for (const auto& element : parsed) {
-            if (!element.is_object()) {
+        result.reserve(arr.size());
+        for (auto element : arr) {
+            simdjson::dom::object obj;
+            if (element.get_object().get(obj)) {
                 throw HipyError("json.loads: expected every array element to be a JSON object");
             }
-            auto obj = builtin::make_ref<builtin::string_keyed_map<std::string>>();
-            for (auto& [key, value] : element.items()) {
-                if (!value.is_string()) {
+            auto out = builtin::make_ref<builtin::string_keyed_map<std::string>>();
+            for (auto [key, value] : obj) {
+                std::string_view sv;
+                if (value.get_string().get(sv)) {
                     throw HipyError("json.loads: expected every object value to be a JSON string");
                 }
-                (*obj)[key] = value.get<std::string>();
+                (*out)[std::string(key)] = std::string(sv);
             }
-            result.push_back(obj);
+            result.push_back(out);
         }
     }
 
@@ -298,27 +363,29 @@ namespace builtin {
     // above for why only the outer vector gets a boxed=False path (the
     // inner per-element vectors stay ref_ptr).
     inline void json_loads_list_list_str_into(std::vector<builtin::ref_ptr<std::vector<std::string>>>& result, const std::string& s) {
-        nlohmann::json parsed;
-        try {
-            parsed = nlohmann::json::parse(s);
-        } catch (const nlohmann::json::parse_error&) {
+        simdjson::dom::parser parser;
+        simdjson::dom::element doc;
+        if (parser.parse(s).get(doc)) {
             throw HipyError("json.loads: malformed JSON");
         }
-        if (!parsed.is_array()) {
+        simdjson::dom::array arr;
+        if (doc.get_array().get(arr)) {
             throw HipyError("json.loads: expected a JSON array, got a different JSON type");
         }
-        result.reserve(parsed.size());
-        for (const auto& element : parsed) {
-            if (!element.is_array()) {
+        result.reserve(arr.size());
+        for (auto element : arr) {
+            simdjson::dom::array inner_arr;
+            if (element.get_array().get(inner_arr)) {
                 throw HipyError("json.loads: expected every array element to be a JSON array");
             }
             auto inner = builtin::make_ref<std::vector<std::string>>();
-            inner->reserve(element.size());
-            for (const auto& item : element) {
-                if (!item.is_string()) {
+            inner->reserve(inner_arr.size());
+            for (auto item : inner_arr) {
+                std::string_view sv;
+                if (item.get_string().get(sv)) {
                     throw HipyError("json.loads: expected every inner array element to be a JSON string");
                 }
-                inner->push_back(item.get<std::string>());
+                inner->emplace_back(sv);
             }
             result.push_back(inner);
         }

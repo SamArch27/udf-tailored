@@ -480,6 +480,25 @@ class CPPBackend:
         (below) support any shape expressible in hipy.json_shapes'
         grammar instead of a fixed, hand-written menu of shapes.
 
+        Built on simdjson's DOM API (simdjson::dom::element), not its
+        on-demand API: an element is a handle into an already fully
+        parsed, freely re-examinable tree, structurally the same
+        DOM-of-values model nlohmann::json had. That's what makes the
+        classic classify-then-convert split below possible again --
+        is_name can check a value's shape (recursing into is_name for
+        every element/field, exactly like nlohmann's version did) and
+        conv_name can walk it a second, independent time to actually
+        convert it, because unlike on-demand's forward-only value/array/
+        object, nothing here gets consumed by looking at it. An earlier
+        version of this file used simdjson's on-demand API instead,
+        which can't support that: an on-demand array or object can only
+        be iterated once, full stop, so a separate validate-then-convert
+        pass was fundamentally impossible there and had to be collapsed
+        into a single "try to convert, treat a mid-walk failure as a
+        mismatch" function instead. DOM's up-front parse (see
+        json.loads_list_str_into and friends in builtin.h for the same
+        tradeoff at the single-shape call sites) is what buys this back.
+
         `into_fn_name` is None for a "str" shape (never a container, so
         there's nothing to unbox) and otherwise names a second, sibling
         convert function that fills a caller-owned container in place
@@ -506,11 +525,33 @@ class CPPBackend:
         # mentions itself wouldn't infinite-loop -- JSON shapes here never
         # actually do, but this keeps the memoization safe regardless.
         self.json_shape_helpers[key] = (is_name, conv_name, into_name)
+        # Every simdjson call generated below goes through its
+        # error-code style (simdjson_result<T>::get(out), checked as a
+        # bool) rather than its exception-throwing style (a bare
+        # `.value()`, or an implicit/`operator T()` conversion -- both
+        # throw simdjson::simdjson_error on failure). is_name and
+        # into_name/conv_name are still two separate walks (is_name
+        # never raises the possibility of a mismatch to into_name/
+        # conv_name, which trust their caller the same way the
+        # nlohmann-based version did), but neither one ever needs a
+        # try/catch to do it: a get_array()/get_object()/get_string()
+        # that turns out to disagree with is_name's own is_array()/
+        # is_object()/is_string() just reports that mismatch back as a
+        # discarded error_code instead of unwinding the stack -- correct
+        # either way, since it can't actually happen (is_name always
+        # runs first), but it means none of this generated code depends
+        # on C++ exceptions at all; HipyError, thrown a level up by
+        # json.parse_dispatch's own caller-facing wrapper, if any, stays
+        # the only exception type in play.
         kind = shape[0]
         if kind == "str":
             self.global_constants += f"""
-inline bool {is_name}(const nlohmann::json& __v) {{ return __v.is_string(); }}
-inline std::string {conv_name}(const nlohmann::json& __v) {{ return __v.get<std::string>(); }}
+inline bool {is_name}(const simdjson::dom::element& __v) {{ return __v.is_string(); }}
+inline std::string {conv_name}(const simdjson::dom::element& __v) {{
+    std::string_view __sv;
+    (void)__v.get_string().get(__sv);
+    return std::string(__sv);
+}}
 """
         elif kind == "list":
             inner_is, inner_conv, _ = self._ensure_json_shape_helpers(shape[1])
@@ -518,16 +559,19 @@ inline std::string {conv_name}(const nlohmann::json& __v) {{ return __v.get<std:
             elem_t = json_shapes.cpp_type(shape[1])
             storage_t = f"std::vector<{elem_t}>"
             self.global_constants += f"""
-inline bool {is_name}(const nlohmann::json& __v) {{
-    if (!__v.is_array()) return false;
-    for (const auto& __el : __v) {{ if (!{inner_is}(__el)) return false; }}
+inline bool {is_name}(const simdjson::dom::element& __v) {{
+    simdjson::dom::array __arr;
+    if (__v.get_array().get(__arr)) return false;
+    for (const auto& __el : __arr) {{ if (!{inner_is}(__el)) return false; }}
     return true;
 }}
-inline void {into_name}({storage_t}& __result, const nlohmann::json& __v) {{
-    __result.reserve(__v.size());
-    for (const auto& __el : __v) {{ __result.push_back({inner_conv}(__el)); }}
+inline void {into_name}({storage_t}& __result, const simdjson::dom::element& __v) {{
+    simdjson::dom::array __arr;
+    (void)__v.get_array().get(__arr);
+    __result.reserve(__arr.size());
+    for (const auto& __el : __arr) {{ __result.push_back({inner_conv}(__el)); }}
 }}
-inline {result_t} {conv_name}(const nlohmann::json& __v) {{
+inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
     auto __result = builtin::make_ref<{storage_t}>();
     {into_name}(*__result, __v);
     return __result;
@@ -539,15 +583,18 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
             val_t = json_shapes.cpp_type(shape[1])
             storage_t = f"builtin::string_keyed_map<{val_t}>"
             self.global_constants += f"""
-inline bool {is_name}(const nlohmann::json& __v) {{
-    if (!__v.is_object()) return false;
-    for (const auto& [__k, __val] : __v.items()) {{ if (!{inner_is}(__val)) return false; }}
+inline bool {is_name}(const simdjson::dom::element& __v) {{
+    simdjson::dom::object __obj;
+    if (__v.get_object().get(__obj)) return false;
+    for (const auto& [__k, __val] : __obj) {{ if (!{inner_is}(__val)) return false; }}
     return true;
 }}
-inline void {into_name}({storage_t}& __result, const nlohmann::json& __v) {{
-    for (const auto& [__k, __val] : __v.items()) {{ __result[__k] = {inner_conv}(__val); }}
+inline void {into_name}({storage_t}& __result, const simdjson::dom::element& __v) {{
+    simdjson::dom::object __obj;
+    (void)__v.get_object().get(__obj);
+    for (const auto& [__k, __val] : __obj) {{ __result[std::string(__k)] = {inner_conv}(__val); }}
 }}
-inline {result_t} {conv_name}(const nlohmann::json& __v) {{
+inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
     auto __result = builtin::make_ref<{storage_t}>();
     {into_name}(*__result, __v);
     return __result;
@@ -1123,7 +1170,7 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
                 # of candidate shape descriptor strings for one
                 # json.loads(...) call site, exactly as passed to
                 # compile_speculative -- and, from exactly ONE
-                # nlohmann::json::parse of the input, builds a single
+                # simdjson DOM parse of the input, builds a single
                 # std::tuple<int64_t, T0, T1, ...> (op.result.type is the
                 # matching ir.RecordType, built by
                 # hipy.internal_values._named_tuple.NamedTupleType) holding
@@ -1208,6 +1255,23 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
                         fill_exprs.append(("assign", helper_names[i][1]))
                 outer_storage_decls = "\n    ".join(outer_storage_lines)
                 decls = "\n        ".join(decl_lines)
+                # This is deliberately just an if/else-if chain over each
+                # candidate's is_name -- the same shape this dispatcher
+                # had back when it was built on nlohmann::json, and
+                # possible again now for the same reason DOM brought
+                # is_name back at all (see _ensure_json_shape_helpers'
+                # docstring): __parsed is a DOM element, so is_name can
+                # check a candidate's shape without consuming anything,
+                # and only the one candidate that actually matches (if
+                # any) pays for a second walk to convert it. An earlier,
+                # on-demand-API version of this dispatcher couldn't do
+                # this -- on-demand's forward-only iterators make a
+                # separate non-consuming classify pass impossible, so
+                # that version had to fold classify and convert into one
+                # "try to convert, treat a mid-walk failure as a
+                # mismatch" step per candidate, retried via
+                # document::rewind() -- machinery this version has no
+                # need for.
                 check_lines = []
                 for i, (is_name, _conv_name, _into_name) in enumerate(helper_names):
                     kw = "if" if i == 0 else "else if"
@@ -1220,13 +1284,9 @@ inline {result_t} {conv_name}(const nlohmann::json& __v) {{
     {self.generate_result(op.result)};
     {outer_storage_decls}
     {{
-        nlohmann::json __parsed;
-        bool __ok = true;
-        try {{
-            __parsed = nlohmann::json::parse({self.generate_value(op.args[0])});
-        }} catch (...) {{
-            __ok = false;
-        }}
+        simdjson::dom::parser __parser;
+        simdjson::dom::element __parsed;
+        bool __ok = !__parser.parse({self.generate_value(op.args[0])}).get(__parsed);
         int64_t __idx = -1;
         {decls}
         if (__ok) {{
