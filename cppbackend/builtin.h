@@ -213,7 +213,7 @@ namespace builtin {
     // anything that isn't shaped that way, same as the list[str] version.
     // Fills `result` (assumed empty) in place -- see
     // json_loads_list_str_into above for the rationale.
-    inline void json_loads_dict_str_str_into(std::unordered_map<std::string, std::string>& result, const std::string& s) {
+    inline void json_loads_dict_str_str_into(builtin::string_keyed_map<std::string>& result, const std::string& s) {
         nlohmann::json parsed;
         try {
             parsed = nlohmann::json::parse(s);
@@ -231,8 +231,8 @@ namespace builtin {
         }
     }
 
-    inline builtin::ref_ptr<std::unordered_map<std::string, std::string>> json_loads_dict_str_str(const std::string& s) {
-        auto result = builtin::make_ref<std::unordered_map<std::string, std::string>>();
+    inline builtin::ref_ptr<builtin::string_keyed_map<std::string>> json_loads_dict_str_str(const std::string& s) {
+        auto result = builtin::make_ref<builtin::string_keyed_map<std::string>>();
         json_loads_dict_str_str_into(*result, s);
         return result;
     }
@@ -244,8 +244,19 @@ namespace builtin {
     // all HiPy can give this without a much larger variant/union-typing
     // effort), added for jsonparse's `isinstance(data, list)` branch,
     // where each list element is itself treated as a dict.
-    inline builtin::ref_ptr<std::vector<builtin::ref_ptr<std::unordered_map<std::string, std::string>>>>
-    json_loads_list_dict_str_str(const std::string& s) {
+    // Fills `result` in place -- see json_loads_list_str_into above for
+    // the rationale. Only the outer vector gets a boxed=False path here:
+    // each element is still an independently-allocated
+    // ref_ptr<string_keyed_map<std::string>>, since unboxing a *nested*
+    // container would need escape analysis to reason about an inner
+    // value's lifetime relative to elements of an outer container it
+    // doesn't own the storage of -- a materially different (and
+    // currently unimplemented) analysis from the single-level case this
+    // function's caller handles. The outer vector's own storage -- one
+    // heap allocation and refcount instead of two per call -- is still
+    // real savings whenever the list itself never escapes (e.g. it's
+    // only iterated), which is the common case.
+    inline void json_loads_list_dict_str_str_into(std::vector<builtin::ref_ptr<builtin::string_keyed_map<std::string>>>& result, const std::string& s) {
         nlohmann::json parsed;
         try {
             parsed = nlohmann::json::parse(s);
@@ -255,21 +266,26 @@ namespace builtin {
         if (!parsed.is_array()) {
             throw HipyError("json.loads: expected a JSON array, got a different JSON type");
         }
-        auto result = builtin::make_ref<std::vector<builtin::ref_ptr<std::unordered_map<std::string, std::string>>>>();
-        result->reserve(parsed.size());
+        result.reserve(parsed.size());
         for (const auto& element : parsed) {
             if (!element.is_object()) {
                 throw HipyError("json.loads: expected every array element to be a JSON object");
             }
-            auto obj = builtin::make_ref<std::unordered_map<std::string, std::string>>();
+            auto obj = builtin::make_ref<builtin::string_keyed_map<std::string>>();
             for (auto& [key, value] : element.items()) {
                 if (!value.is_string()) {
                     throw HipyError("json.loads: expected every object value to be a JSON string");
                 }
                 (*obj)[key] = value.get<std::string>();
             }
-            result->push_back(obj);
+            result.push_back(obj);
         }
+    }
+
+    inline builtin::ref_ptr<std::vector<builtin::ref_ptr<builtin::string_keyed_map<std::string>>>>
+    json_loads_list_dict_str_str(const std::string& s) {
+        auto result = builtin::make_ref<std::vector<builtin::ref_ptr<builtin::string_keyed_map<std::string>>>>();
+        json_loads_list_dict_str_str_into(*result, s);
         return result;
     }
 
@@ -278,8 +294,10 @@ namespace builtin {
     // list[list[str]]. Companion to json_loads_list_str above (same
     // rationale), added for jaccard's `type(x) == list` branch, where
     // each outer-array element is itself treated as a nested list.
-    inline builtin::ref_ptr<std::vector<builtin::ref_ptr<std::vector<std::string>>>>
-    json_loads_list_list_str(const std::string& s) {
+    // Fills `result` in place -- see json_loads_list_dict_str_str_into
+    // above for why only the outer vector gets a boxed=False path (the
+    // inner per-element vectors stay ref_ptr).
+    inline void json_loads_list_list_str_into(std::vector<builtin::ref_ptr<std::vector<std::string>>>& result, const std::string& s) {
         nlohmann::json parsed;
         try {
             parsed = nlohmann::json::parse(s);
@@ -289,8 +307,7 @@ namespace builtin {
         if (!parsed.is_array()) {
             throw HipyError("json.loads: expected a JSON array, got a different JSON type");
         }
-        auto result = builtin::make_ref<std::vector<builtin::ref_ptr<std::vector<std::string>>>>();
-        result->reserve(parsed.size());
+        result.reserve(parsed.size());
         for (const auto& element : parsed) {
             if (!element.is_array()) {
                 throw HipyError("json.loads: expected every array element to be a JSON array");
@@ -303,8 +320,14 @@ namespace builtin {
                 }
                 inner->push_back(item.get<std::string>());
             }
-            result->push_back(inner);
+            result.push_back(inner);
         }
+    }
+
+    inline builtin::ref_ptr<std::vector<builtin::ref_ptr<std::vector<std::string>>>>
+    json_loads_list_list_str(const std::string& s) {
+        auto result = builtin::make_ref<std::vector<builtin::ref_ptr<std::vector<std::string>>>>();
+        json_loads_list_list_str_into(*result, s);
         return result;
     }
 
@@ -319,10 +342,10 @@ namespace builtin {
     // so nothing here needs a fixed, hand-written classify helper anymore.
 
     namespace string {
-        inline std::string strip(const std::string& arg) {
+        inline std::string strip(std::string_view arg) {
             return std::string(trim(arg));
         }
-        inline std::string rstrip(const std::string& arg) {
+        inline std::string rstrip(std::string_view arg) {
             return std::string(rtrim(arg));
         }
 
@@ -388,7 +411,7 @@ namespace builtin {
 
         // Mirrors Python's str.count(sub): number of non-overlapping
         // occurrences.
-        inline int64_t count(const std::string& s, const std::string& sub) {
+        inline int64_t count(std::string_view s, const std::string& sub) {
             if (sub.empty()) {
                 return (int64_t) s.size() + 1;
             }
@@ -401,11 +424,11 @@ namespace builtin {
             return n;
         }
 
-        inline bool startswith(const std::string& s, const std::string& prefix) {
+        inline bool startswith(std::string_view s, const std::string& prefix) {
             return s.size() >= prefix.size() && s.compare(0, prefix.size(), prefix) == 0;
         }
 
-        inline bool endswith(const std::string& s, const std::string& suffix) {
+        inline bool endswith(std::string_view s, const std::string& suffix) {
             return s.size() >= suffix.size() && s.compare(s.size() - suffix.size(), suffix.size(), suffix) == 0;
         }
 
@@ -463,14 +486,14 @@ namespace builtin {
             }
         }
 
-        inline bool re_test(const std::string& s, const CompiledPattern& pat) {
+        inline bool re_test(std::string_view s, const CompiledPattern& pat) {
             pcre2_match_data* match_data = pcre2_match_data_create_from_pattern(pat.code(), nullptr);
             int rc = pcre2_match(pat.code(), (PCRE2_SPTR) s.data(), s.size(), 0, 0, match_data, nullptr);
             pcre2_match_data_free(match_data);
             return rc > 0;
         }
 
-        inline int64_t re_match_group1_start(const std::string& s, int64_t pos, const CompiledPattern& pat) {
+        inline int64_t re_match_group1_start(std::string_view s, int64_t pos, const CompiledPattern& pat) {
             if (pos < 0 || (size_t) pos > s.size()) {
                 return -1;
             }
@@ -493,7 +516,7 @@ namespace builtin {
             return result;
         }
 
-        inline std::string re_sub_group1(const std::string& s, const CompiledPattern& pat, const std::string& repl) {
+        inline std::string re_sub_group1(std::string_view s, const CompiledPattern& pat, const std::string& repl) {
             // PCRE2_SUBSTITUTE_GLOBAL replaces every match, matching
             // Python's re.sub default (count=0, i.e. unlimited). PCRE2's
             // own replacement syntax ($1, ${1}, $$ for a literal '$') is
@@ -530,7 +553,11 @@ namespace builtin {
             return std::string((char*) stackbuf, outlen);
         }
 
-        inline builtin::ref_ptr<std::vector<std::string>> re_findall_group1(const std::string& s, const CompiledPattern& pat) {
+        // Fills `result` in place -- see split_into above for why this
+        // exists separately from the boxed wrapper below: it lets the
+        // boxed=False/escape-analysis-safe codegen path fill caller-owned
+        // stack storage directly, with no heap allocation or refcounting.
+        inline void re_findall_group1_into(std::vector<std::string>& result, std::string_view s, const CompiledPattern& pat) {
             // Mirrors Python's re.findall with zero or one capture group:
             // with one group, yields the captured text per match; with
             // none, yields the whole match per match. Advances past each
@@ -538,22 +565,32 @@ namespace builtin {
             // including the "step forward by one code unit after a
             // zero-length match" rule that keeps it from looping forever
             // on a pattern like `x*`.
-            std::vector<std::string> result;
             pcre2_match_data* match_data = pcre2_match_data_create_from_pattern(pat.code(), nullptr);
             PCRE2_SIZE offset = 0;
             while (offset <= s.size()) {
                 int rc = pcre2_match(pat.code(), (PCRE2_SPTR) s.data(), s.size(), offset, 0, match_data, nullptr);
                 if (rc <= 0) break;
                 PCRE2_SIZE* ovector = pcre2_get_ovector_pointer(match_data);
+                // emplace_back (direct-init), not push_back (copy-init):
+                // s.substr(...) on a std::string_view `s` returns another
+                // std::string_view, and std::string's constructor from
+                // std::string_view is deliberately explicit (see
+                // builtin::string::substr's comment above) -- push_back
+                // would need an implicit conversion that doesn't exist.
                 if (auto span = detail::group1_span(match_data)) {
-                    result.push_back(s.substr(span->first, span->second - span->first));
+                    result.emplace_back(s.substr(span->first, span->second - span->first));
                 } else {
-                    result.push_back(s.substr(ovector[0], ovector[1] - ovector[0]));
+                    result.emplace_back(s.substr(ovector[0], ovector[1] - ovector[0]));
                 }
                 PCRE2_SIZE match_end = ovector[1];
                 offset = (match_end == offset) ? match_end + 1 : match_end;
             }
             pcre2_match_data_free(match_data);
+        }
+
+        inline builtin::ref_ptr<std::vector<std::string>> re_findall_group1(std::string_view s, const CompiledPattern& pat) {
+            std::vector<std::string> result;
+            re_findall_group1_into(result, s, pat);
             return builtin::make_ref<std::vector<std::string>>(std::move(result));
         }
 
@@ -567,43 +604,102 @@ namespace builtin {
             return s;
         }
 
-        inline std::string substr(const std::string& s, int64_t start, int64_t end) {
+        inline std::string substr(std::string_view s, int64_t start, int64_t end) {
             start = std::min(start, (int64_t) s.size());
             return std::string(s.substr(start, end - start));
         }
 
-        inline bool contains(const std::string& s, std::string pattern) {
+        // Same slicing as substr() above, but returns a std::string_view
+        // into `s`'s own existing buffer instead of allocating a new
+        // std::string -- only emitted by hipy/cppbackend/__init__.py's
+        // "scalar.string.substr" case when hipy/opt/view_analysis.py has
+        // proven it safe (every use of the result is view-safe, and the
+        // source `s` is pinned against move-on-last-use for the rest of
+        // the function -- see that module's docstring). `s` itself is
+        // taken by std::string_view so this composes: slicing a view
+        // returns a view into the same ultimate buffer, not a copy of
+        // the intermediate view.
+        inline std::string_view substr_view(std::string_view s, int64_t start, int64_t end) {
+            start = std::min(start, (int64_t) s.size());
+            return s.substr(start, end - start);
+        }
+
+        inline bool contains(std::string_view s, std::string pattern) {
             return s.find(pattern) != std::string::npos;
         }
 
-        inline std::string at(const std::string& s, int64_t pos) {
+        inline std::string at(std::string_view s, int64_t pos) {
             if (pos < 0 || static_cast<size_t>(pos) >= s.size()) {
                 throw HipyError("string index out of range");
             }
             return std::string(1, s[static_cast<size_t>(pos)]);
         }
 
-        // Replaces the inline `std::stoll` previously emitted directly by
-        // the code generator for "scalar.int.from_string". std::stoll
-        // throws std::invalid_argument / std::out_of_range internally;
-        // caught here and re-thrown as HipyError so callers only ever see
-        // HiPy's own exception type.
-        inline int64_t int_from_string(const std::string& s) {
-            try {
-                size_t consumed = 0;
-                int64_t v = std::stoll(s, &consumed);
-                if (consumed != s.size()) {
-                    throw HipyError("invalid literal for int(): '" + s + "'");
-                }
-                return v;
-            } catch (const std::invalid_argument&) {
-                throw HipyError("invalid literal for int(): '" + s + "'");
-            } catch (const std::out_of_range&) {
-                throw HipyError("int() literal out of range: '" + s + "'");
-            }
+        // Concatenation of two (possibly view) strings into a brand-new
+        // owned std::string -- std::string_view deliberately has no
+        // operator+, so "scalar.string.concatenate" can't just emit
+        // `a+b` once either operand might be a view (see
+        // hipy/opt/view_analysis.py's whitelist). Reads both operands
+        // (never stashes a reference to either), so it's safe to feed
+        // from a view on both sides; the result is always a fresh owned
+        // string, which is itself a materialization point -- a view fed
+        // into concat() never escapes through the result.
+        inline std::string concat(std::string_view a, std::string_view b) {
+            std::string result;
+            result.reserve(a.size() + b.size());
+            result.append(a);
+            result.append(b);
+            return result;
         }
 
-        inline int64_t find(const std::string& str, const std::string& sub, int64_t start, int64_t end) {
+        // Same result as concat(a, b), but takes `a` as an owned,
+        // caller-proven-dead std::string&& and grows it in place with
+        // operator+= instead of allocating a brand-new buffer --
+        // hipy/cppbackend/__init__.py's "scalar.string.concatenate"
+        // codegen case only ever calls this when its own last-use
+        // analysis has proven the left operand is never read again
+        // (maybe_move), so reusing its buffer can never be observed by
+        // anyone else. This is the difference between an O(current
+        // length) allocate-and-copy and an amortized O(b.size()) append
+        // for every step of a left-to-right accumulation (str.join,
+        // repeated `res = res + piece` loops) -- the single biggest
+        // recurring cost in that shape of code. Only ever called with an
+        // owned string for `a` (never a view: _expensive_to_copy returns
+        // False for StringType(view=True), so maybe_move never fires on
+        // one), so there is always a real, exclusively-owned buffer here
+        // to grow -- unlike concat() above, which must stay
+        // view-tolerant on both sides.
+        inline std::string concat_move(std::string&& a, std::string_view b) {
+            a.append(b);
+            return std::move(a);
+        }
+
+        // Replaces the inline `std::stoll` previously emitted directly by
+        // the code generator for "scalar.int.from_string". Takes
+        // std::string_view rather than const std::string& specifically
+        // so a view produced by substr_view() above (see
+        // hipy/opt/view_analysis.py) can be parsed directly, with no
+        // intermediate owned-string materialization -- std::string
+        // already converts implicitly to std::string_view, so every
+        // existing std::string call site keeps compiling unchanged.
+        // std::from_chars works on a plain pointer+length range (no
+        // null terminator required, unlike std::stoll) and reports
+        // failure via an error code instead of throwing, which is also
+        // simply cheaper than std::stoll's try/catch on the common
+        // well-formed-input path.
+        inline int64_t int_from_string(std::string_view s) {
+            int64_t v;
+            auto [ptr, ec] = std::from_chars(s.data(), s.data() + s.size(), v);
+            if (ec == std::errc::invalid_argument || ptr != s.data() + s.size()) {
+                throw HipyError("invalid literal for int(): '" + std::string(s) + "'");
+            }
+            if (ec == std::errc::result_out_of_range) {
+                throw HipyError("int() literal out of range: '" + std::string(s) + "'");
+            }
+            return v;
+        }
+
+        inline int64_t find(std::string_view str, const std::string& sub, int64_t start, int64_t end) {
             auto pos = str.find(sub, start);
             if (pos == std::string::npos || pos + sub.size() > end) {
                 return -1;
@@ -612,7 +708,7 @@ namespace builtin {
             }
         }
 
-        inline int64_t rfind(const std::string& str, const std::string& sub, int64_t start, int64_t end) {
+        inline int64_t rfind(std::string_view str, const std::string& sub, int64_t start, int64_t end) {
             end -= sub.size();
             if (end < 0) end = 0;
             auto pos = str.rfind(sub, end);
@@ -623,9 +719,9 @@ namespace builtin {
             }
         }
 
-        inline std::string replace(const std::string& str, const std::string& oldVal, const std::string& newVal) {
+        inline std::string replace(std::string_view str, const std::string& oldVal, const std::string& newVal) {
             auto len = oldVal.size();
-            std::string output = str;
+            std::string output(str);
             size_t pos = output.find(oldVal);
             while (pos != std::string::npos) {
                 output.replace(pos, len, newVal);

@@ -4,7 +4,11 @@
 #include<vector>
 #include <cstdint>
 #include <string>
+#include <string_view>
+#include <functional>
 #include <stdexcept>
+#include <unordered_map>
+#include <unordered_set>
 namespace builtin {
     // ---------------------------------------------------------------------
     // All HiPy-internal failure paths (index errors, parse errors, etc.)
@@ -56,6 +60,60 @@ namespace builtin {
     inline void hipy_clear_null() {
         hipy_null_flag = false;
     }
+
+    // ---------------------------------------------------------------------
+    // Heterogeneous (C++20 "transparent") hash/equality for std::string
+    // keys in std::unordered_set<std::string>/std::unordered_map<std::string, V>.
+    //
+    // Without these, .find()/.count()/.contains() on such a container only
+    // has an overload taking `const std::string&` (the container's own
+    // key_type), so calling it with a std::string_view -- e.g. a
+    // substr_view() result the view_analysis.py pass proved safe to keep
+    // as a non-owning view -- can't bind directly: std::string's
+    // constructor from std::string_view is deliberately explicit (see
+    // builtin.h), so the call site would need `.find(std::string(sv))`,
+    // materializing exactly the allocation view_analysis was introduced
+    // to eliminate in the first place.
+    //
+    // C++20 (P0919) lets an unordered container's lookup functions accept
+    // any key type K2 != key_type, as long as both Hash and KeyEqual
+    // declare `is_transparent` and provide (or inherit, via overloading)
+    // an operator() for K2 -- see [unord.req.general]. Defining Hash to
+    // hash via std::hash<std::string_view> (identical hash values for a
+    // string_view and an equal-content string, since std::hash<std::string>
+    // and std::hash<std::string_view> are both required to produce the
+    // same hash for equal character sequences) and KeyEqual to compare via
+    // std::string_view's own operator== (which already compares
+    // string/string_view/const char* interchangeably) is what makes
+    // set.contains/dict.contains/dict.get's codegen (see
+    // hipy/cppbackend/__init__.py) able to pass a std::string_view key
+    // straight through to .find()/.count()/.contains() with zero
+    // allocation, for both a plain owned string and a view alike.
+    //
+    // Every std::unordered_set<std::string>/std::unordered_map<std::string, V>
+    // the code generator emits uses these instead of the container's
+    // default (non-transparent) std::hash<std::string>/std::equal_to<std::string>
+    // -- see generate_set_cpp_type/generate_dict_cpp_type in
+    // hipy/cppbackend/__init__.py. Containers keyed by anything other than
+    // a plain string (int, tuple, ...) are untouched; there's no
+    // view-vs-owned distinction to bridge for those.
+    // ---------------------------------------------------------------------
+    struct transparent_string_hash {
+        using is_transparent = void;
+        using hash_type = std::hash<std::string_view>;
+        size_t operator()(std::string_view sv) const { return hash_type{}(sv); }
+        size_t operator()(const std::string& s) const { return hash_type{}(s); }
+        size_t operator()(const char* s) const { return hash_type{}(s); }
+    };
+
+    struct transparent_string_equal {
+        using is_transparent = void;
+        bool operator()(std::string_view a, std::string_view b) const { return a == b; }
+    };
+
+    template<typename V>
+    using string_keyed_map = std::unordered_map<std::string, V, transparent_string_hash, transparent_string_equal>;
+    using string_set = std::unordered_set<std::string, transparent_string_hash, transparent_string_equal>;
 
 }
 namespace builtin {

@@ -114,5 +114,9 @@ def cpp_type(shape):
     if kind == "list":
         return f"builtin::ref_ptr<std::vector<{cpp_type(shape[1])}>>"
     if kind == "dict_str":
-        return f"builtin::ref_ptr<std::unordered_map<std::string,{cpp_type(shape[1])}>>"
+        # builtin::string_keyed_map<V> (transparent std::string_view/
+        # std::string hash+equal, see cppbackend/builtin_commons.h) --
+        # matches generate_dict_cpp_type in hipy/cppbackend/__init__.py,
+        # which every plain string-keyed ir.DictType goes through.
+        return f"builtin::ref_ptr<builtin::string_keyed_map<{cpp_type(shape[1])}>>"
     raise ShapeError(f"unknown shape descriptor {shape!r}")

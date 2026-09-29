@@ -120,8 +120,25 @@ class FloatType:
 
 
 class StringType:
+    # `view=True` marks a string value hipy/opt/view_analysis.py has proven
+    # is safe to represent as a non-owning std::string_view into another,
+    # already-owned string's buffer, instead of an owned std::string copy
+    # -- see that module's docstring for the exact soundness condition
+    # (every use is view-safe, and the source string is pinned against
+    # cppbackend/__init__.py's move-on-last-use so it can't be
+    # std::move'd out from under a still-live view). Mirrors ListType/
+    # SetType/DictType's `boxed` field: a distinct type-system field, not
+    # a side table, so a view and an owned StringType are genuinely
+    # different C++ types (std::string_view vs std::string) wherever the
+    # type system already distinguishes types. Deliberately excluded from
+    # mangle()/__eq__/__hash__ when it's the default (False), so every
+    # existing owned StringType keeps mangling and comparing exactly as
+    # before this field existed.
+    def __init__(self, view=False):
+        self.view = view
+
     def __str__(self):
-        return 'str'
+        return 'str' if not self.view else 'str!view'
 
     def serialize(self):
         return {"kind": "type",
@@ -129,16 +146,16 @@ class StringType:
                 }
 
     def mangle(self):
-        return str(self)
+        return 'str' if not self.view else 'str_view'
 
     def __hash__(self):
         return hash(self.mangle())
 
     def __eq__(self, other):
-        return self.mangle() == other.mangle()
+        return isinstance(other, StringType) and self.mangle() == other.mangle()
 
     def get_generic(self):
-        return self
+        return StringType()
 
 
 class IntType:
@@ -397,6 +414,15 @@ class SSAValue:
         ssa_value_ctr += 1
         self.type = type
         self.producer = producer
+        # Set by hipy/opt/view_analysis.py when this value is the source
+        # of at least one std::string_view sliced out of it (a
+        # StringType(view=True) result of "scalar.string.substr") --
+        # hipy/cppbackend/__init__.py's _scan_last_use_block must never
+        # record a last-use for a pinned value, so it can never be
+        # std::move'd out from under a still-live view into its buffer.
+        # See view_analysis.py's module docstring for the full soundness
+        # argument.
+        self.pinned_by_view = False
 
     def __str__(self):
         return f'val_{self.id} : {self.type}'
