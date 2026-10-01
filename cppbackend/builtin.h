@@ -167,23 +167,39 @@ namespace builtin {
     // that's valid JSON but the wrong shape) is turned into one
     // explicitly, at the point it's detected, rather than caught after
     // the fact from a try/catch around the whole function.
-    inline void json_loads_list_str_into(std::vector<std::string>& result, const std::string& s) {
+    // Non-throwing "_try_into" loaders: each returns nullptr on success, or
+    // a static error message on failure (malformed JSON / wrong shape) --
+    // no exception is ever constructed or thrown. A throw/catch costs
+    // ~3 us vs ~60 ns for simdjson itself to reject an input, and
+    // generated code inside a try/except body hits that failure path on
+    // every non-JSON row (see CPPBackend._in_try_fn). The plain "_into"
+    // functions wrap these and throw HipyError, for use outside a try body.
+    inline const char* json_loads_list_str_try_into(std::vector<std::string>& result, const std::string& s) {
         simdjson::dom::parser parser;
         simdjson::dom::element doc;
         if (parser.parse(s).get(doc)) {
-            throw HipyError("json.loads: malformed JSON");
+            return "json.loads: malformed JSON";
         }
         simdjson::dom::array arr;
         if (doc.get_array().get(arr)) {
-            throw HipyError("json.loads: expected a JSON array, got a different JSON type");
+            return "json.loads: expected a JSON array, got a different JSON type";
         }
         result.reserve(arr.size());
         for (auto element : arr) {
             std::string_view sv;
             if (element.get_string().get(sv)) {
-                throw HipyError("json.loads: expected every array element to be a JSON string");
+                return "json.loads: expected every array element to be a JSON string";
             }
             result.emplace_back(sv);
+        }
+        return nullptr;
+    }
+
+    // Throwing form of json_loads_list_str_try_into above: for use outside a try/except
+    // body, where a failure has to surface as an exception.
+    inline void json_loads_list_str_into(std::vector<std::string>& result, const std::string& s) {
+        if (const char* err = json_loads_list_str_try_into(result, s)) {
+            throw HipyError(err);
         }
     }
 
@@ -275,22 +291,31 @@ namespace builtin {
     // anything that isn't shaped that way, same as the list[str] version.
     // Fills `result` (assumed empty) in place -- see
     // json_loads_list_str_into above for the rationale.
-    inline void json_loads_dict_str_str_into(builtin::string_keyed_map<std::string>& result, const std::string& s) {
+    inline const char* json_loads_dict_str_str_try_into(builtin::string_keyed_map<std::string>& result, const std::string& s) {
         simdjson::dom::parser parser;
         simdjson::dom::element doc;
         if (parser.parse(s).get(doc)) {
-            throw HipyError("json.loads: malformed JSON");
+            return "json.loads: malformed JSON";
         }
         simdjson::dom::object obj;
         if (doc.get_object().get(obj)) {
-            throw HipyError("json.loads: expected a JSON object, got a different JSON type");
+            return "json.loads: expected a JSON object, got a different JSON type";
         }
         for (auto [key, value] : obj) {
             std::string_view sv;
             if (value.get_string().get(sv)) {
-                throw HipyError("json.loads: expected every object value to be a JSON string");
+                return "json.loads: expected every object value to be a JSON string";
             }
             result[std::string(key)] = std::string(sv);
+        }
+        return nullptr;
+    }
+
+    // Throwing form of json_loads_dict_str_str_try_into above: for use outside a try/except
+    // body, where a failure has to surface as an exception.
+    inline void json_loads_dict_str_str_into(builtin::string_keyed_map<std::string>& result, const std::string& s) {
+        if (const char* err = json_loads_dict_str_str_try_into(result, s)) {
+            throw HipyError(err);
         }
     }
 
@@ -319,31 +344,40 @@ namespace builtin {
     // heap allocation and refcount instead of two per call -- is still
     // real savings whenever the list itself never escapes (e.g. it's
     // only iterated), which is the common case.
-    inline void json_loads_list_dict_str_str_into(std::vector<builtin::ref_ptr<builtin::string_keyed_map<std::string>>>& result, const std::string& s) {
+    inline const char* json_loads_list_dict_str_str_try_into(std::vector<builtin::ref_ptr<builtin::string_keyed_map<std::string>>>& result, const std::string& s) {
         simdjson::dom::parser parser;
         simdjson::dom::element doc;
         if (parser.parse(s).get(doc)) {
-            throw HipyError("json.loads: malformed JSON");
+            return "json.loads: malformed JSON";
         }
         simdjson::dom::array arr;
         if (doc.get_array().get(arr)) {
-            throw HipyError("json.loads: expected a JSON array, got a different JSON type");
+            return "json.loads: expected a JSON array, got a different JSON type";
         }
         result.reserve(arr.size());
         for (auto element : arr) {
             simdjson::dom::object obj;
             if (element.get_object().get(obj)) {
-                throw HipyError("json.loads: expected every array element to be a JSON object");
+                return "json.loads: expected every array element to be a JSON object";
             }
             auto out = builtin::make_ref<builtin::string_keyed_map<std::string>>();
             for (auto [key, value] : obj) {
                 std::string_view sv;
                 if (value.get_string().get(sv)) {
-                    throw HipyError("json.loads: expected every object value to be a JSON string");
+                    return "json.loads: expected every object value to be a JSON string";
                 }
                 (*out)[std::string(key)] = std::string(sv);
             }
             result.push_back(out);
+        }
+        return nullptr;
+    }
+
+    // Throwing form of json_loads_list_dict_str_str_try_into above: for use outside a try/except
+    // body, where a failure has to surface as an exception.
+    inline void json_loads_list_dict_str_str_into(std::vector<builtin::ref_ptr<builtin::string_keyed_map<std::string>>>& result, const std::string& s) {
+        if (const char* err = json_loads_list_dict_str_str_try_into(result, s)) {
+            throw HipyError(err);
         }
     }
 
@@ -362,32 +396,41 @@ namespace builtin {
     // Fills `result` in place -- see json_loads_list_dict_str_str_into
     // above for why only the outer vector gets a boxed=False path (the
     // inner per-element vectors stay ref_ptr).
-    inline void json_loads_list_list_str_into(std::vector<builtin::ref_ptr<std::vector<std::string>>>& result, const std::string& s) {
+    inline const char* json_loads_list_list_str_try_into(std::vector<builtin::ref_ptr<std::vector<std::string>>>& result, const std::string& s) {
         simdjson::dom::parser parser;
         simdjson::dom::element doc;
         if (parser.parse(s).get(doc)) {
-            throw HipyError("json.loads: malformed JSON");
+            return "json.loads: malformed JSON";
         }
         simdjson::dom::array arr;
         if (doc.get_array().get(arr)) {
-            throw HipyError("json.loads: expected a JSON array, got a different JSON type");
+            return "json.loads: expected a JSON array, got a different JSON type";
         }
         result.reserve(arr.size());
         for (auto element : arr) {
             simdjson::dom::array inner_arr;
             if (element.get_array().get(inner_arr)) {
-                throw HipyError("json.loads: expected every array element to be a JSON array");
+                return "json.loads: expected every array element to be a JSON array";
             }
             auto inner = builtin::make_ref<std::vector<std::string>>();
             inner->reserve(inner_arr.size());
             for (auto item : inner_arr) {
                 std::string_view sv;
                 if (item.get_string().get(sv)) {
-                    throw HipyError("json.loads: expected every inner array element to be a JSON string");
+                    return "json.loads: expected every inner array element to be a JSON string";
                 }
                 inner->emplace_back(sv);
             }
             result.push_back(inner);
+        }
+        return nullptr;
+    }
+
+    // Throwing form of json_loads_list_list_str_try_into above: for use outside a try/except
+    // body, where a failure has to surface as an exception.
+    inline void json_loads_list_list_str_into(std::vector<builtin::ref_ptr<std::vector<std::string>>>& result, const std::string& s) {
+        if (const char* err = json_loads_list_list_str_try_into(result, s)) {
+            throw HipyError(err);
         }
     }
 
@@ -754,6 +797,12 @@ namespace builtin {
         // failure via an error code instead of throwing, which is also
         // simply cheaper than std::stoll's try/catch on the common
         // well-formed-input path.
+        // Non-throwing core: false on a malformed or out-of-range literal.
+        inline bool try_int_from_string(std::string_view s, int64_t& out) {
+            auto [ptr, ec] = std::from_chars(s.data(), s.data() + s.size(), out);
+            return ec == std::errc() && ptr == s.data() + s.size();
+        }
+
         inline int64_t int_from_string(std::string_view s) {
             int64_t v;
             auto [ptr, ec] = std::from_chars(s.data(), s.data() + s.size(), v);

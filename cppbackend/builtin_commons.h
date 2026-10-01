@@ -1,6 +1,7 @@
 #ifndef BUILTIN_COMMONS_H
 #define BUILTIN_COMMONS_H
 #include<memory>
+#include <new>
 #include<vector>
 #include <cstdint>
 #include <string>
@@ -59,6 +60,32 @@ namespace builtin {
 
     inline void hipy_clear_null() {
         hipy_null_flag = false;
+    }
+
+    // ---------------------------------------------------------------------
+    // "Try body failed" flag, the exception-free counterpart of a throw
+    // inside a try/except body. A generated try_fnN (and only those -- see
+    // CPPBackend._in_try_fn) that hits a failure in a builtin with a
+    // non-throwing "try" form (json.loads, int(), ...) calls
+    // hipy_fail_try() and returns a default-constructed result instead of
+    // throwing; the try_except call site reads it with hipy_take_try_failed()
+    // immediately after the call returns and runs the except body if set.
+    // Nothing runs between the set and that read (the set sits directly
+    // before the `return`), so the flag never outlives one call. Failures
+    // that still throw (anything without a "try" form, or inside nested
+    // helper functions) keep going through the call site's catch(...).
+    // thread_local for the same reason as hipy_null_flag.
+    // ---------------------------------------------------------------------
+    inline thread_local bool hipy_try_failed_flag = false;
+
+    inline void hipy_fail_try() {
+        hipy_try_failed_flag = true;
+    }
+
+    inline bool hipy_take_try_failed() {
+        bool failed = hipy_try_failed_flag;
+        hipy_try_failed_flag = false;
+        return failed;
     }
 
     // ---------------------------------------------------------------------
@@ -138,33 +165,42 @@ namespace builtin {
     // ---------------------------------------------------------------------
     template<class T>
     class ref_ptr {
-    public:
-        ref_ptr() noexcept : ptr_(nullptr), ctrl_(nullptr) {}
-        ref_ptr(std::nullptr_t) noexcept : ptr_(nullptr), ctrl_(nullptr) {}
+        // Refcount and object live in ONE heap allocation (like
+        // std::make_shared), and the handle is ONE pointer to that block.
+        // (std::shared_ptr needs a second pointer only to support aliasing
+        // and conversion to base classes, neither of which ref_ptr offers.)
+        // `storage` is raw, suitably aligned bytes: the T is
+        // placement-constructed by make_ref and destroyed explicitly in
+        // release(), so Block has a trivial destructor and `delete block_`
+        // only frees memory.
+        struct Block {
+            long count;
+            alignas(T) unsigned char storage[sizeof(T)];
+        };
 
-        ref_ptr(const ref_ptr& other) noexcept : ptr_(other.ptr_), ctrl_(other.ctrl_) {
-            if (ctrl_) ++(*ctrl_);
+    public:
+        ref_ptr() noexcept : block_(nullptr) {}
+        ref_ptr(std::nullptr_t) noexcept : block_(nullptr) {}
+
+        ref_ptr(const ref_ptr& other) noexcept : block_(other.block_) {
+            if (block_) ++block_->count;
         }
-        ref_ptr(ref_ptr&& other) noexcept : ptr_(other.ptr_), ctrl_(other.ctrl_) {
-            other.ptr_ = nullptr;
-            other.ctrl_ = nullptr;
+        ref_ptr(ref_ptr&& other) noexcept : block_(other.block_) {
+            other.block_ = nullptr;
         }
         ref_ptr& operator=(const ref_ptr& other) noexcept {
             if (this != &other) {
                 release();
-                ptr_ = other.ptr_;
-                ctrl_ = other.ctrl_;
-                if (ctrl_) ++(*ctrl_);
+                block_ = other.block_;
+                if (block_) ++block_->count;
             }
             return *this;
         }
         ref_ptr& operator=(ref_ptr&& other) noexcept {
             if (this != &other) {
                 release();
-                ptr_ = other.ptr_;
-                ctrl_ = other.ctrl_;
-                other.ptr_ = nullptr;
-                other.ctrl_ = nullptr;
+                block_ = other.block_;
+                other.block_ = nullptr;
             }
             return *this;
         }
@@ -180,42 +216,53 @@ namespace builtin {
         // still shares the same object.
         void reset() noexcept { release(); }
 
-        T& operator*() const noexcept { return *ptr_; }
-        T* operator->() const noexcept { return ptr_; }
-        T* get() const noexcept { return ptr_; }
-        explicit operator bool() const noexcept { return ptr_ != nullptr; }
+        // operator*/-> are a constant offset from block_ (no null check;
+        // dereferencing a null ref_ptr is UB exactly as for a raw pointer).
+        T& operator*() const noexcept { return *obj(); }
+        T* operator->() const noexcept { return obj(); }
+        T* get() const noexcept { return block_ ? obj() : nullptr; }
+        explicit operator bool() const noexcept { return block_ != nullptr; }
 
-        friend bool operator==(const ref_ptr& a, const ref_ptr& b) noexcept { return a.ptr_ == b.ptr_; }
-        friend bool operator!=(const ref_ptr& a, const ref_ptr& b) noexcept { return a.ptr_ != b.ptr_; }
-        friend bool operator==(const ref_ptr& a, std::nullptr_t) noexcept { return a.ptr_ == nullptr; }
-        friend bool operator!=(const ref_ptr& a, std::nullptr_t) noexcept { return a.ptr_ != nullptr; }
+        friend bool operator==(const ref_ptr& a, const ref_ptr& b) noexcept { return a.block_ == b.block_; }
+        friend bool operator!=(const ref_ptr& a, const ref_ptr& b) noexcept { return a.block_ != b.block_; }
+        friend bool operator==(const ref_ptr& a, std::nullptr_t) noexcept { return a.block_ == nullptr; }
+        friend bool operator!=(const ref_ptr& a, std::nullptr_t) noexcept { return a.block_ != nullptr; }
 
         template<class U, class... Args>
         friend ref_ptr<U> make_ref(Args&&... args);
 
     private:
-        explicit ref_ptr(T* ptr, long* ctrl) noexcept : ptr_(ptr), ctrl_(ctrl) {}
+        explicit ref_ptr(Block* block) noexcept : block_(block) {}
+
+        T* obj() const noexcept {
+            return std::launder(reinterpret_cast<T*>(block_->storage));
+        }
 
         void release() noexcept {
-            if (ctrl_) {
-                if (--(*ctrl_) == 0) {
-                    delete ptr_;
-                    delete ctrl_;
+            if (block_) {
+                if (--block_->count == 0) {
+                    obj()->~T();
+                    delete block_;
                 }
-                ptr_ = nullptr;
-                ctrl_ = nullptr;
+                block_ = nullptr;
             }
         }
 
-        T* ptr_;
-        long* ctrl_;
+        Block* block_;
     };
 
     template<class T, class... Args>
     ref_ptr<T> make_ref(Args&&... args) {
-        T* ptr = new T(std::forward<Args>(args)...);
-        long* ctrl = new long(1);
-        return ref_ptr<T>(ptr, ctrl);
+        using Block = typename ref_ptr<T>::Block;
+        Block* block = new Block;
+        try {
+            ::new (static_cast<void*>(block->storage)) T(std::forward<Args>(args)...);
+        } catch (...) {
+            delete block;
+            throw;
+        }
+        block->count = 1;
+        return ref_ptr<T>(block);
     }
 
     // ---------------------------------------------------------------------

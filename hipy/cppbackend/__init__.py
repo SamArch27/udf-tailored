@@ -110,6 +110,45 @@ def get_column_accessor(t):
             raise NotImplementedError(f"Type {t} not implemented")
 
 
+def get_duckdb_type(t):
+    """(LogicalType expression, physical C++ type) for one primitive IR
+    type, as DuckDB's vectorized-UDF interface sees it: what to declare
+    in the CreateVectorizedFunction registration, and what element type
+    Vector data of that logical type is physically stored as
+    (UnifiedVectorFormat::GetData<T> / FlatVector::GetData<T>).
+
+    Only primitives are supported (bool, the integer widths, float32/64,
+    string) -- lists/dicts/records/columns have no single-vector DuckDB
+    representation this wrapper knows how to read or produce."""
+    def logical(id_):
+        return f"duckdb::LogicalType(duckdb::LogicalTypeId::{id_})"
+
+    match t:
+        case ir.BoolType():
+            return logical("BOOLEAN"), "bool"
+        case ir.IntType():
+            return logical("BIGINT"), "int64_t"
+        case ir.IntegerType(width=w):
+            match w:
+                case 8:
+                    return logical("TINYINT"), "int8_t"
+                case 16:
+                    return logical("SMALLINT"), "int16_t"
+                case 32:
+                    return logical("INTEGER"), "int32_t"
+                case 64:
+                    return logical("BIGINT"), "int64_t"
+        case ir.FloatType(width=w):
+            match w:
+                case 32:
+                    return logical("FLOAT"), "float"
+                case 64:
+                    return logical("DOUBLE"), "double"
+        case ir.StringType():
+            return logical("VARCHAR"), "duckdb::string_t"
+    raise NotImplementedError(f"no DuckDB vectorized-UDF mapping for type {t}")
+
+
 class CPPBackend:
     def __init__(self, fn_name, module: ir.Module, release=False):
         self.unique_id = 0
@@ -130,6 +169,16 @@ class CPPBackend:
         # of `const&` -- see the ir.RecordGet case in generate_op for why
         # that's required for std::move on it to actually move.
         self._current_safe_record = None
+        # Names of functions that are the `try` half of a try_except op
+        # (filled by generate_module). While generating one of them,
+        # _in_try_fn is set and _try_fn_ret holds its C++ result type, so
+        # builtins with a non-throwing "try" form (json.loads, int(), ...)
+        # report failure by flagging builtin::hipy_fail_try() and returning
+        # a default result instead of throwing -- see the try_except case
+        # in generate_builtin and builtin_commons.h's hipy_fail_try.
+        self.try_fns = set()
+        self._in_try_fn = False
+        self._try_fn_ret = ""
         # pattern text -> already-hoisted __hipy_reN global name, so two
         # re.* ops (anywhere in the module -- across call sites, across
         # specializations of the same source function, or entirely
@@ -786,6 +835,35 @@ inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
         else:
             return self.generate_type(t)
 
+    def _fail_try_stmt(self):
+        """Statement that aborts the current try body without an exception
+        (only valid inside one -- see self._in_try_fn): flags the failure
+        for the enclosing try_except and returns a default result."""
+        return f"{{ builtin::hipy_fail_try(); return {self._try_fn_ret}(); }}"
+
+    def _raise_or_fail(self, msg: str):
+        """Statement for a runtime error with a HiPy-generated check (index
+        out of range, missing key, math domain, ...): outside a try body it
+        throws builtin::HipyError(msg) exactly as before; inside one it
+        fails the try body through the error-code path instead."""
+        if self._in_try_fn:
+            return self._fail_try_stmt()
+        return f'throw builtin::HipyError("{msg}");'
+
+    def _failable_loads_into(self, fn_name: str, arg: str):
+        """Statement filling `__hipy_out` from json.loads input `arg`.
+
+        Outside a try body: the throwing builtin::<fn_name>_into. Inside
+        one (see self._in_try_fn): the non-throwing <fn_name>_try_into,
+        which returns a static error message (or nullptr on success); on
+        failure flag the try body as failed and return immediately, so the
+        enclosing try_except runs its except body with no exception ever
+        constructed, thrown or unwound."""
+        if not self._in_try_fn:
+            return f"builtin::{fn_name}_into(__hipy_out, {arg});"
+        return (f"if (builtin::{fn_name}_try_into(__hipy_out, {arg})) "
+                f"{self._fail_try_stmt()}")
+
     def generate_bulk_fill(self, op, cpp_storage_type: str, into_call: str):
         """Codegen for a "bulk producer" builtin (one that returns a
         fully-populated list/dict in a single call -- str.split(),
@@ -1050,6 +1128,12 @@ inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
             case "scalar.int.to_string":
                 return f"{self.generate_result(op.result)} =  std::to_string({self.generate_value(op.args[0])});"
             case "scalar.int.from_string":
+                if self._in_try_fn:
+                    # See _failable_loads_into: no exception on a malformed
+                    # literal, just flag the try body failed and return.
+                    return (f"{self.generate_result(op.result)};\n"
+                            f"if (!builtin::string::try_int_from_string({self.generate_value(op.args[0])}, {self.generate_value(op.result)})) "
+                            f"{self._fail_try_stmt()}")
                 return f"{self.generate_result(op.result)} =  builtin::string::int_from_string({self.generate_value(op.args[0])});"
             case "scalar.bool.to_string":
                 return f"{self.generate_result(op.result)} =  {self.generate_value(op.args[0])} ? \"True\" : \"False\";"
@@ -1092,7 +1176,7 @@ inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
             case "scalar.float.log10":
                 return f"""
     if ({self.generate_value(op.args[0])} <= 0) {{
-        throw builtin::HipyError("math domain error");
+        {self._raise_or_fail("math domain error")}
     }}
     {self.generate_result(op.result)} = std::log10({self.generate_value(op.args[0])});
     """
@@ -1147,10 +1231,10 @@ inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
             case "re.findall_group1" | "re.test" | "re.match_group1_start" | "re.sub_group1":
                 return self.generate_re_builtin(op)
             case "json.loads_list_str":
-                into = f"builtin::json_loads_list_str_into(__hipy_out, {self.generate_value(op.args[0])});"
+                into = self._failable_loads_into("json_loads_list_str", self.generate_value(op.args[0]))
                 return self.generate_bulk_fill(op, "std::vector<std::string>", into)
             case "json.loads_dict_str_str":
-                into = f"builtin::json_loads_dict_str_str_into(__hipy_out, {self.generate_value(op.args[0])});"
+                into = self._failable_loads_into("json_loads_dict_str_str", self.generate_value(op.args[0]))
                 return self.generate_bulk_fill(op, self.generate_dict_cpp_type(ir.string, ir.string), into)
             case "json.loads_list_dict_str_str":
                 # Only the outer vector can be unboxed here -- see
@@ -1158,11 +1242,11 @@ inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
                 # builtin.h for why the inner per-element dicts stay
                 # ref_ptr regardless.
                 elem_t = "builtin::ref_ptr<builtin::string_keyed_map<std::string>>"
-                into = f"builtin::json_loads_list_dict_str_str_into(__hipy_out, {self.generate_value(op.args[0])});"
+                into = self._failable_loads_into("json_loads_list_dict_str_str", self.generate_value(op.args[0]))
                 return self.generate_bulk_fill(op, f"std::vector<{elem_t}>", into)
             case "json.loads_list_list_str":
                 elem_t = "builtin::ref_ptr<std::vector<std::string>>"
-                into = f"builtin::json_loads_list_list_str_into(__hipy_out, {self.generate_value(op.args[0])});"
+                into = self._failable_loads_into("json_loads_list_list_str", self.generate_value(op.args[0]))
                 return self.generate_bulk_fill(op, f"std::vector<{elem_t}>", into)
             case "json.parse_dispatch":
                 # Backs hipy/speculative.py's compile_speculative: parses
@@ -1337,6 +1421,14 @@ inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
             case "scalar.string.compare.gte":
                 return binary_op(lambda x, y: f"{x}>={y}")
             case "scalar.string.at":
+                if self._in_try_fn:
+                    # Same bounds check builtin::string::at makes, done
+                    # here so a failure takes the error-code path; the
+                    # at() call below then can't throw.
+                    return (f"{self.generate_result(op.result)};\n"
+                            f"if ({self.generate_value(op.args[1])} < 0 || static_cast<size_t>({self.generate_value(op.args[1])}) >= {self.generate_value(op.args[0])}.size()) "
+                            f"{self._fail_try_stmt()}\n"
+                            f"{self.generate_value(op.result)} = builtin::string::at({self.generate_value(op.args[0])},{self.generate_value(op.args[1])});")
                 return f"{self.generate_result(op.result)} =  builtin::string::at({self.generate_value(op.args[0])},{self.generate_value(op.args[1])});"
             case "scalar.string.length":
                 return f"{self.generate_result(op.result)} = {self.generate_value(op.args[0])}.size();"
@@ -1390,7 +1482,7 @@ inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
         auto& __hipy_lst = *{self.generate_value(op.args[0])};
         auto __hipy_idx = {self.generate_value(op.args[1])};
         if (__hipy_idx < 0 || static_cast<size_t>(__hipy_idx) >= __hipy_lst.size()) {{
-            throw builtin::HipyError("list index out of range");
+            {self._raise_or_fail("list index out of range")}
         }}
         {self.generate_value(op.result)} = {elem};
     }}
@@ -1488,14 +1580,28 @@ inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
         }}
     """
             case "try_except":
-                # Same reasoning as try_or_default above.
+                # Same reasoning as try_or_default above, except the try
+                # body can also fail *without* throwing: builtins with a
+                # non-throwing form (see _failable_loads_into) flag
+                # builtin::hipy_fail_try() and return a default result,
+                # which is read right after the call. The except body is
+                # deliberately run outside both the try block and the
+                # catch handler, so an exception it throws propagates
+                # exactly as before and is not re-caught by this site.
                 return f"""
     {self.generate_result(op.result)};
-    try{{
-        {self.generate_value(op.result)} = {call(op.args[0], "")};
+    {{
+        bool __try_failed = false;
+        try{{
+            {self.generate_value(op.result)} = {call(op.args[0], "")};
+            __try_failed = builtin::hipy_take_try_failed();
         }} catch (...) {{
-        {self.generate_value(op.result)} = {call(op.args[1], "")};
+            __try_failed = true;
         }}
+        if (__try_failed) {{
+            {self.generate_value(op.result)} = {call(op.args[1], "")};
+        }}
+    }}
     """
             case "test.apply":
                 return f"{self.generate_result(op.result)} = {self.generate_value(op.args[0])}({', '.join(map(self.generate_value, op.args[1:]))});"
@@ -1574,7 +1680,7 @@ inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
         auto& __hipy_map = *{self.generate_value(op.args[0])};
         auto __hipy_it = __hipy_map.find({self.generate_value(op.args[1])});
         if (__hipy_it == __hipy_map.end()) {{
-            throw builtin::HipyError("key not found");
+            {self._raise_or_fail("key not found")}
         }}
         {self.generate_value(op.result)} = {elem};
     }}
@@ -2413,6 +2519,8 @@ inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
                               for i, arg in enumerate(func.args))
 
         self.last_use = self._compute_last_use(func)
+        self._in_try_fn = func.name in self.try_fns
+        self._try_fn_ret = self.generate_type(func.res_type)
         self._current_safe_record = func.args[1] if func in self.loop_accumulator_by_value else None
         return template.render(ret_type=self.generate_type(func.res_type), fn_name=func.name, fn_args=generate_args(),
                                fn_ops=textwrap.indent(
@@ -2430,8 +2538,21 @@ inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
 
         return template.render(ret_type=self.generate_type(func.res_type), fn_name=func.name, fn_args=generate_args())
 
+    def _collect_try_fns(self, block: ir.Block):
+        for op in block.ops:
+            match op:
+                case ir.CallBuiltin(name="try_except", args=args):
+                    match args[0].producer:
+                        case ir.FunctionRef(name=fn_name):
+                            self.try_fns.add(fn_name)
+            for nested in op.get_nested_blocks():
+                self._collect_try_fns(nested)
+
     def generate_module(self, module: ir.Module):
         res = ""
+        self.try_fns = set()
+        for func in module.block.ops:
+            self._collect_try_fns(func.body)
         for func in module.block.ops:
             res += self.generate_function_decl(func)
         for func in module.block.ops:
@@ -2457,6 +2578,96 @@ inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
                 "global_py_decl": "\n".join([f"py::object {name};" for name in self.global_py_constants.keys()]),
                 "global_py_init": "\n".join([f"{name} = {value};" for name, value in self.global_py_constants.items()]),
                 "global_py_deinit": "\n".join([f"{name} = {{}};" for name, value in self.global_py_constants.items()])}
+
+    def generate_duckdb_wrapper(self):
+        """Emit a DuckDB vectorized-scalar-UDF wrapper around the entry function.
+
+        Produces `static void <fn>_duckdb(DataChunk&, ExpressionState&, Vector&)`
+        and `static void register_<fn>(duckdb::Connection&)`. Must be called
+        after run() (so enable_python etc. are final). Pure C++ and primitive
+        types only. Exceptions are deliberately not caught. A NULL in any input
+        gives a NULL output; a None returned by the UDF (observed through
+        builtin::hipy_take_null) becomes a NULL output row.
+        """
+        func = self.module.func(self.fn_name)
+        if self.enable_python:
+            raise NotImplementedError(
+                f"{self.fn_name}: DuckDB wrapper supports pure-C++ UDFs only (Python interop is required)")
+        arg_logical, arg_phys = [], []
+        for a in func.args:
+            l, p = get_duckdb_type(a.type)
+            arg_logical.append(l)
+            arg_phys.append(p)
+        ret_logical, ret_phys = get_duckdb_type(func.res_type)
+
+        n = len(func.args)
+        lines = []
+        lines.append(f"static void {self.fn_name}_duckdb(duckdb::DataChunk &args, duckdb::ExpressionState &, "
+                     f"duckdb::Vector &result) {{")
+        lines.append("    const duckdb::idx_t count = args.size();")
+        for i in range(n):
+            lines.append(f"    duckdb::UnifiedVectorFormat in{i};")
+            lines.append(f"    args.data[{i}].ToUnifiedFormat(count, in{i});")
+            lines.append(f"    const auto *in{i}_data = duckdb::UnifiedVectorFormat::GetData<{arg_phys[i]}>(in{i});")
+        lines.append("    result.SetVectorType(duckdb::VectorType::FLAT_VECTOR);")
+        lines.append(f"    auto *out_data = duckdb::FlatVector::GetData<{ret_phys}>(result);")
+        lines.append("    auto &out_validity = duckdb::FlatVector::Validity(result);")
+        lines.append("    for (duckdb::idx_t row = 0; row < count; row++) {")
+        for i in range(n):
+            lines.append(f"        const duckdb::idx_t idx{i} = in{i}.sel->get_index(row);")
+        if n:
+            cond = " || ".join(f"!in{i}.validity.RowIsValid(idx{i})" for i in range(n))
+            lines.append(f"        if ({cond}) {{")
+            lines.append("            out_validity.SetInvalid(row);")
+            lines.append("            continue;")
+            lines.append("        }")
+        call_args = []
+        for i, a in enumerate(func.args):
+            if arg_phys[i] == "duckdb::string_t":
+                ptype = self._generate_fn_param_type(func, i)
+                if "string_view" in ptype:
+                    lines.append(f"        std::string_view arg{i}(in{i}_data[idx{i}].GetData(), "
+                                 f"in{i}_data[idx{i}].GetSize());")
+                else:
+                    lines.append(f"        std::string arg{i}(in{i}_data[idx{i}].GetData(), "
+                                 f"in{i}_data[idx{i}].GetSize());")
+                call_args.append(f"arg{i}")
+            else:
+                call_args.append(f"in{i}_data[idx{i}]")
+        lines.append("        builtin::hipy_clear_null();")
+        lines.append(f"        auto res = {self.fn_name}({', '.join(call_args)});")
+        lines.append("        if (builtin::hipy_take_null()) {")
+        lines.append("            out_validity.SetInvalid(row);")
+        lines.append("            continue;")
+        lines.append("        }")
+        if ret_phys == "duckdb::string_t":
+            lines.append("        out_data[row] = duckdb::StringVector::AddString(result, res.data(), res.size());")
+        else:
+            lines.append(f"        out_data[row] = static_cast<{ret_phys}>(res);")
+        lines.append("    }")
+        lines.append("}")
+        lines.append("")
+        lines.append(f"static void register_{self.fn_name}(duckdb::Connection &con) {{")
+        lines.append(f"    con.CreateVectorizedFunction(\"{self.fn_name}\", "
+                     f"duckdb::vector<duckdb::LogicalType>{{{', '.join(arg_logical)}}}, "
+                     f"{ret_logical}, {self.fn_name}_duckdb);")
+        lines.append("}")
+        return "\n".join(lines) + "\n"
+
+
+def generate_duckdb_bench(fn_name, module: ir.Module, release=True):
+    """Full self-contained C++ source of a `<fn>_bench.cpp` for DuckDB."""
+    backend = CPPBackend(fn_name, module, release)
+    params = backend.run()
+    params["duckdb_wrapper"] = backend.generate_duckdb_wrapper()
+    return env.get_template('duckdb_bench.cpp').render(**params)
+
+
+def write_duckdb_bench(fn_name, module: ir.Module, out_path, release=True):
+    src = generate_duckdb_bench(fn_name, module, release)
+    with open(out_path, "w") as f:
+        f.write(src)
+    return out_path
 
 
 def run(fn_name, module: ir.Module, release=False):

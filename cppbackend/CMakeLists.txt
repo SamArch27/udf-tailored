@@ -82,3 +82,15 @@ add_executable(clean_bench ${CMAKE_CURRENT_SOURCE_DIR}/../benchmarking/UDFBench/
 target_include_directories(clean_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PYARROW_INCLUDE_PATH})
 target_link_libraries(clean_bench PRIVATE ${DUCKDB_LIB})
 set_target_properties(clean_bench PROPERTIES BUILD_RPATH "${CMAKE_CURRENT_SOURCE_DIR}")
+# Generated per-UDF DuckDB benches (see benchmarking/UDFBench/dump_duckdb_benches.py):
+# every *_bench.cpp next to clean_bench.cpp becomes an opt-in target (EXCLUDE_FROM_ALL).
+file(GLOB HIPY_GENERATED_BENCHES ${CMAKE_CURRENT_SOURCE_DIR}/../benchmarking/UDFBench/*_bench.cpp)
+foreach(bench_src ${HIPY_GENERATED_BENCHES})
+  get_filename_component(bench_name ${bench_src} NAME_WE)
+  if(NOT bench_name STREQUAL "clean_bench")
+    add_executable(${bench_name} EXCLUDE_FROM_ALL ${bench_src} ${CMAKE_CURRENT_SOURCE_DIR}/simdjson.cpp)
+    target_include_directories(${bench_name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PYARROW_INCLUDE_PATH})
+    target_link_libraries(${bench_name} PRIVATE pybind11::embed ${DUCKDB_LIB})
+    set_target_properties(${bench_name} PROPERTIES BUILD_RPATH "${CMAKE_CURRENT_SOURCE_DIR}")
+  endif()
+endforeach()
