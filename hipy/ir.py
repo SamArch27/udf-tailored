@@ -45,6 +45,32 @@ class PyObjType:
         return self
 
 
+class JsonType:
+    """A handle into a parsed JSON document (hipy/lib/json.py's json_list/json_dict): a
+    simdjson::dom::element. What it is expected to hold is static knowledge of the HiPy value
+    wrapping it, not of this type."""
+
+    def __str__(self):
+        return 'json'
+
+    def serialize(self):
+        return {"kind": "type",
+                "name": "json"
+                }
+
+    def mangle(self):
+        return "json"
+
+    def __hash__(self):
+        return hash(self.mangle())
+
+    def __eq__(self, other):
+        return self.mangle() == other.mangle()
+
+    def get_generic(self):
+        return self
+
+
 class BoolType:
     def __str__(self):
         return 'bool'
@@ -403,6 +429,7 @@ f32 = FloatType(32)
 f64 = FloatType(64)
 string = StringType()
 pyobj = PyObjType()
+json = JsonType()
 
 ssa_value_ctr = 0
 
@@ -470,6 +497,9 @@ class Module:
         self.block = Block()
         self.imports = {}
         self.py_functions = {}
+        # Name of a plain Python function (in py_functions) the entry point's caller runs for rows
+        # whose compiled call requested the fallback; see hipy/speculative.py.
+        self.udf_fallback = None
 
     def funcs(self):
         return self.block.ops

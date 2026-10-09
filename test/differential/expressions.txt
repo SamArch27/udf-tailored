@@ -1,0 +1,612 @@
+# Cases for expressions.py, separated by blank lines. In every case `data` is the parsed document
+# (a list of two strings), `s = data[0]` and `t = data[1]`.
+#
+#   one line          an expression; `a = ...; b = ...; <expression>` runs statements first.
+#                     The case returns str(<expression>).
+#   several lines     a function body; it returns a str, an int, a float, a bool or None.
+#
+# A case the compiler refuses is reported as such and skipped -- refusing is fine, answering
+# differently from CPython is not.
+
+s.isdigit()
+
+repr(s)
+
+str([s, t])
+
+[s, t]
+
+(s, t)
+
+s.replace("a", "aa")
+
+s.replace(t, "-")
+
+s.replace("a", t)
+
+s.count(t)
+
+s.count("aa")
+
+s.partition(",")
+
+s.rpartition(",")
+
+s + t
+
+s == t
+
+s != t
+
+s < t
+
+s <= t
+
+s > t
+
+s >= t
+
+s in t
+
+t in s
+
+s.startswith(t)
+
+s.endswith(t)
+
+s.split(",")
+
+s.split(",", 1)
+
+s.split(t)
+
+s.find(t)
+
+s.rfind(t)
+
+s[::-1]
+
+s[0]
+
+s[-1]
+
+s[1:]
+
+s[:-1]
+
+len(s)
+
+s.strip()
+
+s.rstrip()
+
+s.join([t, t])
+
+",".join(s)
+
+int(s)
+
+int(s) + 1
+
+sorted(s)
+
+list(s)
+
+ord(s)
+
+chr(ord(s) + 1)
+
+bool(s)
+
+not s
+
+s or t
+
+s and t
+
+s.lower()
+
+s.upper()
+
+s if s else t
+
+"x" if s == t else "y"
+
+min(s, t)
+
+max(s, t)
+
+sorted([s, t, "b"])
+
+[s, t][::-1]
+
+[s, t] + [t]
+
+[s] * 3
+
+hash(s) == hash(s)
+
+s.isascii()
+
+s.lower() == t.lower()
+
+len(s.split())
+
+"|".join(s.split())
+
+"|".join(sorted(s.split(",")))
+
+t.join(s.split(","))
+
+len(s) - len(t)
+
+abs(len(s) - 5)
+
+len(s) / (len(t) + 1)
+
+len(s) / len(t)
+
+len(s) // len(t)
+
+len(s) % len(t)
+
+divmod(len(s), 3)
+
+round(len(s) / 3, 2)
+
+round(len(s) / 3)
+
+round(len(s) / 2)
+
+int(len(s) / 2)
+
+float(len(s))
+
+len(s) / 3
+
+len(s) * 1.5
+
+len(s) * 0.1
+
+len(s) * 1e22
+
+len(s) * 1e-7
+
+len(s) * 4611686018427387904
+
+(len(s) + 9223372036854775800) + len(t)
+
+(len(s) - 9223372036854775800) - len(t) * 10
+
+len(s) * 3037000500 * 3037000500
+
+max(len(s), len(t))
+
+min(len(s), len(t))
+
+sum([len(s), len(t)])
+
+len(s) > 3 and len(t) < 2
+
+len(s) == len(t)
+
+len(s) < len(t) < 5
+
+bool(len(s))
+
+str(len(s)) + s
+
+float(len(s)) / 7
+
+1 / (len(s) - 3)
+
+(len(s) - 5) // 2
+
+(len(s) - 5) % 3
+
+(len(s) - 5) / 2
+
+int((len(s) - 5) / 2)
+
+int(-0.5 * len(s))
+
+len(s) + 0.1 + 0.2
+
+0.1 * 3 * len(s)
+
+1e16 + len(s)
+
+len(s) / 1e300 / 1e300
+
+len(s) * 1e300 * 1e300
+
+str(len(s) * 1e300 * 1e300)
+
+int(str(len(s)) + "0")
+
+len(str(len(s) * 1000000))
+
+range(len(s))
+
+list(range(len(s)))
+
+sum(range(len(s)))
+
+[i * i for i in range(len(s))]
+
+any([len(s) > 2, len(t) > 2])
+
+all([len(s) > 2, len(t) > 2])
+
+len([c for c in s if c == "a"])
+
+[c for c in s]
+
+{c: 1 for c in s}
+
+"".join(sorted(s))
+
+s or "dflt"
+
+(s and t) or "x"
+
+len(s) > 0 and s[0] == "a"
+
+len(s) == 0 or s[0] == "a"
+
+s and s[0]
+
+not s or s[-1] == "c"
+
+s[::2]
+
+s[1::2]
+
+s[5:1:-2]
+
+s[::-2]
+
+s[-1:0:-1]
+
+[s, t, s, t, "q"][3:0:-2]
+
+s[::len(t)]
+
+repr([s, t])
+
+str((s, t))
+
+chr(len(s) * 300)
+
+chr(len(s) * 5000)
+
+int(len(s) * 1e18)
+
+int(len(s) * 1e300 * 1e300)
+
+int(len(s) * 4611686018427387904.0)
+
+[k for k in {c: 1 for c in s}]
+
+l = s.split(","); l.append(t); l
+
+l = s.split(","); l.sort(); l
+
+min(s.split(","))
+
+max(s.split(","))
+
+min([len(x) for x in s.split(",")])
+
+max([len(x) for x in s.split(",")])
+
+sum([len(x) for x in s.split(",")])
+
+sum([len(x) / 2 for x in s.split(",")])
+
+t in s.split(",")
+
+t not in s.split(",")
+
+s.split(",")[0]
+
+s.split(",")[-1]
+
+s.split(",")[5]
+
+s.split(",")[1:3]
+
+len(set(s.split(",")))
+
+t in set(s.split(","))
+
+len(set(s.split(",")) & set(t.split(",")))
+
+len(set(s.split(",")) | set(t.split(",")))
+
+d = {}; d[s] = 1; d[t] = 2; len(d)
+
+d = {}; d[s] = 1; d[t] = 2; d[s]
+
+d = {}; d[s] = 1; d.get(t, 5)
+
+d = {}; d[s] = 1; d.get(t)
+
+d = {}; d[s] = 1; d[t]
+
+d = {}; d[s] = 1; t in d
+
+d = {}; d[s] = 1; d[t] = 2; list(d.items())
+
+d = {}; d[s] = 1; d.setdefault(t, 9)
+
+json.dumps([s, t])
+
+json.dumps(s.split(","))
+
+a, b = s, t; b + a
+
+a, b = (s + ",x").split(",")[:2]; a + b
+
+(s, t)[0]
+
+[x.upper() for x in s.split(",") if x]
+
+[x for x in s.split(",") if len(x) > 1 and x[0] == "a"]
+
+",".join(x for x in s.split(","))
+
+any(x == t for x in s.split(","))
+
+all(len(x) > 0 for x in s.split(","))
+
+[len(x) for x in [s, t]]
+
+str(len(s)) + str(len(t) / 2) + str(len(s) > 2)
+
+str(1.0 * len(s)) + "|" + str(len(s) / 7) + "|" + str(100000.0 * len(s) * 1e12)
+
+str(0.1 * len(s))
+
+str(len(s) / 3.0)
+
+str(round(len(s) / 7, 3))
+
+str(float(len(s) * 1000000000000000))
+
+abs(len(s) - 5) * 1.0
+
+s.lower().split(" ")
+
+s.upper().strip().split()
+
+"-".join(s.split()) or "empty"
+
+s[:3] + s[3:] == s
+
+s.startswith("a") and s.endswith("c")
+
+s.find("b") if "b" in s else len(s)
+
+-(len(s) / 3)
+
+x = None; x = s if t else x; x
+
+out = ""
+for c in s:
+    if c == "a":
+        continue
+    if c == "X":
+        break
+    out += c
+else:
+    out += "<else>"
+return out
+
+n = 0
+i = 0
+while i < len(s):
+    if s[i] == ",":
+        n += 1
+    i += 1
+return n
+
+i = 0
+while i < len(s) and s[i] != ",":
+    i += 1
+return s[:i]
+
+out = []
+for part in s.split(","):
+    for c in part:
+        if c == "b":
+            break
+        out.append(c)
+    else:
+        out.append("|")
+return "".join(out)
+
+for part in s.split(","):
+    for c in part:
+        if c == t:
+            return part
+return "none"
+
+def depth(x, n):
+    if n == 0:
+        return x
+    return depth(x + "!", n - 1)
+return depth(s, len(t))
+
+def pad(x, width=5, fill="."):
+    while len(x) < width:
+        x = x + fill
+    return x
+return pad(s) + pad(t, 3) + pad(t, fill="_")
+
+f = lambda x: x + t
+g = lambda x, y=2: x * y
+return f(s) + str(g(len(s))) + str(g(len(s), 3))
+
+try:
+    return s[len(t) + 5]
+except:
+    try:
+        return t[0]
+    except:
+        return "both failed"
+
+try:
+    n = int(s)
+except:
+    n = -1
+return n + 1
+
+total = 0
+for part in s.split(","):
+    try:
+        total += int(part)
+    except:
+        total += 1000
+return total
+
+a, b = len(s), len(t)
+a, b = b, a
+return str(a) + "," + str(b)
+
+parts = s.split(",")
+if len(parts) > 2:
+    kind = "many"
+elif len(parts) == 2:
+    kind = "two"
+elif parts[0]:
+    kind = "one"
+else:
+    kind = "empty"
+return kind
+
+lens = [len(p) for p in s.split(",")]
+return str(min(lens)) + str(max(lens)) + str(sum(lens)) + str(sorted(lens))
+
+lens = [len(p) for p in t.split("x") if p]
+return str(min(lens)) + str(max(lens))
+
+return str(sum([len(p) for p in t.split("x") if p])) + str(len([]))
+
+out = ""
+for i in range(len(s) - 1, -1, -1):
+    out += s[i]
+return out + str(len(range(0, len(s), 2))) + str(list(range(5, 0, -2)))
+
+x = len(s)
+y = x / 2
+return str(x == y * 2) + str(x < y) + str(x >= 1.5) + str(1 < x <= 3) + str(x != 3.0)
+
+acc = ""
+for i, part in enumerate(s.split(",")):
+    acc += str(i) + part
+return acc
+
+words = s.split(" ")
+seen = []
+for w in words:
+    if w not in seen:
+        seen.append(w)
+return "|".join(seen) + str(len(seen))
+
+best = ""
+for w in s.split(","):
+    if len(w) > len(best):
+        best = w
+return best
+
+res = None
+for w in s.split(","):
+    if w == t:
+        res = w
+return res
+
+if not s:
+    return None
+if s == t:
+    return ""
+return s
+
+count = 0
+for c in s:
+    count += c in "aeiou"
+return count
+
+def helper(x):
+    if x:
+        if x[0] == "a":
+            return "A" + x[1:]
+    return x
+return helper(s) + helper(t)
+
+def classify(x):
+    if len(x) == 0:
+        return None
+    if len(x) < 3:
+        return "short"
+    return "long"
+c = classify(s)
+return c
+
+def classify(x):
+    if len(x) == 0:
+        return None
+    if len(x) < 3:
+        return "short"
+    return "long"
+return classify(s) or classify(t) or "nothing"
+
+flags = [len(s) > 2, "a" in s, s == t]
+return str(any(flags)) + str(all(flags)) + str(flags[0] and not flags[2])
+
+n = len(s)
+n *= 3
+n -= 1
+n //= 2
+n %= 7
+return n
+
+x = s
+x += t
+x += "!"
+return x
+
+out = ""
+for c in s:
+    if c == "a":
+        continue
+    if c == "X":
+        break
+    out += c
+return out
+
+acc = ""
+for part in s.split(","):
+    acc += part + "-"
+acc += t
+return acc
+
+x = s
+x += t
+x += "!"
+n = len(x)
+n += 2
+n *= 3
+n -= 1
+return x + str(n)
+
+l = s.split(",")
+l += [t]
+return str(l)
+
+f = 1.5
+f += len(s)
+f *= 2
+f -= 0.25
+f /= 4
+return f

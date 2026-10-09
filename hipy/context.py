@@ -4,6 +4,7 @@ import sys
 
 import hipy
 from hipy import binding,global_const, mocked_modules
+from hipy.value import isinstance_static
 from hipy.value import Value, VoidValue, PythonModule, ValueHolder, HLCClassValue, CValue, HLCFunctionValue, \
     HLCMethodValue, LambdaValue, Type, TypeValue, RawValue, ConstIterValue, RawModule, HLCGeneratorFunctionValue
 import hipy.ir as ir
@@ -104,6 +105,10 @@ class Context:
         self.loop_fn_counter = 0
         self.transaction_cntr = 0
         self.try_cntr = 0
+        self.flag_protocol_depth = 0    # > 0 while tracing inside a flag-protocol function (see perform_call)
+        # None handling inside a flag-protocol function (see VoidValue.__merge__ and perform_call):
+        self.merging_returns = False    # the values being merged are what a function returns
+        self.null_sets = 0              # how many "null.set" were emitted; a call compares before/after
 
         # stacks (manged with withs)
         self.ignored_uses = []
@@ -176,6 +181,12 @@ class Context:
                 return lib.builtins._const_bytes(v)
             case None:
                 return VoidValue()
+            case _ if v is Ellipsis:
+                # compiler.rewrite_loop_return's placeholder for a loop's return slot: a None
+                # that no one reads (see VoidValue.__merge__)
+                placeholder = VoidValue()
+                placeholder.placeholder = True
+                return placeholder
             case _:
                 raise NotImplementedError()
 
@@ -183,7 +194,7 @@ class Context:
         with self.handle_action(_action_id):
             return self.wrap(self.cval(val))
 
-    def perform_call(self, fn, args=[], kwargs={}, _action_id=None):
+    def perform_call(self, fn, args=[], kwargs={}, _action_id=None, _tail=False, _truthy=False):
         # todo: handle fallback to python
         with self.handle_action(_action_id):
             original_fn = fn
@@ -193,19 +204,31 @@ class Context:
             try:
                 match fn:
                     case type():
-                        return self.perform_call(HLCFunctionValue(fn.__create__), args, kwargs)
+                        return self.perform_call(HLCFunctionValue(fn.__create__), args, kwargs, _tail=_tail, _truthy=_truthy)
                     case HLCClassValue(cls=cls):
-                        return self.perform_call(self.wrap(HLCFunctionValue(cls.__create__)), args, kwargs)
+                        return self.perform_call(self.wrap(HLCFunctionValue(cls.__create__)), args, kwargs, _tail=_tail, _truthy=_truthy)
                     case HLCFunctionValue(fn=fn):
                         #print("calling function", fn.pyfunc, args, kwargs, file=sys.stderr)
-                        res = fn.get_compiled_fn()(*args, **kwargs, _context=self)
+                        # (a function compiled by hipy.speculative.compile_typed follows the flag
+                        # protocol; everything traced inside it may rely on the CPython fallback
+                        # -- see intrinsics.fallback_enabled)
+                        flag_protocol = getattr(fn, "python_fallback", None) is not None
+                        self.flag_protocol_depth += flag_protocol
+                        null_sets = self.null_sets
+                        try:
+                            res = fn.get_compiled_fn()(*args, **kwargs, _context=self)
+                        finally:
+                            self.flag_protocol_depth -= flag_protocol
+                        self._settle_none(null_sets, _tail, _truthy, res)
                         self.track_using(res)
                         return res
                     case HLCMethodValue(fn=HLCMethod(func=func), self_value=self_value):
                         assert isinstance(self_value, ValueHolder)
                         #print("calling method", func.pyfunc, args, kwargs, file=sys.stderr)
+                        null_sets = self.null_sets
                         try:
                             res = func.get_compiled_fn()(self_value, *args, **kwargs, _context=self)
+                            self._settle_none(null_sets, _tail, _truthy, res)
                             self.track_using(res)
                         except NotImplementedError as e:
                             if self.fallback():
@@ -215,12 +238,14 @@ class Context:
                                 raise e
                         return res
                     case LambdaValue(staged=staged):
+                        null_sets = self.null_sets
                         res = staged(*args, **kwargs, _context=self)
+                        self._settle_none(null_sets, _tail, _truthy, res)
                         self.track_using(res)
                         return res
                     case Value():
                         if hasattr(fn, "__call__"):
-                            return self.perform_call(self.get_attr(original_fn, "__call__"), args, kwargs)
+                            return self.perform_call(self.get_attr(original_fn, "__call__"), args, kwargs, _tail=_tail, _truthy=_truthy)
                         else:
                             raise NotImplementedError()
                     case _:
@@ -233,6 +258,32 @@ class Context:
                     #print("failing to fallback to python", fn, e, e.args, file=sys.stderr)
                     raise e
 
+    def _settle_none(self, null_sets_before, tail, truthy, res):
+        """Called after a call made inside a flag-protocol function (compile_typed).
+
+        HiPy has no Optional type: where a function returns None on one path and a real value on
+        another, the None is replaced by a default value and the null flag says so (see
+        VoidValue.__merge__). That is only exact while the value travels straight to the UDF's
+        own return, where the DuckDB wrapper turns the flag into NULL. So, if the callee could
+        have set the flag:
+
+        * `tail` (the stager marks `return f(...)`): the result is returned as is -- nothing to do;
+        * `truthy` (`if f(...):`, `f(...) or x`): only whether the result is true is looked at,
+          and the default standing in for None is as false as None is -- drop the flag;
+        * anything else: a None here could be tested, compared or used, and the default would
+          answer differently. This row is one for CPython. Afterwards the value is known not to
+          be None, which is what every static answer about it (`v is None`, `len(v)`) assumes.
+        """
+        if self.flag_protocol_depth == 0 or self.null_sets == null_sets_before or tail:
+            return
+        falsy_default = (lib.builtins.str, lib.builtins.int, lib.builtins.float, lib.builtins.bool,
+                         lib.builtins.list, lib.builtins.dict, lib.builtins.set)
+        if truthy and isinstance(res, ValueHolder) and isinstance(res.value, falsy_default):
+            self.call_builtin("null.clear", None, [])
+        else:
+            self.call_builtin("null.settle", None, [])
+        self.null_sets = null_sets_before
+
     def early_return(self, val, _action_id):
         raise self.EarlyReturn(val)
 
@@ -242,9 +293,19 @@ class Context:
             assert all([isinstance(arg, ValueHolder) for arg in args])
             arg_vals = [arg.get_ir_value(self) for arg in args]
             if res is None:
-                return VoidValue(ir.CallBuiltin(self.block, fn, arg_vals, ir.void, side_effects).result)
+                return VoidValue(ir.CallBuiltin(self.block, fn, arg_vals, ir.void, side_effects, attributes=attributes).result)
             else:
                 return res.construct(ir.CallBuiltin(self.block, fn, arg_vals, res.ir_type(), side_effects=side_effects,attributes=attributes).result, self)
+
+    def perform_augop(self, left, right, aug_method, left_method, right_method, _action_id=None):
+        """`x op= y`: x.__iop__(y) where x's type has one, else x op y -- as in Python (`s += t`
+        on a str is `s = s + t`)."""
+        with self.handle_action(_action_id):
+            try:
+                fn = self.get_attr(left, aug_method)
+            except AttributeError:
+                return self.perform_binop(left, right, left_method, right_method)
+            return self.perform_call(fn, [right])
 
     def perform_binop(self, left, right, left_method, right_method, _action_id=None):
         with self.handle_action(_action_id):
@@ -313,7 +374,7 @@ class Context:
         with self.handle_action(_action_id):
             match value, cls:
                 case ValueHolder(value=v), ValueHolder(value=HLCClassValue(cls=cls)):
-                    return self.constant(isinstance(v, cls), 0)
+                    return self.constant(isinstance_static(self, value, cls), 0)
                 case ValueHolder(value=v), ValueHolder(value=TypeValue(type=type)):
                     return self.constant(v.__hipy_get_type__() == type, 0)
                 case _:
@@ -510,8 +571,10 @@ class Context:
                 case (lib.builtins.object(), VoidValue()):
                     raise NotImplementedError()
                 case (_, VoidValue()):
+                    isinstance_static(self, left, VoidValue)     # lets a value of an assumed type check it
                     return self.constant(False)
                 case (VoidValue(), _):
+                    isinstance_static(self, right, VoidValue)
                     return self.constant(False)
                 case (lib.builtins.object(), lib.builtins.object()):
                     raise NotImplementedError()
@@ -587,6 +650,43 @@ class Context:
                         self.call_builtin("scalar.bool.or", lib.builtins.bool.__hipy_create_type__(), [left, right]))
                 case _:
                     return self.bool_or(self._to_bool(left), self._to_bool(right))
+
+    def bool_op(self, is_and, left, rightfn, inputs, only_tested, _action_id=None):
+        """`left and right` / `left or right`; `rightfn(*inputs)` evaluates the right operand.
+
+        Plain compiles keep what they always did: both operands are evaluated and the result is
+        a bool. Code compiled with a Python fallback (hipy.speculative.compile_typed) has to give
+        exactly what CPython gives, so there the right operand is only evaluated when Python
+        would evaluate it (`if xs and xs[0] == y` must not index an empty list), and the result
+        is the deciding operand itself, not a bool (`name = d.get(k) or ""`). `only_tested`:
+        the result is only tested for truth, so a bool will do and the operands may have
+        different types.
+        """
+        with self.handle_action(_action_id):
+            def right():
+                return rightfn(*inputs, _context=self)[0]
+
+            if self.flag_protocol_depth == 0:
+                r = right()
+                return self.bool_and(left, r) if is_and else self.bool_or(left, r)
+
+            def result(val):
+                return self._to_bool(val) if only_tested else val
+
+            match left:
+                case ValueHolder(value=CValue(cval=l)):
+                    # known while compiling: the operand that decides is known too
+                    return result(right()) if bool(l) == is_and else result(left)
+            cond = self._to_bool(left)
+            decided_by_left = lambda *args, _context: (cond if only_tested else left,)
+            decided_by_right = lambda *args, _context: (result(right()),)
+            if is_and:
+                res = self._if(cond, decided_by_right, decided_by_left, inputs, None)[0]
+            else:
+                res = self._if(cond, decided_by_left, decided_by_right, inputs, None)[0]
+            if isinstance(res.value, lib.builtins.object) and not isinstance(left.value, lib.builtins.object):
+                raise NotImplementedError("`and` / `or` used as a value with operands of different types")
+            return res
 
     def bool_not(self, arg, _action_id=None):
         with self.handle_action(_action_id):
@@ -799,8 +899,13 @@ class Context:
                     #print("if_block")
                     #print(if_block)
                     for if_res_val, else_res_val in zip(if_res, else_res):
-                        if_res_val, else_res_val, create_merged_fn = self.merge(if_res_val, else_res_val, at_if_block,
-                                                                                at_else_block)
+                        was_merging_returns = self.merging_returns
+                        self.merging_returns = if_early_return[0] and else_early_return[0]
+                        try:
+                            if_res_val, else_res_val, create_merged_fn = self.merge(if_res_val, else_res_val,
+                                                                                    at_if_block, at_else_block)
+                        finally:
+                            self.merging_returns = was_merging_returns
                         assert isinstance(if_res_val, ValueHolder)
                         assert isinstance(else_res_val, ValueHolder)
                         if_res_upper.append(if_res_val)
@@ -1303,8 +1408,13 @@ class Context:
                     return fn(self)
 
             for try_res_val, except_res_val in zip(try_results, except_results):
-                try_res_val, except_res_val, create_merged_fn = self.merge(try_res_val, except_res_val, at_try_block,
-                                                                           at_except_block)
+                was_merging_returns = self.merging_returns
+                self.merging_returns = try_early_return[0] and except_early_return[0]
+                try:
+                    try_res_val, except_res_val, create_merged_fn = self.merge(try_res_val, except_res_val,
+                                                                               at_try_block, at_except_block)
+                finally:
+                    self.merging_returns = was_merging_returns
                 assert isinstance(try_res_val, ValueHolder)
                 assert isinstance(except_res_val, ValueHolder)
                 try_res_upper.append(try_res_val)

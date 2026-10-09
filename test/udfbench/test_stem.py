@@ -395,6 +395,20 @@ ab
 """, debug=False)
 
 
+@hipy.compiled_function
+def fn_with_except_6():
+    print(stem(not_constant('generalizations oscillators conditional rationalizing happiness hopefulness electrical')))
+
+
+def test_stem_return_nested_in_if():
+    # step_2's helper returns from an if nested in another if and otherwise carries on to the
+    # code after the outer if. That continuation used to be dropped ("hopefulness" stemmed to
+    # ""), see compiler.rewrite_if_return. Ground truth from the original stem.py, as above.
+    hipy.interpreter.check_prints(fn_with_except_6, """
+general oscil condit ration happi hope electr
+""", debug=False)
+
+
 # --- without except: the runtime "no try/except anywhere -> call back
 # into the interpreter" fallback path. Removing the outer try/except
 # (which is genuinely part of the original algorithm here, not an

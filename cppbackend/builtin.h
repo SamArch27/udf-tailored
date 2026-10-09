@@ -24,14 +24,19 @@
 namespace {
     // taken from
     // https://stackoverflow.com/questions/1798112/removing-leading-and-trailing-spaces-from-a-string
+    // What Python's str methods (strip, split, ...) treat as whitespace, among ASCII
+    // characters: C's isspace set plus the four "separator" controls U+001C..U+001F.
+    // (Non-ASCII whitespace exists too; see builtin::string::require_ascii.)
+    static constexpr std::string_view hipy_ascii_whitespace = " \t\n\r\f\v\x1c\x1d\x1e\x1f";
+
     inline std::string_view ltrim(std::string_view str) {
-        const auto pos(str.find_first_not_of(" \t\n\r\f\v"));
+        const auto pos(str.find_first_not_of(hipy_ascii_whitespace));
         str.remove_prefix(std::min(pos, str.length()));
         return str;
     }
 
     inline std::string_view rtrim(std::string_view str) {
-        const auto pos(str.find_last_not_of(" \t\n\r\f\v"));
+        const auto pos(str.find_last_not_of(hipy_ascii_whitespace));
         str.remove_suffix(std::min(str.length() - pos - 1, str.length()));
         return str;
     }
@@ -167,6 +172,198 @@ namespace builtin {
     // that's valid JSON but the wrong shape) is turned into one
     // explicitly, at the point it's detected, rather than caught after
     // the fact from a try/catch around the whole function.
+    // ---------------------------------------------------------------------
+    // Typed JSON handles (hipy/lib/json.py's json_list / json_dict, created by
+    // hipy/speculative.py's compile_typed).
+    //
+    // json.loads parses the whole text -- so malformed JSON is found exactly where Python
+    // finds it -- and returns a handle: a simdjson::dom::element, i.e. a pointer into the parsed
+    // document. Nothing is converted, copied or type-checked up front. The compiled UDF was
+    // typed as if the document had a given shape (list[dict[str,str]], ...); each operation on a
+    // handle checks only the one value it touches against that shape:
+    //
+    //   * a handle used as a list must be a JSON array, one used as a dict a JSON object;
+    //   * a value read where the shape says `str` must be a JSON string.
+    //
+    // A value that is not what the shape says requests the CPython fallback
+    // (builtin_commons.h's hipy_request_fallback) and the operation returns an empty stand-in
+    // (no elements / no keys / ""), so the compiled code can run on harmlessly until its result
+    // is thrown away. Parts of the document the UDF never reads are never looked at, so they
+    // can have any type.
+    //
+    // A handle is valid until the parser that produced it parses again. Each json.loads call
+    // site owns one (thread_local) parser; the backend only allows such a call site where it
+    // runs at most once per UDF call.
+    // ---------------------------------------------------------------------
+    struct JsonSentinels {
+        simdjson::dom::parser parser;
+        simdjson::dom::element null_element;    // stand-in for "no such value": mismatches every shape
+        simdjson::dom::array empty_array;
+        simdjson::dom::object empty_object;
+        JsonSentinels() {
+            // (cannot fail: the text is fixed)
+            simdjson::dom::element doc, second, third;
+            bool failed = parser.parse(std::string("[null,[],{}]")).get(doc) || doc.at(0).get(null_element)
+                          || doc.at(1).get(second) || doc.at(2).get(third)
+                          || second.get_array().get(empty_array) || third.get_object().get(empty_object);
+            if (failed) throw HipyError("json sentinels");
+        }
+    };
+
+    inline const JsonSentinels& json_sentinels() {
+        static const JsonSentinels sentinels;
+        return sentinels;
+    }
+
+    inline simdjson::dom::element json_null_element() {
+        return json_sentinels().null_element;
+    }
+
+    inline simdjson::dom::array json_array(simdjson::dom::element e) {
+        simdjson::dom::array a;
+        if (e.get_array().get(a)) {
+            hipy_request_fallback();
+            return json_sentinels().empty_array;
+        }
+        return a;
+    }
+
+    inline simdjson::dom::object json_object(simdjson::dom::element e) {
+        simdjson::dom::object o;
+        if (e.get_object().get(o)) {
+            hipy_request_fallback();
+            return json_sentinels().empty_object;
+        }
+        return o;
+    }
+
+    // Nesting deeper than this is left to CPython. Python's json scanner recurses once per
+    // level and gives up (RecursionError) at a depth that depends on the Python version and on
+    // how deep the call stack already is -- around 1000 before Python 3.12 -- while simdjson
+    // would accept up to 1024. A modest bound keeps well clear of that question.
+    inline constexpr size_t hipy_json_max_depth = 256;
+
+    // Parse `s` with the call site's parser. `root_is_list`: the speculated root type.
+    //
+    // A text simdjson refuses goes to CPython, which is then right by definition (Python's
+    // json accepts some things simdjson does not: NaN, Infinity, lone surrogates). The other
+    // direction needs care: what simdjson accepts must mean the same to Python. Two cases are
+    // known and handled here -- a leading byte-order mark (simdjson skips it, Python refuses
+    // it) and the nesting depth above; test/differential fuzzes for more.
+    inline simdjson::dom::element json_loads_handle(simdjson::dom::parser& parser, const std::string& s, bool root_is_list) {
+        simdjson::dom::element doc;
+        bool bom = s.size() >= 3 && static_cast<unsigned char>(s[0]) == 0xEF && static_cast<unsigned char>(s[1]) == 0xBB
+                   && static_cast<unsigned char>(s[2]) == 0xBF;
+        if (!bom && parser.max_depth() != hipy_json_max_depth) {
+            bom = parser.allocate(std::max<size_t>(s.size(), 64), hipy_json_max_depth) != simdjson::SUCCESS;   // (once per parser)
+        }
+        if (bom || parser.parse(s).get(doc)) {
+            hipy_request_fallback();
+            return json_null_element();
+        }
+        if (root_is_list ? !doc.is_array() : !doc.is_object()) {
+            hipy_request_fallback();
+        }
+        return doc;
+    }
+
+    // The value of a handle as T: a handle stays a handle (checked when it is used), a
+    // std::string must be a JSON string.
+    template<class T> T json_as(simdjson::dom::element e);
+
+    template<> inline simdjson::dom::element json_as<simdjson::dom::element>(simdjson::dom::element e) {
+        return e;
+    }
+
+    template<> inline std::string json_as<std::string>(simdjson::dom::element e) {
+        std::string_view sv;
+        if (e.get_string().get(sv)) {
+            hipy_request_fallback();
+            return std::string();
+        }
+        return std::string(sv);
+    }
+
+    // len(list). simdjson's array::size() saturates at 0xFFFFFF.
+    inline int64_t json_list_len(simdjson::dom::element e) {
+        simdjson::dom::array a = json_array(e);
+        size_t n = a.size();
+        if (n == 0xFFFFFF) {
+            n = 0;
+            for (auto x : a) { (void) x; n++; }
+        }
+        return static_cast<int64_t>(n);
+    }
+
+    // list[i] for i >= 0 (the caller normalizes negative indices); false when out of range.
+    inline bool json_list_at(simdjson::dom::element e, int64_t i, simdjson::dom::element& out) {
+        if (i < 0) return false;
+        for (auto x : json_array(e)) {
+            if (i-- == 0) { out = x; return true; }
+        }
+        return false;
+    }
+
+    // dict[key] / key in dict. A repeated key means its last value, as in Python.
+    inline bool json_dict_find(simdjson::dom::element e, std::string_view key, simdjson::dom::element& out) {
+        bool found = false;
+        for (auto field : json_object(e)) {
+            if (field.key == key) { out = field.value; found = true; }
+        }
+        return found;
+    }
+
+    inline bool json_dict_contains(simdjson::dom::element e, std::string_view key) {
+        simdjson::dom::element ignored;
+        return json_dict_find(e, key, ignored);
+    }
+
+    // (found, value) in one scan, for dict.get.
+    inline std::tuple<bool, simdjson::dom::element> json_dict_lookup(simdjson::dom::element e, std::string_view key) {
+        simdjson::dom::element value = json_null_element();
+        bool found = json_dict_find(e, key, value);
+        return std::make_tuple(found, value);
+    }
+
+    // Calls f(key, value) once per distinct key, the way Python's dict would hold the object:
+    // a repeated key keeps the position of its first occurrence and the value of its last.
+    template<class F> void json_dict_for_each(simdjson::dom::element e, F&& f) {
+        simdjson::dom::object o = json_object(e);
+        const size_t n = o.size();
+        if (n <= 32) {
+            // few fields (the common case): quadratic, nothing allocated
+            for (auto i = o.begin(); i != o.end(); ++i) {
+                bool seen_before = false;
+                for (auto j = o.begin(); j != i; ++j) {
+                    if (j.key() == i.key()) { seen_before = true; break; }
+                }
+                if (seen_before) continue;
+                simdjson::dom::element value = i.value();
+                auto j = i;
+                for (++j; j != o.end(); ++j) {
+                    if (j.key() == i.key()) value = j.value();
+                }
+                f(i.key(), value);
+            }
+            return;
+        }
+        std::vector<std::pair<std::string_view, simdjson::dom::element>> fields;
+        std::unordered_map<std::string_view, size_t> position;
+        for (auto field : o) {
+            auto [it, inserted] = position.try_emplace(field.key, fields.size());
+            if (inserted) fields.emplace_back(field.key, field.value);
+            else fields[it->second].second = field.value;
+        }
+        for (auto& [key, value] : fields) f(key, value);
+    }
+
+    // len(dict): the number of distinct keys.
+    inline int64_t json_dict_len(simdjson::dom::element e) {
+        int64_t n = 0;
+        json_dict_for_each(e, [&](std::string_view, simdjson::dom::element) { n++; });
+        return n;
+    }
+
     // Non-throwing "_try_into" loaders: each returns nullptr on success, or
     // a static error message on failure (malformed JSON / wrong shape) --
     // no exception is ever constructed or thrown. A throw/catch costs
@@ -209,36 +406,70 @@ namespace builtin {
         return result;
     }
 
-    // JSON-quotes/escapes a single string the way Python's json.dumps
-    // does with its defaults (ensure_ascii=False, i.e. the encoder HiPy's
-    // nlohmann-based version already matched): '"' and '\\' backslash-
-    // escaped, the six named short escapes for \b \f \n \r \t, every other
-    // C0 control character (U+0000-U+001F) as a lowercase-hex \u00XX
-    // escape, and every other byte -- including raw multi-byte UTF-8
-    // sequences -- passed through unescaped. simdjson has no equivalent to
-    // nlohmann::json(s).dump() (it's a parser, not a serializer), so this
-    // replaces it directly; shared by json_dumps_str_escape and
-    // json_dumps_list_str below so the two can't drift apart.
+    // Decodes one UTF-8 code point starting at s[i] and advances i past it. Returns false
+    // (advancing one byte) if the bytes there are not a well-formed encoding of a Unicode
+    // scalar value -- something a Python str can never hold.
+    inline bool utf8_next(std::string_view s, size_t& i, uint32_t& cp) {
+        const unsigned char c = static_cast<unsigned char>(s[i]);
+        if (c < 0x80) { cp = c; i += 1; return true; }
+        int len = (c & 0xE0) == 0xC0 ? 2 : (c & 0xF0) == 0xE0 ? 3 : (c & 0xF8) == 0xF0 ? 4 : 0;
+        if (len == 0 || i + len > s.size()) { i += 1; return false; }
+        cp = c & (0xFF >> (len + 1));
+        for (int k = 1; k < len; k++) {
+            const unsigned char cc = static_cast<unsigned char>(s[i + k]);
+            if ((cc & 0xC0) != 0x80) { i += 1; return false; }
+            cp = (cp << 6) | (cc & 0x3F);
+        }
+        static const uint32_t smallest[] = {0, 0, 0x80, 0x800, 0x10000};
+        if (cp < smallest[len] || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) { i += 1; return false; }
+        i += len;
+        return true;
+    }
+
+    // JSON-quotes/escapes a single string exactly the way Python's json.dumps does with its
+    // defaults (ensure_ascii=True): '"' and '\\' backslash-escaped, the short escapes for
+    // \b \f \n \r \t, printable ASCII (U+0020..U+007E) as is, and every other character as a
+    // lowercase-hex \uXXXX escape -- a surrogate pair for characters above U+FFFF. So the
+    // output is pure ASCII. simdjson has no serializer, so this is done by hand; shared by
+    // json_dumps_str_escape and json_dumps_list_str below so the two can't drift apart.
+    // Bytes that are not valid UTF-8 (no Python str holds them) request the CPython fallback.
     inline void json_escape_string_into(std::string& out, std::string_view s) {
+        static const char hexdigits[] = "0123456789abcdef";
+        auto escape_unit = [&](uint32_t u) {
+            out += "\\u";
+            out.push_back(hexdigits[(u >> 12) & 0xF]);
+            out.push_back(hexdigits[(u >> 8) & 0xF]);
+            out.push_back(hexdigits[(u >> 4) & 0xF]);
+            out.push_back(hexdigits[u & 0xF]);
+        };
         out.push_back('"');
-        for (unsigned char c : s) {
+        for (size_t i = 0; i < s.size();) {
+            const unsigned char c = static_cast<unsigned char>(s[i]);
+            if (c >= 0x20 && c <= 0x7E && c != '"' && c != '\\') {
+                out.push_back(static_cast<char>(c));
+                i++;
+                continue;
+            }
             switch (c) {
-                case '"': out += "\\\""; break;
-                case '\\': out += "\\\\"; break;
-                case '\b': out += "\\b"; break;
-                case '\f': out += "\\f"; break;
-                case '\n': out += "\\n"; break;
-                case '\r': out += "\\r"; break;
-                case '\t': out += "\\t"; break;
-                default:
-                    if (c < 0x20) {
-                        static const char hexdigits[] = "0123456789abcdef";
-                        out += "\\u00";
-                        out.push_back(hexdigits[(c >> 4) & 0xF]);
-                        out.push_back(hexdigits[c & 0xF]);
-                    } else {
-                        out.push_back(static_cast<char>(c));
-                    }
+                case '"': out += "\\\""; i++; continue;
+                case '\\': out += "\\\\"; i++; continue;
+                case '\b': out += "\\b"; i++; continue;
+                case '\f': out += "\\f"; i++; continue;
+                case '\n': out += "\\n"; i++; continue;
+                case '\r': out += "\\r"; i++; continue;
+                case '\t': out += "\\t"; i++; continue;
+                default: break;
+            }
+            uint32_t cp;
+            if (!utf8_next(s, i, cp)) {
+                hipy_request_fallback();
+                out.push_back('?');
+            } else if (cp >= 0x10000) {
+                cp -= 0x10000;
+                escape_unit(0xD800 + (cp >> 10));
+                escape_unit(0xDC00 + (cp & 0x3FF));
+            } else {
+                escape_unit(cp);
             }
         }
         out.push_back('"');
@@ -451,7 +682,83 @@ namespace builtin {
     // "json.loads_shape"/"json.classify_shapes" builtin codegen cases --
     // so nothing here needs a fixed, hand-written classify helper anymore.
 
+    // int(x) of a float: truncation; OverflowError for an infinity and ValueError for a NaN. A
+    // finite value beyond 64 bits is a Python int the compiled code cannot hold: CPython's row.
+    inline int64_t float_to_int(double x) {
+        if (!std::isfinite(x)) throw HipyError("cannot convert float infinity or NaN to integer");
+        if (x >= 9223372036854775808.0 || x < -9223372036854775808.0) {
+            hipy_request_fallback();
+            return 0;
+        }
+        return static_cast<int64_t>(x);
+    }
+
+    // + - * on Python ints never overflow; 64-bit ones do. An overflowing result is one the
+    // compiled code cannot hold: CPython's row (used by code compiled with a Python fallback).
+    inline int64_t int_add_checked(int64_t a, int64_t b) {
+        int64_t r;
+        if (__builtin_add_overflow(a, b, &r)) { hipy_request_fallback(); return 0; }
+        return r;
+    }
+    inline int64_t int_sub_checked(int64_t a, int64_t b) {
+        int64_t r;
+        if (__builtin_sub_overflow(a, b, &r)) { hipy_request_fallback(); return 0; }
+        return r;
+    }
+    inline int64_t int_mul_checked(int64_t a, int64_t b) {
+        int64_t r;
+        if (__builtin_mul_overflow(a, b, &r)) { hipy_request_fallback(); return 0; }
+        return r;
+    }
+
+    // Python's // and % on ints: the quotient is floored (C++ truncates toward zero) and the
+    // remainder takes the divisor's sign. The caller has checked b != 0.
+    inline int64_t py_floordiv(int64_t a, int64_t b) {
+        int64_t q = a / b;
+        if ((a % b != 0) && ((a < 0) != (b < 0))) q--;
+        return q;
+    }
+
+    inline int64_t py_mod(int64_t a, int64_t b) {
+        int64_t r = a % b;
+        if (r != 0 && ((r < 0) != (b < 0))) r += b;
+        return r;
+    }
+
     namespace string {
+        // ---- text beyond ASCII ------------------------------------------------------------
+        // Strings are UTF-8 bytes, and most operations on them are right for any text:
+        // concatenation, comparison (UTF-8 byte order is code point order), searching for,
+        // splitting on or replacing a non-empty substring, joining. The ones that are not --
+        // anything that counts or addresses characters (indexing, slicing, find's result), maps
+        // case, or needs to know which characters are whitespace or digits -- are only
+        // implemented for ASCII. In a UDF compiled with a CPython fallback
+        // (hipy/speculative.py's compile_typed) those operations call require_ascii first, so
+        // other text is answered by CPython instead of being answered wrongly.
+        inline bool is_ascii(std::string_view s) {
+            for (unsigned char c : s) {
+                if (c >= 0x80) return false;
+            }
+            return true;
+        }
+
+        inline void require_ascii(std::string_view s) {
+            if (!is_ascii(s)) hipy_request_fallback();
+        }
+
+        // For s[i] / s[:n]: byte offsets below n are character offsets iff the first n bytes
+        // are ASCII (then nothing before or at the position is a multi-byte character).
+        inline void require_ascii_prefix(std::string_view s, int64_t n) {
+            if (n > 0) require_ascii(s.substr(0, std::min(static_cast<size_t>(n), s.size())));
+        }
+
+        // len(s): the number of characters (code points), exact for any well-formed UTF-8.
+        inline int64_t char_length(std::string_view s) {
+            int64_t n = 0;
+            for (unsigned char c : s) n += (c & 0xC0) != 0x80;
+            return n;
+        }
+
         inline std::string strip(std::string_view arg) {
             return std::string(trim(arg));
         }
@@ -469,6 +776,7 @@ namespace builtin {
         // site and fills it directly via this same helper -- see
         // generate_builtin's "scalar.string.split" case).
         inline void split_into(std::vector<std::string>& result, const std::string& s, const std::string& pattern, int64_t maxsplit) {
+            if (pattern.empty()) throw HipyError("empty separator");    // ValueError in Python (and no progress below)
             size_t pos = 0;
             while (pos != std::string::npos) {
                 if(result.size()==maxsplit) {
@@ -496,7 +804,7 @@ namespace builtin {
         inline void split_whitespace_into(std::vector<std::string>& result, const std::string& s, int64_t maxsplit) {
             size_t pos = 0;
             size_t n = s.size();
-            auto is_space = [](unsigned char c) { return std::isspace(c) != 0; };
+            auto is_space = [](unsigned char c) { return hipy_ascii_whitespace.find(static_cast<char>(c)) != std::string_view::npos; };
             while (pos < n) {
                 while (pos < n && is_space(s[pos])) pos++;
                 if (pos >= n) break;
@@ -523,7 +831,7 @@ namespace builtin {
         // occurrences.
         inline int64_t count(std::string_view s, const std::string& sub) {
             if (sub.empty()) {
-                return (int64_t) s.size() + 1;
+                return char_length(s) + 1;      // one per gap between characters
             }
             int64_t n = 0;
             size_t pos = 0;
@@ -798,18 +1106,27 @@ namespace builtin {
         // simply cheaper than std::stoll's try/catch on the common
         // well-formed-input path.
         // Non-throwing core: false on a malformed or out-of-range literal.
+        //
+        // "Malformed" here means: not an optional '-' and ASCII digits that fit 64 bits. Python's
+        // int() takes more than that (surrounding whitespace, '+', '_' between digits, digits of
+        // other scripts, any magnitude), so a failure also requests the CPython fallback: where
+        // one exists (builtin_commons.h), CPython decides whether this really is an error.
         inline bool try_int_from_string(std::string_view s, int64_t& out) {
             auto [ptr, ec] = std::from_chars(s.data(), s.data() + s.size(), out);
-            return ec == std::errc() && ptr == s.data() + s.size();
+            if (ec == std::errc() && ptr == s.data() + s.size()) return true;
+            hipy_request_fallback();
+            return false;
         }
 
         inline int64_t int_from_string(std::string_view s) {
             int64_t v;
             auto [ptr, ec] = std::from_chars(s.data(), s.data() + s.size(), v);
             if (ec == std::errc::invalid_argument || ptr != s.data() + s.size()) {
+                hipy_request_fallback();
                 throw HipyError("invalid literal for int(): '" + std::string(s) + "'");
             }
             if (ec == std::errc::result_out_of_range) {
+                hipy_request_fallback();
                 throw HipyError("int() literal out of range: '" + std::string(s) + "'");
             }
             return v;
@@ -835,15 +1152,107 @@ namespace builtin {
             }
         }
 
-        inline std::string replace(std::string_view str, const std::string& oldVal, const std::string& newVal) {
-            auto len = oldVal.size();
-            std::string output(str);
-            size_t pos = output.find(oldVal);
-            while (pos != std::string::npos) {
-                output.replace(pos, len, newVal);
-                pos = output.find(oldVal);
+        // str.replace(old, new): every non-overlapping occurrence, left to right, in one pass over
+        // the original (so a `new` that contains `old` is not replaced again). An empty `old`
+        // matches between all characters and at both ends, as in Python.
+        inline std::string replace(std::string_view str, std::string_view oldVal, std::string_view newVal) {
+            std::string output;
+            if (oldVal.empty()) {
+                output.reserve(str.size() + newVal.size() * (str.size() + 1));
+                for (size_t i = 0; i < str.size();) {
+                    output += newVal;
+                    size_t start = i;
+                    uint32_t cp;
+                    utf8_next(str, i, cp);
+                    output.append(str.substr(start, i - start));
+                }
+                output += newVal;
+                return output;
+            }
+            output.reserve(str.size());
+            size_t pos = 0;
+            while (true) {
+                size_t found = str.find(oldVal, pos);
+                if (found == std::string_view::npos) {
+                    output.append(str.substr(pos));
+                    break;
+                }
+                output.append(str.substr(pos, found - pos));
+                output += newVal;
+                pos = found + oldVal.size();
             }
             return output;
+        }
+
+        // str.isdigit() for ASCII text: non-empty and every character one of 0-9.
+        inline bool isdigit(std::string_view s) {
+            if (s.empty()) return false;
+            for (const char c : s) {
+                if (c < '0' || c > '9') return false;
+            }
+            return true;
+        }
+
+        // ord(c): the code point of a one-character string (TypeError for any other length).
+        inline int64_t ord(std::string_view s) {
+            size_t i = 0;
+            uint32_t cp = 0;
+            if (s.empty() || !utf8_next(s, i, cp) || i != s.size()) {
+                throw HipyError("ord() expected a character");
+            }
+            return cp;
+        }
+
+        // chr(i): the one-character string for a code point (ValueError outside range(0x110000)).
+        // A surrogate (U+D800..U+DFFF) is a valid Python str that UTF-8 cannot hold: CPython's row.
+        inline std::string chr(int64_t cp) {
+            if (cp < 0 || cp > 0x10FFFF) throw HipyError("chr() arg not in range(0x110000)");
+            std::string out;
+            if (cp < 0x80) {
+                out.push_back(static_cast<char>(cp));
+            } else if (cp < 0x800) {
+                out.push_back(static_cast<char>(0xC0 | (cp >> 6)));
+                out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+            } else if (cp < 0x10000) {
+                if (cp >= 0xD800 && cp <= 0xDFFF) hipy_request_fallback();
+                out.push_back(static_cast<char>(0xE0 | (cp >> 12)));
+                out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+                out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+            } else {
+                out.push_back(static_cast<char>(0xF0 | (cp >> 18)));
+                out.push_back(static_cast<char>(0x80 | ((cp >> 12) & 0x3F)));
+                out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+                out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+            }
+            return out;
+        }
+
+        // repr(s) of a str, as Python writes it: single quotes unless the text has a ' and no ",
+        // backslash escapes for \\ the quote \n \r \t, \xNN for the other ASCII control characters.
+        // Characters outside ASCII are copied as they are, which is right for the printable ones;
+        // code that must match CPython exactly calls require_ascii first.
+        inline std::string repr(std::string_view s) {
+            const bool has_single = s.find('\'') != std::string_view::npos;
+            const bool has_double = s.find('"') != std::string_view::npos;
+            const char quote = (has_single && !has_double) ? '"' : '\'';
+            static const char hexdigits[] = "0123456789abcdef";
+            std::string out;
+            out.reserve(s.size() + 2);
+            out.push_back(quote);
+            for (const char ch : s) {
+                const unsigned char c = static_cast<unsigned char>(ch);
+                if (ch == quote || ch == '\\') { out.push_back('\\'); out.push_back(ch); }
+                else if (ch == '\n') out += "\\n";
+                else if (ch == '\r') out += "\\r";
+                else if (ch == '\t') out += "\\t";
+                else if (c < 0x20 || c == 0x7f) {
+                    out += "\\x";
+                    out.push_back(hexdigits[c >> 4]);
+                    out.push_back(hexdigits[c & 0xF]);
+                } else out.push_back(ch);
+            }
+            out.push_back(quote);
+            return out;
         }
     }
     builtin::ref_ptr<std::vector<std::string>> read_file_to_lines(const std::string& filename) {

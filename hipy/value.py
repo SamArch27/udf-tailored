@@ -86,6 +86,21 @@ class SimpleType(Type):
 
 
 
+def isinstance_static(context, holder, cls):
+    """isinstance(<holder's value>, cls) as decided at compile time from the value's HiPy class.
+
+    Two hooks let a value whose static type is only *assumed* (a typed JSON handle, see
+    hipy/lib/json.py) take part: `__hipy_acts_as__` lists the classes it stands for (a
+    json_list is a `list` to isinstance), and `__hipy_observe_type__` is called before any
+    static answer about its type is given, so it can emit the runtime check that the
+    assumption holds (otherwise `isinstance(x, list)` would be "True" for a value that is,
+    at run time, something else, with nothing ever noticing)."""
+    v = holder.value
+    if hasattr(v, "__hipy_observe_type__"):
+        context.perform_call(context.get_attr(holder, "__hipy_observe_type__"), [])
+    return isinstance(v, cls) or cls in getattr(v, "__hipy_acts_as__", ())
+
+
 class Value(ABC):
     __HIPY_MUTABLE__ = True
     __HIPY_NESTED_OBJECTS__ = True
@@ -303,10 +318,24 @@ class VoidValue(Value):
             # builtin::hipy_is_null() afterwards.
             other_type = other.value.__hipy_get_type__()
 
+            # A placeholder (the `...` rewrite_loop_return initializes a loop's return slot with) is
+            # never observed as None -- the `if returned:` guard after the loop decides -- so it
+            # must not set the null flag, or a real value produced by the loop would report as None.
+            mark_null = not getattr(self.value, "placeholder", False)
+
             def make_default_and_mark_null(context):
                 default = other_type.default_value(context)  # may raise NotImplementedError; must
                                                                # happen before any side effect below
-                context.call_builtin("null.set", None, [])
+                if mark_null:
+                    if context.flag_protocol_depth > 0 and not context.merging_returns:
+                        # Inside a compile_typed function the result must be exactly CPython's.
+                        # A None that lands in a variable (rather than being returned, below)
+                        # could be tested, compared or used afterwards, and the default value
+                        # standing in for it would answer differently: let CPython run this row.
+                        context.call_builtin("fallback.request", None, [])
+                    else:
+                        context.call_builtin("null.set", None, [])
+                        context.null_sets += 1    # the caller decides, see Context._settle_none
                 return default
 
             return self_fn(make_default_and_mark_null), other, lambda val: other_type.construct(val, context)
@@ -328,7 +357,10 @@ class VoidValue(Value):
             return f"VoidType()"
 
     def __abstract__(self, context):
-        return context.wrap(VoidValue(ir.Constant(context.block, None, ir.void).result))
+        v = VoidValue(ir.Constant(context.block, None, ir.void).result)
+        if getattr(self, "placeholder", False):
+            v.placeholder = True    # survives abstraction, see __merge__
+        return context.wrap(v)
 
     def __hipy_create_type__(self, *args):
         return self.VoidType()

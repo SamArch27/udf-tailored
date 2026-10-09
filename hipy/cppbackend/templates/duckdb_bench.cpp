@@ -11,6 +11,7 @@ namespace py = pybind11;
 #include <chrono>
 #include <cstdint>
 #include <iostream>
+#include <optional>
 #include <string>
 
 namespace hipy_udf {
@@ -33,6 +34,13 @@ int main(int argc, char **argv) {
         return 2;
     }
 
+#if PY_ENABLED==1
+    py::scoped_interpreter guard{};
+    auto mainModule = py::module_::import("__main__");
+    {{init_python}}
+    py::gil_scoped_release no_gil;   // DuckDB's threads take the GIL themselves, only for fallback rows
+#endif
+
     duckdb::DBConfig config;
     if (db_path != ":memory:") {
         config.options.access_mode = duckdb::AccessMode::READ_ONLY;
@@ -51,7 +59,9 @@ int main(int argc, char **argv) {
     }
     uint64_t rows = result->RowCount();
     double ns = std::chrono::duration<double, std::nano>(end - start).count();
-    std::cout << "{{fn}}: rows=" << rows << " ns_per_row=" << (rows ? ns / rows : 0) << std::endl;
+    std::cout << "{{fn}}: rows=" << rows << " ns_per_row=" << (rows ? ns / rows : 0)
+              << " fallbacks=" << builtin::hipy_fallback_count.load() << std::endl;
+    if (rows == 1 && result->ColumnCount() == 1) std::cout << "value0=" << result->GetValue(0, 0).ToString() << std::endl;
     return 0;
 }
 #endif

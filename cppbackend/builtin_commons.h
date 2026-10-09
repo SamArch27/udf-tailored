@@ -1,5 +1,6 @@
 #ifndef BUILTIN_COMMONS_H
 #define BUILTIN_COMMONS_H
+#include <atomic>
 #include<memory>
 #include <new>
 #include<vector>
@@ -60,6 +61,30 @@ namespace builtin {
 
     inline void hipy_clear_null() {
         hipy_null_flag = false;
+    }
+
+    // ---------------------------------------------------------------------
+    // "Fallback requested" flag: set by compiled code that finds it cannot be sure to compute
+    // what CPython would -- a typed JSON handle (builtin.h) reading a value that does not have
+    // the speculated type, or a string operation whose compiled form is only right for ASCII
+    // meeting other text. The operation returns an empty stand-in and the compiled code keeps
+    // running, unchecked; whatever it returns (or throws) after that is discarded by the one
+    // caller that checks the flag: the DuckDB wrapper (cppbackend/__init__.py's
+    // generate_duckdb_wrapper), which then runs the original Python UDF on that row instead.
+    // Sticky and thread_local, like the null flag. Code compiled without a Python fallback
+    // never reads it.
+    // ---------------------------------------------------------------------
+    inline thread_local bool hipy_fallback_flag = false;
+    inline std::atomic<uint64_t> hipy_fallback_count{0};      // rows answered by CPython (statistics)
+
+    inline void hipy_request_fallback() { hipy_fallback_flag = true; }
+    inline bool hipy_fallback_pending() { return hipy_fallback_flag; }
+    inline void hipy_clear_fallback() { hipy_fallback_flag = false; }
+    inline bool hipy_take_fallback() {
+        bool requested = hipy_fallback_flag;
+        hipy_fallback_flag = false;
+        if (requested) hipy_fallback_count.fetch_add(1, std::memory_order_relaxed);
+        return requested;
     }
 
     // ---------------------------------------------------------------------

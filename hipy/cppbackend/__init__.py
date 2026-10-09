@@ -1,4 +1,5 @@
 import os
+import re
 import pathlib
 import sys
 import textwrap
@@ -272,7 +273,7 @@ class CPPBackend:
             excluded = set()
             for fn in self.module.block.ops:
                 for op in self._all_ops_recursive(fn.body.ops):
-                    if isinstance(op, ir.CallBuiltin) and op.name in ("list.iter", "scalar.string.iter"):
+                    if isinstance(op, ir.CallBuiltin) and op.name in ("list.iter", "scalar.string.iter", "json.list_iter"):
                         match op.args[0].producer:
                             case ir.FunctionRef(func=loop_func, closure=None):
                                 call_counts[loop_func] = call_counts.get(loop_func, 0) + 1
@@ -749,6 +750,8 @@ inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
                 return f"{ptr}<{self.generate_dict_cpp_type(key_type, value_type)}>"
             case ir.RecordType(members=members):
                 return "std::tuple<" + ", ".join(map(lambda m: self.generate_type(m[1]), members)) + ">"
+            case ir.JsonType():
+                return "simdjson::dom::element"
             case ir.ArrayType(element_type=element_type, shape=shape):
                 self.enable_numpy |= True
                 num_dimensions = len(shape)
@@ -835,6 +838,27 @@ inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
         else:
             return self.generate_type(t)
 
+    def _runs_at_most_once(self, op):
+        """True iff `op` provably executes at most once per call of the entry function: it sits
+        (possibly inside if/else) in the entry function itself, or in the try/except body of a
+        try_except that does. Anything reached through a loop body, a comparator, a call to a
+        non-inlined function, ... is "maybe more than once"."""
+        if not hasattr(self, "_once_ops"):
+            once_fns, todo = [], [self.module.func(self.fn_name)]
+            self._once_ops = set()
+            while todo:
+                fn = todo.pop()
+                if fn is None or any(fn is f for f in once_fns):
+                    continue
+                once_fns.append(fn)
+                for o in self._all_ops_recursive(fn.body.ops):
+                    self._once_ops.add(id(o))
+                    if isinstance(o, ir.CallBuiltin) and o.name == "try_except":
+                        for a in o.args:
+                            if isinstance(a.producer, ir.FunctionRef):
+                                todo.append(a.producer.func)
+        return id(op) in self._once_ops
+
     def _fail_try_stmt(self):
         """Statement that aborts the current try body without an exception
         (only valid inside one -- see self._in_try_fn): flags the failure
@@ -916,8 +940,12 @@ inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
                     return "NAN"
                 return f"{v}"
             case str():
-                escaped = self.escape_for_cpp(v)
-                return f"std::string(\"{escaped}\",{len(v)})"
+                # The string's UTF-8 bytes, with an explicit byte count (len(v) counts characters:
+                # it cut every non-ASCII literal short) and everything but plain printable ASCII
+                # as a three-digit octal escape, so no byte can be misread by the C++ lexer.
+                data = v.encode("utf-8")
+                literal = "".join(chr(b) if 0x20 <= b < 0x7f and chr(b) not in '"\\?' else "\\%03o" % b for b in data)
+                return f"std::string(\"{literal}\",{len(data)})"
             case _:
                 raise NotImplementedError()
 
@@ -1063,16 +1091,28 @@ inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
         match op.name:
             case "dbg.print":
                 return f"builtin::print({self.generate_value(op.args[0])});"
+            case "scalar.int.add_checked" | "scalar.int.sub_checked" | "scalar.int.mul_checked":
+                # (in code compiled with a Python fallback: an overflow is CPython's row)
+                fn = "builtin::int_" + op.name[len("scalar.int."):]
+                return binary_op(lambda x, y: f"{fn}({x}, {y})")
+            case "error.raise":
+                return self._raise_or_fail(op.attributes["msg"])
             case "scalar.int.add":
                 return binary_op(lambda x, y: f"{x}+{y}")
             case "scalar.int.sub":
                 return binary_op(lambda x, y: f"{x}-{y}")
             case "scalar.int.mul":
                 return binary_op(lambda x, y: f"{x}*{y}")
-            case "scalar.int.div":
-                return binary_op(lambda x, y: f"{x}/{y}")
-            case "scalar.int.mod":
-                return binary_op(lambda x, y: f"{x}%{y}")
+            case "scalar.int.div" | "scalar.int.mod" | "scalar.float.div":
+                # Python raises ZeroDivisionError here (C++: a crash for ints, inf/nan for
+                # floats); and int // and % floor rather than truncate.
+                a, b = self.generate_value(op.args[0]), self.generate_value(op.args[1])
+                expr = {"scalar.int.div": f"builtin::py_floordiv({a}, {b})",
+                        "scalar.int.mod": f"builtin::py_mod({a}, {b})",
+                        "scalar.float.div": f"{a} / {b}"}[op.name]
+                return (f"{self.generate_result(op.result)};\n"
+                        f"if ({b} == 0) {{ {self._raise_or_fail('division by zero')} }}\n"
+                        f"{self.generate_value(op.result)} = {expr};")
             case "scalar.int.compare.lt":
                 return binary_op(lambda x, y: f"{x}<{y}")
             case "scalar.int.compare.gt":
@@ -1091,8 +1131,6 @@ inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
                 return binary_op(lambda x, y: f"{x}-{y}")
             case "scalar.float.mul":
                 return binary_op(lambda x, y: f"{x}*{y}")
-            case "scalar.float.div":
-                return binary_op(lambda x, y: f"{x}/{y}")
             case "scalar.float.compare.lt":
                 return binary_op(lambda x, y: f"{x}<{y}")
             case "scalar.float.compare.gt":
@@ -1112,7 +1150,13 @@ inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
             case "scalar.bool.not":
                 return f"{self.generate_result(op.result)} = !{self.generate_value(op.args[0])};"
             case "scalar.string.ord":
-                return f"{self.generate_result(op.result)} = (int64_t)({self.generate_value(op.args[0])}[0]);"
+                return f"{self.generate_result(op.result)} = builtin::string::ord({self.generate_value(op.args[0])});"
+            case "scalar.string.isdigit":
+                return f"{self.generate_result(op.result)} = builtin::string::isdigit({self.generate_value(op.args[0])});"
+            case "scalar.string.chr":
+                return f"{self.generate_result(op.result)} = builtin::string::chr({self.generate_value(op.args[0])});"
+            case "scalar.string.repr":
+                return f"{self.generate_result(op.result)} = builtin::string::repr({self.generate_value(op.args[0])});"
             case "scalar.string.concatenate":
                 # When the left operand is proven dead right after this
                 # call (maybe_move), grow its own buffer in place via
@@ -1155,7 +1199,7 @@ inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
             case "scalar.float.from_int":
                 return f"{self.generate_result(op.result)} =  {self.generate_value(op.args[0])};"
             case "scalar.float.to_int":
-                return f"{self.generate_result(op.result)} =  {self.generate_value(op.args[0])};"
+                return f"{self.generate_result(op.result)} =  builtin::float_to_int({self.generate_value(op.args[0])});"
             case "scalar.int.pyint_to_int64":
                 return f"{self.generate_result(op.result)} =  {self.generate_value(op.args[0])};"
             case "scalar.int.int64_to_pyint":
@@ -1169,10 +1213,15 @@ inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
                         return f"{self.generate_result(op.result)} =  py::int_({self.generate_value(op.args[0])});"
             case "scalar.int.from_python":
                 return f"{self.generate_result(op.result)} =  {self.generate_value(op.args[0])}.cast<{self.generate_type(op.result.type)}>();"
-            case "scalar.float.sqrt":
-                return f"{self.generate_result(op.result)} =  std::sqrt({self.generate_value(op.args[0])});"
-            case "scalar.float.log":
-                return f"{self.generate_result(op.result)} =  std::log({self.generate_value(op.args[0])});"
+            case "scalar.float.sqrt" | "scalar.float.log":
+                # math.sqrt of a negative number / math.log of a non-positive one raise ValueError
+                fn, bad = ("std::sqrt", "< 0") if op.name == "scalar.float.sqrt" else ("std::log", "<= 0")
+                return f"""
+    if ({self.generate_value(op.args[0])} {bad}) {{
+        {self._raise_or_fail("math domain error")}
+    }}
+    {self.generate_result(op.result)} = {fn}({self.generate_value(op.args[0])});
+    """
             case "scalar.float.log10":
                 return f"""
     if ({self.generate_value(op.args[0])} <= 0) {{
@@ -1236,6 +1285,78 @@ inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
             case "json.loads_dict_str_str":
                 into = self._failable_loads_into("json_loads_dict_str_str", self.generate_value(op.args[0]))
                 return self.generate_bulk_fill(op, self.generate_dict_cpp_type(ir.string, ir.string), into)
+            # ---- typed JSON handles: hipy/lib/json.py's json_list/json_dict, builtin.h's
+            # "Typed JSON handles" block. Every one of these may request the CPython fallback.
+            case "json.loads_handle":
+                if not self._runs_at_most_once(op):
+                    raise NotImplementedError(
+                        f"{self.fn_name}: a typed json.loads inside a loop is not supported (its handles "
+                        "would not survive the next iteration's parse)")
+                parser = f"__hipy_json_parser{self.generate_unique_id()}"
+                root_is_list = "true" if op.attributes["root"] == "list" else "false"
+                return (f"static thread_local simdjson::dom::parser {parser};\n"
+                        f"{self.generate_result(op.result)} = builtin::json_loads_handle({parser}, "
+                        f"{self.generate_value(op.args[0])}, {root_is_list});")
+            case "json.null":
+                return f"{self.generate_result(op.result)} = builtin::json_null_element();"
+            case "json.expect_list":
+                return f"(void) builtin::json_array({self.generate_value(op.args[0])});"
+            case "json.expect_dict":
+                return f"(void) builtin::json_object({self.generate_value(op.args[0])});"
+            case "json.as_str":
+                return f"{self.generate_result(op.result)} = builtin::json_as<std::string>({self.generate_value(op.args[0])});"
+            case "json.list_len":
+                return f"{self.generate_result(op.result)} = builtin::json_list_len({self.generate_value(op.args[0])});"
+            case "json.dict_len":
+                return f"{self.generate_result(op.result)} = builtin::json_dict_len({self.generate_value(op.args[0])});"
+            case "json.dict_contains":
+                return (f"{self.generate_result(op.result)} = builtin::json_dict_contains("
+                        f"{self.generate_value(op.args[0])}, {self.generate_value(op.args[1])});")
+            case "json.dict_find":
+                return (f"{self.generate_result(op.result)} = builtin::json_dict_lookup("
+                        f"{self.generate_value(op.args[0])}, {self.generate_value(op.args[1])});")
+            case "json.list_at" | "json.dict_get":
+                find, msg = (("json_list_at", "list index out of range") if op.name == "json.list_at"
+                             else ("json_dict_find", "key not found"))
+                return f"""
+    {self.generate_result(op.result)};
+    {{
+        simdjson::dom::element __hipy_el;
+        if (!builtin::{find}({self.generate_value(op.args[0])}, {self.generate_value(op.args[1])}, __hipy_el)) {{
+            {self._raise_or_fail(msg)}
+        }}
+        {self.generate_value(op.result)} = builtin::json_as<{self.generate_type(op.result.type)}>(__hipy_el);
+    }}
+    """
+            case "json.list_iter":
+                iter_var = f"v{self.generate_unique_id()}"
+                elem_t = self.generate_type(op.args[0].producer.func.args[2].type)
+                acc = self._loop_accumulator_call_arg(op)
+                return f"""
+    {self.generate_result(op.result)} = {self.generate_value(op.args[2])};
+    for (auto {iter_var}: builtin::json_array({self.generate_value(op.args[3])})){{
+        {self.generate_value(op.result)} = {self.generate_value(op.args[0])}({self.generate_value(op.args[1])},{acc}, builtin::json_as<{elem_t}>({iter_var}));
+    }}
+                """
+            case "json.dict_iter_keys" | "json.dict_iter_values" | "json.dict_iter_items":
+                elem_type = op.args[0].producer.func.args[2].type
+                match op.name:
+                    case "json.dict_iter_keys":
+                        elem = "std::string(__hipy_k)"
+                    case "json.dict_iter_values":
+                        elem = f"builtin::json_as<{self.generate_type(elem_type)}>(__hipy_v)"
+                    case _:
+                        elem = (f"std::make_tuple(std::string(__hipy_k), "
+                                f"builtin::json_as<{self.generate_type(elem_type.members[1][1])}>(__hipy_v))")
+                return f"""
+    {self.generate_result(op.result)} = {self.generate_value(op.args[2])};
+    builtin::json_dict_for_each({self.generate_value(op.args[3])}, [&](std::string_view __hipy_k, simdjson::dom::element __hipy_v) {{
+        (void) __hipy_k; (void) __hipy_v;
+        {self.generate_value(op.result)} = {self.generate_value(op.args[0])}({self.generate_value(op.args[1])},{self.generate_value(op.result)}, {elem});
+    }});
+                """
+            case "fallback.take":
+                return f"{self.generate_result(op.result)} = builtin::hipy_take_fallback();"
             case "json.loads_list_dict_str_str":
                 # Only the outer vector can be unboxed here -- see
                 # json_loads_list_dict_str_str_into's comment in
@@ -1432,6 +1553,13 @@ inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
                 return f"{self.generate_result(op.result)} =  builtin::string::at({self.generate_value(op.args[0])},{self.generate_value(op.args[1])});"
             case "scalar.string.length":
                 return f"{self.generate_result(op.result)} = {self.generate_value(op.args[0])}.size();"
+            case "scalar.string.char_length":
+                return f"{self.generate_result(op.result)} = builtin::string::char_length({self.generate_value(op.args[0])});"
+            case "scalar.string.require_ascii":
+                return f"builtin::string::require_ascii({self.generate_value(op.args[0])});"
+            case "scalar.string.require_ascii_prefix":
+                return (f"builtin::string::require_ascii_prefix({self.generate_value(op.args[0])}, "
+                        f"{self.generate_value(op.args[1])});")
             case "scalar.string.find":
                 return f"{self.generate_result(op.result)} =  builtin::string::find({self.generate_value(op.args[0])},{self.generate_value(op.args[1])},{self.generate_value(op.args[2])},{self.generate_value(op.args[3])});"
             case "scalar.string.rfind":
@@ -1672,6 +1800,15 @@ inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
                 return f"{self.generate_value(op.args[0])}->operator[]({self.maybe_move(op, op.args[1])}) = {self.maybe_move(op, op.args[2])};"
             case "null.set":
                 return "builtin::hipy_set_null();"
+            case "null.settle":
+                # a None that is used rather than returned: CPython takes over (Context._settle_none)
+                return "if (builtin::hipy_take_null()) { builtin::hipy_request_fallback(); }"
+            case "fallback.request":
+                return "builtin::hipy_request_fallback();"
+            case "null.take":
+                return f"{self.generate_result(op.result)} = builtin::hipy_take_null();"
+            case "null.clear":
+                return "builtin::hipy_clear_null();"
             case "dict.get":
                 elem = self.maybe_move_element(op, op.args[0], "__hipy_it->second", op.result.type)
                 return f"""
@@ -2590,6 +2727,7 @@ inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
         builtin::hipy_take_null) becomes a NULL output row.
         """
         func = self.module.func(self.fn_name)
+        fallback = self.module.udf_fallback
         if self.enable_python:
             raise NotImplementedError(
                 f"{self.fn_name}: DuckDB wrapper supports pure-C++ UDFs only (Python interop is required)")
@@ -2605,6 +2743,12 @@ inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
         lines.append(f"static void {self.fn_name}_duckdb(duckdb::DataChunk &args, duckdb::ExpressionState &, "
                      f"duckdb::Vector &result) {{")
         lines.append("    const duckdb::idx_t count = args.size();")
+        if fallback:
+            # The embedding program runs without the GIL (this thread may be any DuckDB worker):
+            # take it, and build the Python fallback, lazily at the first row of the chunk that
+            # needs it. py_udf is declared after gil, so it is destroyed first.
+            lines.append("    std::optional<py::gil_scoped_acquire> gil;")
+            lines.append("    std::optional<py::object> py_udf;")
         for i in range(n):
             lines.append(f"    duckdb::UnifiedVectorFormat in{i};")
             lines.append(f"    args.data[{i}].ToUnifiedFormat(count, in{i});")
@@ -2635,7 +2779,44 @@ inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
             else:
                 call_args.append(f"in{i}_data[idx{i}]")
         lines.append("        builtin::hipy_clear_null();")
-        lines.append(f"        auto res = {self.fn_name}({', '.join(call_args)});")
+        call = f"{self.fn_name}({', '.join(call_args)})"
+        if not fallback:
+            lines.append(f"        auto res = {call};")
+        else:
+            # A flag-protocol UDF (hipy/speculative.py's compile_typed; builtin_commons.h's
+            # "fallback requested" flag): if the compiled call asked for the fallback, whatever
+            # it returned -- or threw, while running on stand-in values -- is discarded, and
+            # the original Python UDF answers this row instead. `_hipy_make_fallback`
+            # (hipy/compiler.py) wraps it so that the result is None or of the declared type,
+            # converted the way DuckDB converts a native Python UDF's result.
+            ret_sql = re.search(r"LogicalTypeId::(\w+)", ret_logical).group(1)
+            py_args = ", ".join(f"py::cast({c})" for c in call_args)
+            lines.append("        builtin::hipy_clear_fallback();")
+            lines.append(f"        decltype({call}) res{{}};")
+            lines.append("        try {")
+            lines.append(f"            res = {call};")
+            lines.append("        } catch (...) {")
+            lines.append("            if (!builtin::hipy_fallback_pending()) throw;")
+            lines.append("        }")
+            lines.append("        if (builtin::hipy_take_fallback()) {")
+            lines.append("            builtin::hipy_clear_null();")
+            lines.append("            if (!gil) gil.emplace();")
+            lines.append("            if (!py_udf) {")
+            lines.append("                py::module_ main = py::module_::import(\"__main__\");")
+            lines.append(f"                py_udf.emplace(main.attr(\"_hipy_make_fallback\")(main.attr(\"{fallback}\"), \"{ret_sql}\"));")
+            lines.append("            }")
+            lines.append(f"            py::object py_res = (*py_udf)({py_args});")
+            lines.append("            if (py_res.is_none()) {")
+            lines.append("                out_validity.SetInvalid(row);")
+            lines.append("                continue;")
+            lines.append("            }")
+            if ret_phys == "duckdb::string_t":
+                lines.append("            std::string py_str = py_res.cast<std::string>();")
+                lines.append("            out_data[row] = duckdb::StringVector::AddString(result, py_str.data(), py_str.size());")
+            else:
+                lines.append(f"            out_data[row] = py_res.cast<{ret_phys}>();")
+            lines.append("            continue;")
+            lines.append("        }")
         lines.append("        if (builtin::hipy_take_null()) {")
         lines.append("            out_validity.SetInvalid(row);")
         lines.append("            continue;")
@@ -2660,6 +2841,8 @@ def generate_duckdb_bench(fn_name, module: ir.Module, release=True):
     backend = CPPBackend(fn_name, module, release)
     params = backend.run()
     params["duckdb_wrapper"] = backend.generate_duckdb_wrapper()
+    if module.udf_fallback:
+        params["py_enabled"] = "1"
     return env.get_template('duckdb_bench.cpp').render(**params)
 
 

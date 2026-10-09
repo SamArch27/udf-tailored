@@ -95,7 +95,8 @@ _BULK_CONTAINER_PRODUCE = {
     "set.intersect", "set.union",
 }
 
-_ITER_FAMILY = {"list.iter", "dict.iter_keys", "dict.iter_items", "scalar.string.iter"}
+_ITER_FAMILY = {"list.iter", "dict.iter_keys", "dict.iter_items", "scalar.string.iter",
+                "json.list_iter", "json.dict_iter_keys", "json.dict_iter_values", "json.dict_iter_items"}
 
 # builtin name -> set of argument indices at which a container-typed
 # value may appear safely (it is only read or mutated in place there).

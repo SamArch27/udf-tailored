@@ -277,6 +277,10 @@ class int(Value):
             left = other if reverse else self
             right = self if reverse else other
             # todo: other width?
+            if intrinsics.fallback_enabled():
+                # Python ints do not overflow: a result beyond 64 bits is a row for CPython
+                if op == "add" or op == "sub" or op == "mul":
+                    return intrinsics.call_builtin("scalar.int." + op + "_checked", int, [left, right])
             return intrinsics.call_builtin("scalar.int." + op, int, [left, right])
         else:
             intrinsics.not_implemented()
@@ -311,6 +315,10 @@ class int(Value):
     @hipy.compiled_function
     def __rmul__(self, other):
         return self._int_op("mul", other, reverse=True)
+
+    @hipy.compiled_function
+    def __neg__(self):
+        return 0 - self
 
     @hipy.compiled_function
     def __eq__(self, other):
@@ -498,6 +506,10 @@ class float(Value):
         return self._float_op("mul", other, reverse=True)
 
     @hipy.compiled_function
+    def __neg__(self):
+        return self * -1.0    # (not 0.0 - self: -(0.0) is -0.0)
+
+    @hipy.compiled_function
     def __truediv__(self, other):
         return self._float_op("div", other)
 
@@ -586,6 +598,59 @@ class _const_float(CValue, float):
         return float(ir.Constant(_context.block, self.cval, ir.f64).result)
 
 
+@hipy.compiled_function
+def _slice_bound_down(i, n):
+    """The same for a slice walked backwards (negative step): clamped to [-1, n - 1]."""
+    if i < 0:
+        i = i + n
+        if i < 0:
+            i = -1
+    if i >= n:
+        i = n - 1
+    return i
+
+
+@hipy.compiled_function
+def _slice_bound(i, n):
+    """Where a slice bound `i` falls in a sequence of length n: counted from the end if
+    negative, and clamped to [0, n] -- out-of-range slice bounds are not an error in Python,
+    `s[1:100]`, `s[-100:]` and `s[3:1]` are all fine."""
+    if i < 0:
+        i = i + n
+        if i < 0:
+            i = 0
+    if i > n:
+        i = n
+    return i
+
+
+@hipy.compiled_function
+def _stepped_slice(seq, item, n):
+    """seq[start:stop:step] as a list of its elements, for a sequence of length n: Python's
+    rules for a step of either sign (`s[::-1]`, `l[::2]`, `l[5:1:-2]`), ValueError for step 0."""
+    step = item.step
+    res = []
+    if step > 0:
+        i = _slice_bound(item.start if item.start is not None else 0, n)
+        stop = _slice_bound(item.stop if item.stop is not None else n, n)
+        while i < stop:
+            res.append(seq[i])
+            i = i + step
+    else:
+        if step == 0:
+            intrinsics.call_builtin("error.raise", None, [], attributes={"msg": "slice step cannot be zero"})
+        i = n - 1
+        if item.start is not None:
+            i = _slice_bound_down(item.start, n)
+        stop = -1
+        if item.stop is not None:
+            stop = _slice_bound_down(item.stop, n)
+        while i > stop:
+            res.append(seq[i])
+            i = i + step
+    return res
+
+
 @hipy.classdef
 class str(Value):
     __HIPY_MUTABLE__ = False
@@ -629,11 +694,31 @@ class str(Value):
     def __topython__(self):
         return intrinsics.call_builtin("scalar.string.to_python", object, [self])
 
+    # Text beyond ASCII (see builtin.h's "text beyond ASCII"): the operations below that count
+    # or address characters, map case or classify characters are compiled for ASCII only. In a
+    # UDF with a CPython fallback they first check that the text they depend on is ASCII and
+    # otherwise hand the row to CPython; without a fallback these two are no-ops.
+    @hipy.compiled_function
+    def _ascii_only(self):
+        if intrinsics.fallback_enabled():
+            intrinsics.call_builtin("scalar.string.require_ascii", None, [self])
+
+    @hipy.compiled_function
+    def _ascii_prefix(self, n):
+        if intrinsics.fallback_enabled():
+            intrinsics.call_builtin("scalar.string.require_ascii_prefix", None, [self, n])
+
+    @hipy.compiled_function
+    def _byte_length(self):
+        return intrinsics.call_builtin("scalar.string.length", int, [self])
+
     @hipy.compiled_function
     def strip(self):
+        self._ascii_only()
         return intrinsics.call_builtin("scalar.string.strip", str, [self])
     @hipy.compiled_function
     def rstrip(self):
+        self._ascii_only()
         return intrinsics.call_builtin("scalar.string.rstrip", str, [self])
     @hipy.compiled_function
     def __add__(self, other):
@@ -682,14 +767,17 @@ class str(Value):
 
     @hipy.compiled_function
     def lower(self):
+        self._ascii_only()
         return intrinsics.call_builtin("scalar.string.lower", str, [self])
 
     @hipy.compiled_function
     def upper(self):
+        self._ascii_only()
         return intrinsics.call_builtin("scalar.string.upper", str, [self])
 
     @hipy.compiled_function
     def find(self, sub, start=None, end=None):
+        self._ascii_only()
         if start is None:
             start = 0
         if end is None:
@@ -698,6 +786,7 @@ class str(Value):
 
     @hipy.compiled_function
     def rfind(self, sub, start=None, end=None):
+        self._ascii_only()
         if start is None:
             start = 0
         if end is None:
@@ -742,17 +831,19 @@ class str(Value):
             # runtime even though it's valid, ordinary Python indexing.
             if item < 0:
                 item = len(self) + item
+            self._ascii_prefix(item + 1)
             return intrinsics.call_builtin("scalar.string.at", str, [self, item])
         elif intrinsics.isa(item, slice):
             length = len(self)
-            start = item.start if item.start is not None else 0
-            stop = item.stop if item.stop is not None else length
-            start = start if start >= 0 else length + start
-            stop = stop if stop >= 0 else length + stop
+            start = _slice_bound(item.start if item.start is not None else 0, length)
+            stop = _slice_bound(item.stop if item.stop is not None else length, length)
+            if stop < start:
+                stop = start
             if item.step is None:
+                self._ascii_prefix(stop)
                 return intrinsics.call_builtin("scalar.string.substr", str, [self, start, stop])
             else:
-                return "".join([self[i] for i in range(start, stop, item.step)])
+                return "".join(_stepped_slice(self, item, length))
         else:
             intrinsics.not_implemented()
 
@@ -783,15 +874,21 @@ class str(Value):
 
     @hipy.compiled_function
     def __hipy__repr__(self):
-        return "'" + self + "'"
+        # (which characters outside ASCII Python escapes is a Unicode table: CPython's row)
+        self._ascii_only()
+        return intrinsics.call_builtin("scalar.string.repr", str, [self])
 
     @hipy.compiled_function
     def __len__(self):
+        if intrinsics.fallback_enabled():
+            # the number of characters; cheap, and exact for any text
+            return intrinsics.call_builtin("scalar.string.char_length", int, [self])
         return intrinsics.call_builtin("scalar.string.length", int, [self])
 
     @hipy.compiled_function
     def split(self, pattern=None, maxsplit=-1):
         if pattern is None:
+            self._ascii_only()
             return intrinsics.call_builtin("scalar.string.split_whitespace", intrinsics.create_type(list, str),
                                            [self, maxsplit])
         else:
@@ -813,6 +910,7 @@ class str(Value):
 
         @hipy.compiled_function
         def __iterate__(self, loopfn, x, iter_vals):
+            self._str_val._ascii_only()         # iterates bytes
             return intrinsics.call_builtin("scalar.string.iter", intrinsics.typeof(iter_vals),
                                            [loopfn, x, iter_vals, self._str_val])
 
@@ -848,7 +946,9 @@ class str(Value):
 
     @hipy.compiled_function
     def isdigit(self):
-        return ord('0') <= ord(self) <= ord('9')
+        # non-empty and all digits; only the ASCII digits are known here (Unicode has more)
+        self._ascii_only()
+        return intrinsics.call_builtin("scalar.string.isdigit", bool, [self])
 
     @hipy.compiled_function
     def startswith(self, prefix):
@@ -860,11 +960,8 @@ class str(Value):
 
     @hipy.compiled_function
     def isascii(self):
-        res = True
-        for c in self:
-            if ord(c) > 127:
-                res = False
-        return res
+        # (byte length == character count exactly when every character is ASCII)
+        return self._byte_length() == intrinsics.call_builtin("scalar.string.char_length", int, [self])
 
 
 @hipy.classdef
@@ -1022,10 +1119,12 @@ class list(Value):
                 item = len(self) + item
             return intrinsics.call_builtin("list.at", self._element_type, [self, item])
         elif intrinsics.isa(item, slice):
-            start = item.start if item.start is not None else 0
-            stop = item.stop if item.stop is not None else len(self)
-            step = item.step if item.step is not None else 1
-            return [self[i] for i in range(start, stop, step)]
+            n = len(self)
+            if item.step is None:
+                start = _slice_bound(item.start if item.start is not None else 0, n)
+                stop = _slice_bound(item.stop if item.stop is not None else n, n)
+                return [self[i] for i in range(start, stop)]
+            return _stepped_slice(self, item, n)
         else:
             intrinsics.not_implemented()
 
@@ -1290,6 +1389,15 @@ class dict(Value):
     @hipy.compiled_function
     def __hipy__repr__(self):
         return "{" + ", ".join([repr(k) + ": " + repr(self[k]) for k in self]) + "}"
+
+    @hipy.compiled_function
+    def _iterated_in_order(self):
+        # A Python dict is iterated in insertion order; the hash table behind this one is not
+        # (std::unordered_map). With more than one entry the order is CPython's to give.
+        if intrinsics.fallback_enabled():
+            if len(self) > 1:
+                intrinsics.call_builtin("fallback.request", None, [])
+
     @hipy.compiled_function
     def __len__(self):
         return intrinsics.call_builtin("dict.length", int, [self])
@@ -1349,6 +1457,7 @@ class dict(Value):
 
         @hipy.compiled_function
         def __iterate__(self, loopfn, x, iter_vals):
+            self._dict_val._iterated_in_order()
             return intrinsics.call_builtin("dict.iter_keys", intrinsics.typeof(iter_vals),
                                            [loopfn, x, iter_vals, self._dict_val])
 
@@ -1437,6 +1546,7 @@ class dict(Value):
 
             @hipy.compiled_function
             def __iterate__(self, loopfn, x, iter_vals):
+                self._dict_val._iterated_in_order()
                 return intrinsics.call_builtin("dict.iter_items", intrinsics.typeof(iter_vals),
                                                [loopfn, x, iter_vals, self._dict_val])
 
@@ -1528,6 +1638,12 @@ class set(Value):
                 # context.py's own generic __create__ dispatch uses) is
                 # what actually enters _fill_from_list's compiled/traced
                 # path.
+                return _context.perform_call(_context.wrap(HLCFunctionValue(set._fill_from_list)), [empty, value])
+            case other if hasattr(other, "_element_type") and hasattr(other, "__iter__"):
+                # anything else that iterates over elements of one known type (a typed JSON
+                # list handle, see hipy/lib/json.py): same per-element fill
+                empty = _context.wrap(
+                    _context.call_builtin("set.create", set.SetType(other._element_type), [], side_effects=False))
                 return _context.perform_call(_context.wrap(HLCFunctionValue(set._fill_from_list)), [empty, value])
             case _:
                 raise NotImplementedError()
@@ -2162,6 +2278,14 @@ def ord(c):
         return _const_ord(c)
     elif intrinsics.isa(c, str):
         return intrinsics.call_builtin("scalar.string.ord", int, [c])
+    else:
+        intrinsics.not_implemented()
+
+
+@hipy.compiled_function
+def chr(i):
+    if intrinsics.isa(i, int):
+        return intrinsics.call_builtin("scalar.string.chr", str, [i])
     else:
         intrinsics.not_implemented()
 

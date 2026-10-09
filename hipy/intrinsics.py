@@ -1,6 +1,7 @@
 import hipy
 import hipy.ir as ir
 from hipy import binding
+from hipy.value import isinstance_static
 from hipy.value import ValueHolder, HLCClassValue, CValue, VoidValue, TypeValue, RawValue, MaterializedFunction, \
     LambdaValue, Value, Type, MaterializedConstantValue, HLCFunctionValue
 
@@ -91,7 +92,7 @@ def try_narrow(value,type, _context):
 def isa(value, cls, _context):
     match value, cls:
         case ValueHolder(value=v), ValueHolder(value=HLCClassValue(cls=cls)):
-            return _context.constant(isinstance(v, cls), 0)
+            return _context.constant(isinstance_static(_context, value, cls), 0)
         case ValueHolder(value=v), ValueHolder(value=TypeValue(type=type)):
             #if v.__hipy_get_type__() != type:
             #    print("not the same:", v.__hipy_get_type__(), type)
@@ -326,3 +327,29 @@ def call_indirect(fn, args,res_type,_context):
 @hipy.raw
 def as_abstract(value, _context):
     return value.as_abstract(_context)
+
+
+@hipy.compiled_function
+def take_fallback():
+    """True iff compiled code requested the CPython fallback since the last call (clears the
+    request; see builtin_commons.h's "fallback requested" flag). The DuckDB wrapper does this
+    itself after every call; this is for tests, to see what the wrapper would see."""
+    return call_builtin("fallback.take", bool, [])
+
+
+@hipy.compiled_function
+def take_null():
+    """True iff a None was substituted by a default value (the null flag, which the DuckDB wrapper
+    turns into SQL NULL) since the last call (clears it). For tests."""
+    return call_builtin("null.take", bool, [])
+
+
+@hipy.raw
+def fallback_enabled(_context):
+    """Compile-time constant: is this code being compiled into a function that follows the flag
+    protocol, i.e. whose caller can fall back to CPython (hipy.speculative.compile_typed;
+    builtin_commons.h's "fallback requested" flag)?
+    Library code uses it to add a guard where its compiled form is only right for some inputs
+    (see str's ASCII-only operations in hipy/lib/builtins.py): with a fallback the other inputs
+    are handed to CPython, without one nothing changes."""
+    return _context.constant(_context.flag_protocol_depth > 0)

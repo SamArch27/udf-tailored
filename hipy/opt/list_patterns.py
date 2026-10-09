@@ -61,7 +61,10 @@ from hipy.opt.pattern_rewriter import PatternRewriter, RewritePattern
 # argument shape (range.iter carries start/stop/step as extra trailing
 # args; while.iter has no source/element at all), so "source" isn't a
 # single list-like value the same way for them.
-_ITER_FAMILY = {"list.iter", "dict.iter_keys", "dict.iter_items", "scalar.string.iter"}
+# The json.* members iterate a typed JSON handle (hipy/lib/json.py): same call shape, and the
+# backend derives the element conversion from the loop function's element parameter.
+_ITER_FAMILY = {"list.iter", "dict.iter_keys", "dict.iter_items", "scalar.string.iter",
+                "json.list_iter", "json.dict_iter_keys", "json.dict_iter_values", "json.dict_iter_items"}
 
 _fused_cntr = 0
 

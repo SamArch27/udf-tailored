@@ -308,6 +308,8 @@ def stage_expr(expr, context: StageContext):
                                        "cls": stage_expr(cls_expr, context)},
                                       lineno, col_offset, context)
         case ast.Call(func=func, args=args, keywords=keywords, lineno=lineno, col_offset=col_offset):
+            is_tail_call = getattr(expr, "_hipy_tail", False)    # (`expr` is reused by the loop below)
+            is_only_tested = getattr(expr, "_hipy_truthy", False)
 
             # print("keywords", keywords)
             staged_args_ = []
@@ -329,17 +331,22 @@ def stage_expr(expr, context: StageContext):
                         staged_args_.append(stage_expr(expr, context))
             staged_args = ast.List(elts=staged_args_, ctx=ast.Load(), lineno=lineno, col_offset=col_offset)
 
-            return stage_context_call("perform_call",
-                                      {
-                                          "fn": stage_expr(func, context),
-                                          "args": staged_args,
-                                          "kwargs": ast.Dict(
-                                              keys=[ast.Constant(value=k.arg, lineno=lineno, col_offset=col_offset) for
-                                                    k in
-                                                    keywords], values=[stage_expr(k.value, context) for k in keywords],
-                                              lineno=lineno, col_offset=col_offset)
-                                      }, lineno,
-                                      col_offset, context)
+            call_kwargs = {
+                "fn": stage_expr(func, context),
+                "args": staged_args,
+                "kwargs": ast.Dict(
+                    keys=[ast.Constant(value=k.arg, lineno=lineno, col_offset=col_offset) for
+                          k in
+                          keywords], values=[stage_expr(k.value, context) for k in keywords],
+                    lineno=lineno, col_offset=col_offset)
+            }
+            if is_tail_call:
+                # `return f(...)`: what f returns is returned as is (see Context._settle_none)
+                call_kwargs["_tail"] = ast.Constant(value=True, lineno=lineno, col_offset=col_offset)
+            elif is_only_tested:
+                # `if f(...):`, `f(...) or x`: only whether the result is true matters
+                call_kwargs["_truthy"] = ast.Constant(value=True, lineno=lineno, col_offset=col_offset)
+            return stage_context_call("perform_call", call_kwargs, lineno, col_offset, context)
         case ast.BinOp(left=left, op=op, right=right, lineno=lineno, col_offset=col_offset):
             left_method, right_method = get_binop_methods(op)
 
@@ -353,23 +360,36 @@ def stage_expr(expr, context: StageContext):
                                                                        col_offset=col_offset)
                                       }, lineno, col_offset, context)
         case ast.BoolOp(op=op, values=[l, r], lineno=lineno, col_offset=col_offset):
-            match op:
-                case ast.And():
-                    return stage_context_call("bool_and", {
-                        "left": stage_expr(l, context),
-                        "right": stage_expr(r, context)
-                    }, lineno, col_offset, context)
-                case ast.Or():
-                    return stage_context_call("bool_or", {
-                        "left": stage_expr(l, context),
-                        "right": stage_expr(r, context)
-                    }, lineno, col_offset, context)
-                case _:
-                    raise NotImplementedError()
+            if not isinstance(op, (ast.And, ast.Or)):
+                raise NotImplementedError()
+            # The right operand is staged as a function: Context.bool_op decides whether to
+            # evaluate it right away (plain compiles) or only when Python would (code compiled
+            # with a Python fallback, where `a and b` / `a or b` must be exactly Python's).
+            only_tested = getattr(expr, "_hipy_bool_ctx", False)
+            analyzer = VariableAnalyzer()
+            analyzer.visit(r)
+            required_variables = list(analyzer.read_variables.intersection(context.available_variables))
+            tmp_variable = get_tmp_name()
+            right_fn = stage_tmp_function([ast.Assign(
+                targets=[ast.Name(id=tmp_variable, lineno=lineno, col_offset=col_offset, ctx=ast.Store())], value=r,
+                lineno=lineno, col_offset=col_offset)], required_variables, [tmp_variable], context, lineno,
+                col_offset)
+            return stage_context_call("bool_op", {
+                "is_and": ast.Constant(value=isinstance(op, ast.And), lineno=lineno, col_offset=col_offset),
+                "left": stage_expr(l, context),
+                "rightfn": right_fn,
+                "inputs": ast.List(
+                    elts=[ast.Name(id=var, ctx=ast.Load(), lineno=lineno, col_offset=col_offset) for var in
+                          required_variables],
+                    ctx=ast.Load(), lineno=lineno, col_offset=col_offset),
+                "only_tested": ast.Constant(value=only_tested, lineno=lineno, col_offset=col_offset),
+            }, lineno, col_offset, context)
         case ast.BoolOp(op=op, values=values, lineno=lineno, col_offset=col_offset):
+            only_tested = getattr(expr, "_hipy_bool_ctx", False)
             val = values[0]
             for v in values[1:]:
                 val = ast.BoolOp(op=op, values=[val, v], lineno=lineno, col_offset=col_offset)
+                val._hipy_bool_ctx = only_tested
             return stage_expr(val, context)
 
         case ast.Compare(left=left, ops=[ast.Is()], comparators=[right], lineno=lineno, col_offset=col_offset):
@@ -740,6 +760,58 @@ def createTarget(target):
             raise NotImplementedError()
 
 
+class _MarkTestedValues(ast.NodeVisitor):
+    """Marks the expressions of which only the truth value is used: the condition of an
+    if / while / conditional expression / comprehension filter / assert, the operand of `not`,
+    and the operands of an `and` / `or` in such a place. For those, a BoolOp may produce a plain
+    bool (`_hipy_bool_ctx`), and a call may return a None that is never looked at beyond being
+    false (`_hipy_truthy`, see Context._settle_none). The same holds for every operand but the
+    last of an `or` anywhere: `f() or x` uses what f returned only if it is true."""
+
+    def _tested(self, node):
+        if isinstance(node, ast.BoolOp):
+            node._hipy_bool_ctx = True
+            for v in node.values:
+                self._tested(v)
+        elif isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+            self._tested(node.operand)
+        elif isinstance(node, ast.Call):
+            node._hipy_truthy = True
+
+    def visit_If(self, node):
+        self._tested(node.test)
+        self.generic_visit(node)
+
+    visit_While = visit_If
+    visit_IfExp = visit_If
+    visit_Assert = visit_If
+
+    def visit_UnaryOp(self, node):
+        if isinstance(node.op, ast.Not):
+            self._tested(node.operand)
+        self.generic_visit(node)
+
+    def visit_comprehension(self, node):
+        for cond in node.ifs:
+            self._tested(cond)
+        self.generic_visit(node)
+
+    def visit_BoolOp(self, node):
+        if isinstance(node.op, ast.Or):
+            for v in node.values[:-1]:
+                if isinstance(v, ast.Call):
+                    v._hipy_truthy = True
+        self.generic_visit(node)
+
+
+def _mark_tail_call(value):
+    # The call in `return f(...)`: its result leaves the function untouched. Context.perform_call
+    # needs to know (see Context._settle_none); rewrite_loop_return marks the same call when it
+    # turns the return into an assignment.
+    if isinstance(value, ast.Call):
+        value._hipy_tail = True
+
+
 def stage_stmt(stmt, context: StageContext):
     global lambda_fn_counter
     match stmt:
@@ -751,13 +823,13 @@ def stage_stmt(stmt, context: StageContext):
             createTarget(target).assign(stage_expr(value, context), context)
         case ast.AugAssign(target=target, op=op, value=value, lineno=lineno, col_offset=col_offset):
 
-            createTarget(target).augassign(lambda x: stage_context_call("perform_call", {
-                "fn": stage_context_call("get_attr", {
-                    "val": x,
-                    "attr": ast.Constant(value=get_aug_method(op), lineno=lineno, col_offset=col_offset),
-                }, lineno, col_offset, context),
-                "args": ast.List(elts=[stage_expr(value, context)], ctx=ast.Load(), lineno=lineno,
-                                 col_offset=col_offset),
+            left_method, right_method = get_binop_methods(op)
+            createTarget(target).augassign(lambda x: stage_context_call("perform_augop", {
+                "left": x,
+                "right": stage_expr(value, context),
+                "aug_method": ast.Constant(value=get_aug_method(op), lineno=lineno, col_offset=col_offset),
+                "left_method": ast.Constant(value=left_method, lineno=lineno, col_offset=col_offset),
+                "right_method": ast.Constant(value=right_method, lineno=lineno, col_offset=col_offset),
             }, lineno, col_offset, context), context)
 
         case ast.If(test=test, body=body, orelse=orelse, lineno=lineno, col_offset=col_offset):
@@ -810,6 +882,7 @@ def stage_stmt(stmt, context: StageContext):
                         lineno=lineno, col_offset=col_offset)
             )
         case ast.Return(value=value, lineno=lineno, col_offset=col_offset):
+            _mark_tail_call(value)
             if context.nested:
                 if value is None:
                     value = ast.Constant(value=None, lineno=lineno, col_offset=col_offset)
@@ -1121,23 +1194,116 @@ def _stmt_always_returns(stmt):
             return False
 
 
-def rewrite_if_return(body):
-    res_body = []
-    for i, stmt in enumerate(body):
+def _contains_return(stmts):
+    """Is there a `return` anywhere in these statements that belongs to this function -- nested
+    through if / try / with, but not inside a nested def or lambda (their own function). Loops
+    are not looked into either: rewrite_loop_return has already moved their returns out."""
+    for stmt in stmts:
         match stmt:
-            case ast.If(test=test, body=ifBody, orelse=[], lineno=lineno, col_offset=col_offset):
-                if _block_always_returns(ifBody):
-                    remainder = body[i + 1:]
-                    if len(remainder) == 0 or not isinstance(remainder[-1], ast.Return):
-                        remainder.append(ast.Return(value=None, lineno=lineno, col_offset=col_offset))
-                    res_body.append(
-                        ast.If(test=test, body=ifBody, orelse=remainder, lineno=lineno, col_offset=col_offset))
-                    break
-                else:
-                    res_body.append(stmt)
-            case _:
-                res_body.append(stmt)
-    return res_body
+            case ast.Return():
+                return True
+            case ast.If(body=body, orelse=orelse):
+                if _contains_return(body) or _contains_return(orelse):
+                    return True
+            case ast.Try(body=body, handlers=handlers, orelse=orelse, finalbody=finalbody):
+                if _contains_return(body) or _contains_return(orelse) or _contains_return(finalbody) \
+                        or any(_contains_return(h.body) for h in handlers):
+                    return True
+            case ast.With(body=body):
+                if _contains_return(body):
+                    return True
+    return False
+
+
+def _surely_returns(stmts):
+    """Does every path through these statements end in a return (or raise)? Unlike
+    _block_always_returns above, an `if` without an else does not count."""
+    if not stmts:
+        return False
+    match stmts[-1]:
+        case ast.Return() | ast.Raise():
+            return True
+        case ast.If(body=body, orelse=orelse):
+            return _surely_returns(body) and _surely_returns(orelse)
+        case ast.Try(body=body, handlers=[ast.ExceptHandler(body=except_body)], orelse=[], finalbody=[]):
+            return _surely_returns(body) and _surely_returns(except_body)
+        case ast.With(body=body):
+            return _surely_returns(body)
+    return False
+
+
+def _return_none(lineno, col_offset):
+    return ast.Return(value=None, lineno=lineno, col_offset=col_offset)
+
+
+def rewrite_if_return(body):
+    """Makes every `return` the last thing on its path, by moving what follows an `if` into it.
+
+    The tracer cannot leave a function from the middle of a block: Context._if needs either
+    both branches of an if to return or neither. So wherever an if (or one of the ifs nested in
+    its branches) returns on some path, the statements after it are appended to every branch
+    that can still fall through -- a copy for each such place -- and what was
+
+        if a:                       becomes         if a:
+            if b:                                       if b:
+                return X                                    return X
+            c()                                         else:
+        d()                                                 c()
+        return Y                                            d()
+                                                            return Y
+                                                    else:
+                                                        d()
+                                                        return Y
+
+    The same statements, executed under the same conditions; only their position changed. The
+    common guard clause (`if c: return X` followed by the rest of the function) is the simplest
+    instance. Falling off the end of the function returns None, as in Python.
+
+    A try/except is a different matter: code moved into it would run under its handler. So a
+    try that returns on some path and can also continue past itself is only accepted when
+    nothing follows it (then continuing means returning None); otherwise it is refused here,
+    at compile time, rather than compiled into something that returns too early.
+    """
+    return _close_returns(body, None)
+
+
+def _close_returns(stmts, tail):
+    """`tail`: what runs after `stmts` (already closed, ends in a return) when this block was
+    entered because an enclosing if returns somewhere; None for a block nothing was moved
+    into -- its fall-through is left alone unless one of its own statements returns."""
+    for i, stmt in enumerate(stmts):
+        match stmt:
+            case ast.If(test=test, body=if_body, orelse=orelse, lineno=lineno, col_offset=col_offset) \
+                    if _contains_return(if_body) or _contains_return(orelse):
+                rest = _close_returns(stmts[i + 1:], tail)
+                if not _surely_returns(rest):
+                    rest = rest + [_return_none(lineno, col_offset)]
+                return stmts[:i] + [ast.If(test=test, body=_close_returns(if_body, rest),
+                                           orelse=_close_returns(orelse, rest),
+                                           lineno=lineno, col_offset=col_offset)]
+            case ast.Try(body=try_body, handlers=[ast.ExceptHandler(body=except_body) as handler], orelse=[],
+                         finalbody=[], lineno=lineno, col_offset=col_offset) \
+                    if _contains_return(try_body) or _contains_return(except_body):
+                both_return = _surely_returns(try_body) and _surely_returns(except_body)
+                # (nothing after the try, here or in an enclosing block: continuing past it
+                # means falling off the end of the function, i.e. `return None`)
+                last_statement = i == len(stmts) - 1 and tail is None
+                if not both_return and not last_statement:
+                    if _contains_return(try_body) and _contains_return(except_body):
+                        raise NotImplementedError(
+                            "a try/except that returns on some paths and continues past itself on others, "
+                            "followed by more code: return from every path of both the try and the except "
+                            "body, or move the code that follows into them")
+                    continue    # one side never returns: Context._try reports it ("early return in only one branch")
+                end = [_return_none(lineno, col_offset)]
+                new_handler = ast.ExceptHandler(type=handler.type, name=handler.name,
+                                                body=_close_returns(except_body, end),
+                                                lineno=handler.lineno, col_offset=handler.col_offset)
+                return stmts[:i] + [ast.Try(body=_close_returns(try_body, end), handlers=[new_handler], orelse=[],
+                                            finalbody=[], lineno=lineno, col_offset=col_offset)]
+    if tail is None or _surely_returns(stmts):
+        return stmts
+    return stmts + copy.deepcopy(tail)
 
 
 def flatten(l):
@@ -1389,6 +1555,7 @@ def rewrite_loop_return(body):
                                                                             col_offset=col_offset)
             if isinstance(value, ast.Name):
                 self.name_candidates.append(value.id)
+            _mark_tail_call(value)
             return [
                 ast.Assign(
                     targets=[ast.Name(id=self.val_name, ctx=ast.Store(), lineno=lineno, col_offset=col_offset)],
@@ -1401,7 +1568,11 @@ def rewrite_loop_return(body):
             ]
 
     def handle_loop(node):
-        stored_names = _collect_stored_names(node.body)
+        # (the loop's own target is assigned by the loop: `for x in xs: return x` must not use
+        # `x` before the loop either)
+        stored_names = _collect_stored_names(node.body) | {
+            n.id for n in ast.walk(node.target) if isinstance(n, ast.Name)} if isinstance(node, ast.For) \
+            else _collect_stored_names(node.body)
         rewriter = RewriteReturnInLoop()
         new_body = []
         for stmt in node.body:
@@ -1420,7 +1591,7 @@ def rewrite_loop_return(body):
         safe_candidates = [n for n in rewriter.name_candidates if n not in stored_names]
         init_value = (ast.Name(id=safe_candidates[0], ctx=ast.Load(), lineno=lineno, col_offset=col_offset)
                       if safe_candidates
-                      else ast.Constant(value=None, lineno=lineno, col_offset=col_offset))
+                      else ast.Constant(value=Ellipsis, lineno=lineno, col_offset=col_offset))   # an unobserved None, see VoidValue.__merge__
         return [
             ast.Assign(
                 targets=[ast.Name(id=rewriter.flag_name, ctx=ast.Store(), lineno=lineno, col_offset=col_offset)],
@@ -1461,6 +1632,7 @@ def stage_function(func, globals, nested=False, outer_context=None):
     match func:
         case ast.FunctionDef(name=name, args=args, body=body, decorator_list=decorators, returns=returns, lineno=lineno,
                              col_offset=col_offset):
+            _MarkTestedValues().visit(func)
             body = rewrite_func(body)
             res_body = []
             current_functions = (outer_context.current_functions | {name}) if outer_context is not None else {name}
@@ -1581,6 +1753,7 @@ def compile_function(hlc_function, arg_types, kw_types, module, fallback, debug,
         module.block.ops.clear()
         fn = ir.Function(module, mangled_func_name, [t.ir_type() for t in arg_types], ir.void)
         ctxt = Context(module, fn.body, decisions=problematic, invalid_action_id=invalid_action_id, debug=debug, base_module=base_module)
+        ctxt.flag_protocol_depth = 1 if getattr(hlc_function, "python_fallback", None) is not None else 0
         with ctxt.handle_action("args"):
             args = [ctxt.wrap(t.construct(v, ctxt)) for t, v in zip(arg_types, fn.args)]
         if not fallback:
@@ -1650,6 +1823,79 @@ def compile_function(hlc_function, arg_types, kw_types, module, fallback, debug,
             invalid_action_id -= 1
 
 
+# Python side of the DuckDB wrapper's fallback (cppbackend's generate_duckdb_wrapper):
+# _hipy_make_fallback(fn, ret) returns a callable that runs the original UDF and hands back
+# None (SQL NULL) or a value of the declared SQL type `ret`.
+#
+# A UDF is free to return something of another type -- q14's `item.get(key)` gives whatever
+# the JSON holds. What that becomes in SQL is not CPython's business but DuckDB's: its Python
+# UDF machinery turns 5 into '5', refuses True for VARCHAR, renders a list its own way, ...
+# Rather than imitate that, such a result is handed to exactly that machinery (a private
+# in-process DuckDB with a Python UDF that returns the value), so the row gets what a native
+# DuckDB Python UDF would have produced -- or fails the same way. That path is slow, and only
+# taken for results of the wrong type.
+_FALLBACK_HELPER = '''def _hipy_make_fallback(fn, ret):
+    exact = {"VARCHAR": str, "BIGINT": int, "DOUBLE": float, "BOOLEAN": bool}.get(ret)
+    state = []
+
+    def convert(v):
+        if not state:
+            # The host program has its own DuckDB loaded; RTLD_DEEPBIND keeps this module's
+            # copy from resolving its symbols against that one (two versions must not mix).
+            import os, sys
+            flags = sys.getdlopenflags()
+            sys.setdlopenflags(flags | getattr(os, "RTLD_DEEPBIND", 0))
+            try:
+                import duckdb
+            finally:
+                sys.setdlopenflags(flags)
+            con = duckdb.connect()
+            slot = [None]
+            con.create_function("_hipy_result", lambda: slot[0], [], ret, null_handling="special", side_effects=True)
+            state.extend((con, slot))
+        con, slot = state
+        slot[0] = v
+        return con.execute("select _hipy_result()").fetchone()[0]
+
+    def call(*args):
+        v = fn(*args)
+        if v is None:
+            return None
+        if type(v) is exact:
+            if exact is int:
+                if -9223372036854775808 <= v <= 9223372036854775807:
+                    return v
+            elif exact is float:
+                if v == v and abs(v) != float("inf"):
+                    return v
+            else:
+                return v
+        return convert(v)
+
+    return call'''
+
+
+def _register_udf_fallback(fn, module):
+    """If `fn` follows the flag protocol (hipy.speculative.compile_typed sets `python_fallback`
+    to the original UDF), make that function, the modules it uses and the result-conversion
+    helper above available to the embedding program (the same py_functions/imports mechanism
+    the Python bridge uses), and record its name for the DuckDB wrapper."""
+    pyfunc = getattr(fn, "python_fallback", None)
+    if pyfunc is None:
+        return
+    import re
+    import types
+    tree = ast.parse(textwrap.dedent(inspect.getsource(pyfunc)))
+    tree.body[0].decorator_list = []
+    src = ast.unparse(tree)
+    module.py_functions[pyfunc.__name__] = src
+    module.py_functions["_hipy_make_fallback"] = _FALLBACK_HELPER
+    for name, val in pyfunc.__globals__.items():
+        if isinstance(val, types.ModuleType) and re.search(rf"\b{re.escape(name)}\.", src):
+            module.imports[name] = val.__name__
+    module.udf_fallback = pyfunc.__name__
+
+
 def compile(fn, arg_types=None, fallback=False, debug=True, optimize=True):
     if arg_types is None:
         arg_types = []
@@ -1657,6 +1903,7 @@ def compile(fn, arg_types=None, fallback=False, debug=True, optimize=True):
         case HLCFunction():
             module = ir.Module()
             compile_function(fn, arg_types, {}, module, fallback, debug, optimize=optimize)
+            _register_udf_fallback(fn, module)
 
             return module
         case _:

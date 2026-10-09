@@ -182,16 +182,15 @@ def fn_if_return_one_branch():
     print("native?",intrinsics.isa(t_res, bool))
     print("native?",intrinsics.isa(f_res, bool))
 def test_if_return_one_branch():
-    with pytest.raises(NotImplementedError) as e:
-        hipy.compiler.compile(fn_if_return_one_branch)
-    assert "early return in only one branch" in e.value.args[0]
-
+    # (Used to be refused -- "early return in only one branch" -- and only ran through the Python
+    # fallback. The stager now moves what follows the if into the branch that falls through,
+    # see compiler.rewrite_if_return, so this is ordinary native code.)
     check_prints(fn_if_return_one_branch, """
 True
 False
-native? False
-native? False
-    """,fallback=True)
+native? True
+native? True
+    """)
 
 @hipy.compiled_function
 def fn_if_return_one_branch2_(b):
