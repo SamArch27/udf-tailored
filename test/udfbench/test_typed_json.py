@@ -11,7 +11,6 @@
 # The exhaustive comparison against CPython is the differential harness (test/differential),
 # which fuzzes the same UDFs through DuckDB; see test_differential.py.
 # ---------------------------------------------------------------------
-import itertools
 import json
 
 import pytest
@@ -22,73 +21,10 @@ import hipy.interpreter
 import hipy.lib.builtins
 import hipy.cppbackend as cppbackend
 import hipy.intrinsics as intrinsics
-from hipy.function import HLCFunction
-from hipy.speculative import compile_typed, _exec_generated
+from hipy.speculative import compile_typed
 from hipy.test_utils import not_constant
 
-FALLBACK = "<fallback>"
-_ids = itertools.count()
-
-
-def _observe(udf, shape, cases):
-    """Compiles `udf` for `shape`, calls it on every argument tuple in `cases` from a compiled
-    program, and returns one line per case: "<fallback>", "<null>", "<raised>" or the value."""
-    typed = compile_typed(udf, shape)
-    uid = next(_ids)
-    n = len(cases[0])
-    params = ", ".join(f"a{i}" for i in range(n))
-    lines = [
-        f"def __show{uid}({params}):",
-        f"    try:",
-        f"        r = str(__typed({params}))",
-        f"    except:",
-        f"        r = '<raised>'",
-        f"    fallback = take_fallback()",
-        f"    null = take_null()",
-        f"    if fallback:",
-        f"        return {FALLBACK!r}",
-        f"    if null:",
-        f"        return '<null>'",
-        f"    return r",
-        f"",
-        f"def __entry{uid}():",
-    ]
-    for args in cases:
-        lines.append(f"    print(__show{uid}({', '.join(f'not_constant({a!r})' for a in args)}))")
-    g = {"__typed": typed, "take_fallback": intrinsics.take_fallback, "take_null": intrinsics.take_null,
-         "not_constant": not_constant}
-    _exec_generated("\n".join(lines) + "\n", f"<typed-json-test:{uid}>", g)
-    g[f"__show{uid}"] = HLCFunction(g[f"__show{uid}"])
-    entry = HLCFunction(g[f"__entry{uid}"])
-    module = hipy.compiler.compile(entry, fallback=False, debug=False)
-    out, err, rc = cppbackend.run(entry.get_name(), module)
-    assert rc == 0 and not err, (rc, err, out)
-    return out.split("\n")[:len(cases)]
-
-
-def _expected(udf, cases, falls_back):
-    """What the wrapper must see: the fallback for the cases flagged in `falls_back`, else what
-    CPython computes."""
-    lines = []
-    for args, fb in zip(cases, falls_back):
-        if fb:
-            lines.append(FALLBACK)
-            continue
-        try:
-            r = udf(*args)
-        except Exception:
-            lines.append("<raised>")
-            continue
-        lines.append("<null>" if r is None else str(r))
-    return lines
-
-
-def _check(udf, shape, table):
-    """table: [(args tuple, falls back?)]"""
-    cases = [args for args, _ in table]
-    got = _observe(udf, shape, cases)
-    want = _expected(udf, cases, [fb for _, fb in table])
-    assert got == want, "\n".join(f"{c!r}: got {g!r}, want {w!r}" for c, g, w in zip(cases, got, want) if g != w)
+from hipy.test_utils import FALLBACK, check_typed as _check, observe_typed as _observe
 
 
 # ---------------------------------------------------------------------

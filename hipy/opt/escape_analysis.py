@@ -388,26 +388,6 @@ def _apply_unboxing(value: ir.SSAValue, idx: _ModuleIndex, seen: Set[ir.SSAValue
     returned True for -- it does not re-verify anything itself."""
     seen = seen | {value}
     _mark_unboxed(value)
-    if isinstance(value.producer, ir.RecordGet):
-        # Mirror image of the ordinary case, which only ever mutates
-        # type occurrences *downstream* of `value`: a
-        # json.parse_dispatch field (see _is_container_producer's own
-        # RecordGet case) instead needs its *source* record's own
-        # declared member type marked too -- `value.type` (just mutated
-        # above) is this specific RecordGet's own, separately
-        # constructed type instance (per _mark_unboxed's docstring),
-        # never the same object as the member type
-        # hipy/cppbackend/__init__.py's "json.parse_dispatch" codegen
-        # case reads off `op.result.type.members` to decide each
-        # field's declaration -- so that one needs mutating
-        # independently, exactly like every other multi-instance type
-        # occurrence in this module.
-        get_op = value.producer
-        record_producer = get_op.record.producer
-        if isinstance(record_producer, ir.CallBuiltin) and record_producer.name == "json.parse_dispatch":
-            for m, t in record_producer.result.type.members:
-                if m == get_op.member:
-                    t.boxed = False
     for op in idx.uses_by_value.get(value, []):
         if isinstance(op, ir.MakeRecord):
             # _is_safe already proved this call succeeds (returns
@@ -489,27 +469,6 @@ def _is_container_producer(op) -> bool:
         # is pure overhead when (as _is_safe verifies) nothing ever holds
         # a second, independent reference to it.
         return isinstance(op.v, (set, frozenset, dict))
-    if isinstance(op, ir.RecordGet) and _is_container_type(op.result.type):
-        # A container-typed field read straight out of a
-        # "json.parse_dispatch" result -- see hipy/cppbackend/
-        # __init__.py's own codegen case for that builtin. Unlike every
-        # other candidate here, this value isn't produced by its own
-        # *.create/bulk-produce CallBuiltin at all: json.parse_dispatch
-        # builds its whole result tuple (idx + one field per candidate
-        # shape) from a single simdjson DOM parse, entirely inside
-        # one already-atomic codegen block, and this RecordGet just
-        # extracts one of those fields back out -- but the soundness
-        # condition below only cares how a value is *used* afterward,
-        # never how it was produced, so that's not actually a
-        # different case as far as _is_safe is concerned. Exactly one
-        # such RecordGet is ever emitted per field, unconditionally, at
-        # the point hipy.internal_values._named_tuple.NamedTupleType's
-        # own `construct` unpacks the whole tuple (see its docstring) --
-        # never re-emitted per later Python-level attribute read -- so
-        # there's no risk of two independent RecordGets for the same
-        # field disagreeing about whether it's safe.
-        producer = op.record.producer
-        return isinstance(producer, ir.CallBuiltin) and producer.name == "json.parse_dispatch"
     if not isinstance(op, ir.CallBuiltin) or not _is_container_type(op.result.type):
         return False
     if op.name in _CONTAINER_CREATE:

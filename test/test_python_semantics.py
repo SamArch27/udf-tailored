@@ -300,3 +300,33 @@ def fn_augmented_assignment():
 
 def test_augmented_assignment():
     _same_as_python(fn_augmented_assignment)
+
+
+# After `break`, the loop variable keeps the element the loop stopped at; a loop that returns
+# from its body stops there.
+@hipy.compiled_function
+def stop_at(xs: str, stop: str) -> str:
+    x = "none"
+    for x in xs.split(","):
+        if x == stop:
+            break
+    return x
+
+
+@hipy.compiled_function
+def first_long(xs: str) -> str:
+    for x in xs.split(","):
+        if len(x) > 2:
+            return x
+    return "-"
+
+
+@hipy.compiled_function
+def fn_break_and_return_in_loop():
+    print(stop_at(not_constant("a,b,c"), not_constant("b")), stop_at(not_constant("a,b,c"), not_constant("z")),
+          stop_at(not_constant(""), not_constant("z")))
+    print(first_long(not_constant("ab,abc,abcd")), first_long(not_constant("a,b")))
+
+
+def test_break_and_return_in_loop():
+    _same_as_python(fn_break_and_return_in_loop)

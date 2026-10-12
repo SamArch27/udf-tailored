@@ -930,15 +930,30 @@ def stage_stmt(stmt, context: StageContext):
             body_analyzer = VariableAnalyzer()
             for body_stmt in body:
                 body_analyzer.visit(body_stmt)
-            changed_variables = body_analyzer.written_variables.intersection(available_variables)
+            # (the loop variable too: after the loop it holds the last element bound, or the one
+            # the loop stopped at, as in Python)
+            target_names = {n.id for n in ast.walk(target) if isinstance(n, ast.Name)}
+            changed_variables = (body_analyzer.written_variables | target_names).intersection(available_variables)
             read_variables = body_analyzer.read_variables.intersection(available_variables)
             read_only_inputs = list(read_variables - changed_variables)
             iter_vals = list(changed_variables)
             required_variables = read_only_inputs + iter_vals
             targetname = get_tmp_name()
-            body = [ast.Assign(targets=[target],
-                               value=ast.Name(id=targetname, ctx=ast.Load(), lineno=lineno, col_offset=col_offset),
-                               lineno=lineno, col_offset=col_offset)] + body
+            bind_target = ast.Assign(targets=[target],
+                                     value=ast.Name(id=targetname, ctx=ast.Load(), lineno=lineno, col_offset=col_offset),
+                                     lineno=lineno, col_offset=col_offset)
+            break_var = getattr(stmt, "_hipy_break_var", None)
+            stop_unless = None
+            if break_var is not None and len(body) == 1 and isinstance(body[0], ast.If) and break_var in iter_vals:
+                # (rewrite_loop_break: the body is `if <break_var>: ...`.) After a break, Python does not
+                # bind the loop variable again, so the binding goes inside that guard; and the loop
+                # can stop as soon as the flag is false.
+                guard = body[0]
+                body = [ast.If(test=guard.test, body=[bind_target] + guard.body, orelse=guard.orelse,
+                               lineno=guard.lineno, col_offset=guard.col_offset)]
+                stop_unless = iter_vals.index(break_var)
+            else:
+                body = [bind_target] + body
             body_fn = stage_tmp_function(body, required_variables + [targetname], changed_variables, context, lineno,
                                          col_offset)
             raw_res = stage_context_call("_for", {
@@ -951,7 +966,8 @@ def stage_stmt(stmt, context: StageContext):
                     ctx=ast.Load(), lineno=lineno, col_offset=col_offset),
                 "iter_vals": ast.List(
                     elts=[ast.Name(id=var, ctx=ast.Load(), lineno=lineno, col_offset=col_offset) for var in iter_vals],
-                    ctx=ast.Load(), lineno=lineno, col_offset=col_offset)
+                    ctx=ast.Load(), lineno=lineno, col_offset=col_offset),
+                "stop_unless": ast.Constant(value=stop_unless, lineno=lineno, col_offset=col_offset),
             }, lineno, col_offset, context)
             assignment = ast.Assign(
                 targets=[ast.Tuple(elts=[ast.Name(id=var, ctx=ast.Store(), lineno=lineno, col_offset=col_offset) for var
@@ -1394,13 +1410,18 @@ def rewrite_loop_break(body):
                 encapsulated = ast.If(test=ast.Name(id=rewriter.variable_name, ctx=ast.Load(), lineno=node.lineno,
                                                     col_offset=node.col_offset), body=new_body, orelse=[],
                                       lineno=node.lineno, col_offset=node.col_offset)
+                loop = ast.For(target=node.target, iter=node.iter, body=[encapsulated], orelse=node.orelse,
+                               lineno=node.lineno, col_offset=node.col_offset)
+                # The loop keeps going while this flag is true: stage_stmt hands it to Context._for,
+                # which lets the backend leave the loop as soon as it is false, instead of running
+                # the (now empty) body for every remaining element.
+                loop._hipy_break_var = rewriter.variable_name
                 return [
                     ast.Assign(targets=[ast.Name(id=rewriter.variable_name, ctx=ast.Store(), lineno=node.lineno,
                                                  col_offset=node.col_offset)],
                                value=ast.Constant(value=True, lineno=node.lineno, col_offset=node.col_offset),
                                lineno=node.lineno, col_offset=node.col_offset),
-                    ast.For(target=node.target, iter=node.iter, body=[encapsulated], orelse=node.orelse,
-                            lineno=node.lineno, col_offset=node.col_offset)
+                    loop
                 ]
             else:
                 return node

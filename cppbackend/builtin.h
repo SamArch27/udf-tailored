@@ -672,16 +672,6 @@ namespace builtin {
         return result;
     }
 
-    // Note: a previous version of this file had json_is_*/json_classify
-    // functions here backing hipy/speculative.py's compile_speculative
-    // dispatcher, hand-written for a fixed menu of 4 shapes. That
-    // dispatcher now generates its own classify/convert C++ functions on
-    // demand for whatever shapes a UDF actually specializes on (any shape
-    // expressible in hipy/json_shapes.py's grammar, not just these 4) --
-    // see hipy/cppbackend/__init__.py's _ensure_json_shape_helpers and the
-    // "json.loads_shape"/"json.classify_shapes" builtin codegen cases --
-    // so nothing here needs a fixed, hand-written classify helper anymore.
-
     // int(x) of a float: truncation; OverflowError for an infinity and ValueError for a NaN. A
     // finite value beyond 64 bits is a Python int the compiled code cannot hold: CPython's row.
     inline int64_t float_to_int(double x) {

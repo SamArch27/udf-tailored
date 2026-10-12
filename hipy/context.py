@@ -1152,7 +1152,7 @@ class Context:
                 ir.RecordGet(self.block, o.value.__hipy_get_type__().ir_type(), res_record, f"val{i}").result, self))
                 for i, o in enumerate(iter_vals)]
             return tuple(res_vals)
-    def _for(self, over, target, body, iter_vals, read_only_inputs, _action_id):
+    def _for(self, over, target, body, iter_vals, read_only_inputs, _action_id, stop_unless=None):
         class NoConstIter(Exception):
             pass
         counter = 0
@@ -1316,11 +1316,24 @@ class Context:
                                     [self.wrap(RawValue(func_ref)), self.wrap(RawValue(packed_read_only_inputs)),
                                      self.wrap(RawValue(packed_iter_vals))])
             res_record = res.value.__value__
+            if stop_unless is not None:
+                self._mark_loop_exit(func_ref, f"val{stop_unless}")
             res_vals = [self.wrap(o.value.__hipy_get_type__().construct(
                 ir.RecordGet(self.block, o.value.__hipy_get_type__().ir_type(), res_record, f"val{i}").result, self))
                 for i, o in enumerate(iter_vals)]
             return tuple(res_vals)
         # print(res_vals)
+
+    def _mark_loop_exit(self, func_ref, member):
+        """A `for` loop with a `break` (compiler.rewrite_loop_break) carries a flag that is true
+        while the loop should go on: record which loop-carried value it is on the loop's builtin
+        (list.iter, json.list_iter, ...), so the backend can leave the loop as soon as it is false.
+        The body is guarded by the same flag, so without this the result is the same -- only
+        every remaining element is still visited."""
+        for op in reversed(self.block.ops):
+            if isinstance(op, ir.CallBuiltin) and op.args and op.args[0] == func_ref:
+                op.attributes = dict(op.attributes or {}, stop_unless=member)
+                return
 
     def create_lambda(self, staged, bind_python, bind_staged, _action_id):
         with self.handle_action(_action_id):

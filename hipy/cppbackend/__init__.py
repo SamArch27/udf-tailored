@@ -161,7 +161,6 @@ class CPPBackend:
         self.enable_numpy = False
         self.global_constants = ""
         self.global_py_constants = {}
-        self.json_shape_helpers = {}
         self.last_use = {}
         # Set fresh per function by generate_function, mirroring self.last_use
         # above: the loop-carried accumulator (fn.args[1], when fn qualifies
@@ -518,161 +517,6 @@ class CPPBackend:
                     # actually executes.
                     last_use.setdefault(v, set()).add(op)
 
-    def _ensure_json_shape_helpers(self, shape):
-        """Returns (is_fn_name, convert_fn_name, into_fn_name): the names
-        of the C++ classify/convert functions for `shape` (a
-        hipy.json_shapes descriptor tuple), generating their recursive
-        definitions into self.global_constants the first time this exact
-        shape is needed and reusing them (by mangled shape) for every
-        later call site -- including nested call sites for sub-shapes,
-        e.g. list[dict[str,str]] and dict[str,str] share the same
-        dict[str,str] helpers. This is what lets json.parse_dispatch
-        (below) support any shape expressible in hipy.json_shapes'
-        grammar instead of a fixed, hand-written menu of shapes.
-
-        Built on simdjson's DOM API (simdjson::dom::element), not its
-        on-demand API: an element is a handle into an already fully
-        parsed, freely re-examinable tree, structurally the same
-        DOM-of-values model nlohmann::json had. That's what makes the
-        classic classify-then-convert split below possible again --
-        is_name can check a value's shape (recursing into is_name for
-        every element/field, exactly like nlohmann's version did) and
-        conv_name can walk it a second, independent time to actually
-        convert it, because unlike on-demand's forward-only value/array/
-        object, nothing here gets consumed by looking at it. An earlier
-        version of this file used simdjson's on-demand API instead,
-        which can't support that: an on-demand array or object can only
-        be iterated once, full stop, so a separate validate-then-convert
-        pass was fundamentally impossible there and had to be collapsed
-        into a single "try to convert, treat a mid-walk failure as a
-        mismatch" function instead. DOM's up-front parse (see
-        json.loads_list_str_into and friends in builtin.h for the same
-        tradeoff at the single-shape call sites) is what buys this back.
-
-        `into_fn_name` is None for a "str" shape (never a container, so
-        there's nothing to unbox) and otherwise names a second, sibling
-        convert function that fills a caller-owned container in place
-        instead of heap-allocating one -- same rationale and shape as
-        e.g. builtin::string::split_into elsewhere in this file, and
-        what lets json.parse_dispatch's own codegen give a shape proven
-        by escape_analysis never to escape its call site a genuinely
-        stack-allocated, non-refcounted field instead of always paying
-        for a ref_ptr regardless. Only the *outer* level of a shape gets
-        this treatment (a nested list[dict[...]]'s inner elements stay
-        ref_ptr either way) -- deeper unboxing would need escape
-        analysis to reason about a value's lifetime relative to a
-        container it doesn't own the storage of, same scoping already
-        used for json.loads_list_dict_str_str_into/
-        json.loads_list_list_str_into in builtin.h."""
-        import hipy.json_shapes as json_shapes
-        key = json_shapes.mangle_shape(shape)
-        if key in self.json_shape_helpers:
-            return self.json_shape_helpers[key]
-        is_name = f"__hipy_json_is_{key}"
-        conv_name = f"__hipy_json_convert_{key}"
-        into_name = f"__hipy_json_convert_into_{key}" if shape[0] != "str" else None
-        # Reserve the names before recursing so a shape that (transitively)
-        # mentions itself wouldn't infinite-loop -- JSON shapes here never
-        # actually do, but this keeps the memoization safe regardless.
-        self.json_shape_helpers[key] = (is_name, conv_name, into_name)
-        # Every simdjson call generated below goes through its
-        # error-code style (simdjson_result<T>::get(out), checked as a
-        # bool) rather than its exception-throwing style (a bare
-        # `.value()`, or an implicit/`operator T()` conversion -- both
-        # throw simdjson::simdjson_error on failure). is_name and
-        # into_name/conv_name are still two separate walks (is_name
-        # never raises the possibility of a mismatch to into_name/
-        # conv_name, which trust their caller the same way the
-        # nlohmann-based version did), but neither one ever needs a
-        # try/catch to do it: a get_array()/get_object()/get_string()
-        # that turns out to disagree with is_name's own is_array()/
-        # is_object()/is_string() just reports that mismatch back as a
-        # discarded error_code instead of unwinding the stack -- correct
-        # either way, since it can't actually happen (is_name always
-        # runs first), but it means none of this generated code depends
-        # on C++ exceptions at all; HipyError, thrown a level up by
-        # json.parse_dispatch's own caller-facing wrapper, if any, stays
-        # the only exception type in play.
-        kind = shape[0]
-        if kind == "str":
-            self.global_constants += f"""
-inline bool {is_name}(const simdjson::dom::element& __v) {{ return __v.is_string(); }}
-inline std::string {conv_name}(const simdjson::dom::element& __v) {{
-    std::string_view __sv;
-    (void)__v.get_string().get(__sv);
-    return std::string(__sv);
-}}
-"""
-        elif kind == "list":
-            inner_is, inner_conv, _ = self._ensure_json_shape_helpers(shape[1])
-            result_t = json_shapes.cpp_type(shape)
-            elem_t = json_shapes.cpp_type(shape[1])
-            storage_t = f"std::vector<{elem_t}>"
-            self.global_constants += f"""
-inline bool {is_name}(const simdjson::dom::element& __v) {{
-    simdjson::dom::array __arr;
-    if (__v.get_array().get(__arr)) return false;
-    for (const auto& __el : __arr) {{ if (!{inner_is}(__el)) return false; }}
-    return true;
-}}
-inline void {into_name}({storage_t}& __result, const simdjson::dom::element& __v) {{
-    simdjson::dom::array __arr;
-    (void)__v.get_array().get(__arr);
-    __result.reserve(__arr.size());
-    for (const auto& __el : __arr) {{ __result.push_back({inner_conv}(__el)); }}
-}}
-inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
-    auto __result = builtin::make_ref<{storage_t}>();
-    {into_name}(*__result, __v);
-    return __result;
-}}
-"""
-        elif kind == "dict_str":
-            inner_is, inner_conv, _ = self._ensure_json_shape_helpers(shape[1])
-            result_t = json_shapes.cpp_type(shape)
-            val_t = json_shapes.cpp_type(shape[1])
-            storage_t = f"builtin::string_keyed_map<{val_t}>"
-            self.global_constants += f"""
-inline bool {is_name}(const simdjson::dom::element& __v) {{
-    simdjson::dom::object __obj;
-    if (__v.get_object().get(__obj)) return false;
-    for (const auto& [__k, __val] : __obj) {{ if (!{inner_is}(__val)) return false; }}
-    return true;
-}}
-inline void {into_name}({storage_t}& __result, const simdjson::dom::element& __v) {{
-    simdjson::dom::object __obj;
-    (void)__v.get_object().get(__obj);
-    for (const auto& [__k, __val] : __obj) {{ __result[std::string(__k)] = {inner_conv}(__val); }}
-}}
-inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
-    auto __result = builtin::make_ref<{storage_t}>();
-    {into_name}(*__result, __v);
-    return __result;
-}}
-"""
-        else:
-            raise json_shapes.ShapeError(f"unknown shape descriptor {shape!r}")
-        return self.json_shape_helpers[key]
-
-    def _json_shape_storage_type(self, field_type):
-        """The raw (un-ref_ptr'd/un-stack_ptr'd) C++ storage type for a
-        json.parse_dispatch field's ir.ListType/ir.DictType, e.g.
-        "std::vector<std::string>" or "builtin::string_keyed_map<...>"
-        -- exactly what generate_type would put inside the
-        stack_ptr<...>/ref_ptr<...> wrapper for this same type, computed
-        directly from the type's own element_type/key_type/val_type
-        rather than by reparsing the hipy.json_shapes descriptor (which
-        only ever describes the *boxed* shape, see its cpp_type's own
-        docstring) -- this only needs the wrapped storage type, and the
-        type object already has everything that takes."""
-        match field_type:
-            case ir.ListType(element_type=element_type):
-                return f"std::vector<{self.generate_type(element_type)}>"
-            case ir.DictType(key_type=key_type, val_type=val_type):
-                return self.generate_dict_cpp_type(key_type, val_type)
-            case _:
-                raise NotImplementedError(f"no json-shape storage type for {field_type!r}")
-
     def generate_set_cpp_type(self, element_type):
         """The raw (un-ref_ptr'd) std::unordered_set<...> C++ type for a
         set.SetType's element_type. String-keyed sets use
@@ -864,6 +708,19 @@ inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
         (only valid inside one -- see self._in_try_fn): flags the failure
         for the enclosing try_except and returns a default result."""
         return f"{{ builtin::hipy_fail_try(); return {self._try_fn_ret}(); }}"
+
+    def _loop_exit(self, op):
+        """`if (!<flag>) break;` for a loop whose builtin carries a "stop_unless" attribute
+        (Context._mark_loop_exit): the loop-carried member that is false once the loop body has
+        run a `break`. Empty for every other loop (and for one a pass has rebuilt, e.g. fused
+        loops, which lose the attribute -- they simply run to the end, as before)."""
+        member = (op.attributes or {}).get("stop_unless")
+        if member is None or not isinstance(op.result.type, ir.RecordType):
+            return ""
+        names = [name for name, _ in op.result.type.members]
+        if member not in names or not isinstance(op.result.type.members[names.index(member)][1], ir.BoolType):
+            return ""
+        return f"if (!std::get<{names.index(member)}>({self.generate_value(op.result)})) break;"
 
     def _raise_or_fail(self, msg: str):
         """Statement for a runtime error with a HiPy-generated check (index
@@ -1336,6 +1193,7 @@ inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
     {self.generate_result(op.result)} = {self.generate_value(op.args[2])};
     for (auto {iter_var}: builtin::json_array({self.generate_value(op.args[3])})){{
         {self.generate_value(op.result)} = {self.generate_value(op.args[0])}({self.generate_value(op.args[1])},{acc}, builtin::json_as<{elem_t}>({iter_var}));
+        {self._loop_exit(op)}
     }}
                 """
             case "json.dict_iter_keys" | "json.dict_iter_values" | "json.dict_iter_items":
@@ -1369,137 +1227,6 @@ inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
                 elem_t = "builtin::ref_ptr<std::vector<std::string>>"
                 into = self._failable_loads_into("json_loads_list_list_str", self.generate_value(op.args[0]))
                 return self.generate_bulk_fill(op, f"std::vector<{elem_t}>", into)
-            case "json.parse_dispatch":
-                # Backs hipy/speculative.py's compile_speculative: parses
-                # attributes["shapes"] -- the *full*, priority-ordered list
-                # of candidate shape descriptor strings for one
-                # json.loads(...) call site, exactly as passed to
-                # compile_speculative -- and, from exactly ONE
-                # simdjson DOM parse of the input, builds a single
-                # std::tuple<int64_t, T0, T1, ...> (op.result.type is the
-                # matching ir.RecordType, built by
-                # hipy.internal_values._named_tuple.NamedTupleType) holding
-                # both the index (into that same list -- so index 0 is the
-                # highest-priority/most-likely candidate) of the first shape
-                # the actual JSON matches (or -1), *and* the concretely
-                # converted value for every candidate shape, default
-                # -constructed where it doesn't apply. hipy/speculative.py's
-                # generated dispatcher compares the index field against each
-                # surviving candidate's own position (see _named_tuple's
-                # __hipy_getattr__, which turns `.idx`/`.v{i}` into a plain
-                # RecordGet/std::get<...>), and every surviving candidate
-                # reads its own `.v{i}` field the same way -- so the input is
-                # parsed exactly once, full stop, no matter how many
-                # candidates there are or which one (if any) matches.
-                import hipy.json_shapes as json_shapes
-                shapes = [json_shapes.parse_shape(s) for s in op.attributes["shapes"]]
-                helper_names = [self._ensure_json_shape_helpers(s) for s in shapes]
-                members = op.result.type.members  # [("_elt0", idx type), ("_elt1", T0), ...]
-                # A field whose type escape_analysis has proven safe to
-                # unbox (see its own RecordGet-of-parse_dispatch
-                # recognition) gets stack storage pointed at up front
-                # (harmless default-constructed-empty either way, same
-                # as every __v{i} already was) and filled via the
-                # matching shape's own boxed=False *_into helper instead
-                # of the always-heap-allocating boxed one -- everything
-                # else about the dispatch (which branch fires, the
-                # untouched fields staying default) is unchanged.
-                # `outer_storage_decls` -- the actual std::vector/
-                # string_keyed_map storage for an unboxed field -- MUST
-                # live at the same scope as op.result's own declaration
-                # (right below it, outside the nested `{{ }}` block
-                # below), never inside that block: everything declared
-                # inside it is transient dispatch scaffolding that goes
-                # out of scope once the block closes, but op.result
-                # (and, for an unboxed field, the storage its own
-                # stack_ptr member points at) has to keep living for as
-                # long as the surrounding function keeps using the
-                # tuple. Getting this wrong doesn't fail loudly: the
-                # stack_ptr copied into op.result's tuple would keep
-                # pointing at freed stack space the instant this block
-                # closes -- a silent dangling pointer, a segfault (or
-                # worse, seemingly-fine-until-it-isn't garbage reads)
-                # the moment anything later reads that field, found
-                # exactly that way (test_speculative_jsonparse) before
-                # this comment existed. The `__v{i}` variable itself
-                # (declared inside the block, in `decls` below) is fine
-                # either way: for an unboxed field it's a stack_ptr
-                # merely *pointing at* the outer storage, so copying
-                # that pointer value into the tuple via std::make_tuple
-                # doesn't care what scope the pointer variable itself
-                # was declared in, only what it points to.
-                outer_storage_lines = []
-                decl_lines = []
-                fill_exprs = []
-                for i, field_type in enumerate(t for _, t in members[1:]):
-                    # Only list/dict_str shapes are ever container-typed
-                    # here (json_shapes' grammar has no "set" shape) --
-                    # a "str" shape's field is a plain ir.StringType,
-                    # which has no `.boxed` at all.
-                    unbox = isinstance(field_type, (ir.ListType, ir.DictType)) and not field_type.boxed
-                    if unbox:
-                        # Prefixed with this op's own result name (not
-                        # just "__v{i}"): multiple json.parse_dispatch
-                        # calls in the same enclosing C++ function scope
-                        # (one per distinct json.loads(...) call site)
-                        # would otherwise all declare an identical
-                        # "__v0_storage" at that same function scope --
-                        # a plain redeclaration error, found exactly
-                        # that way (test_speculative_jsonparse has two
-                        # such call sites) once the segfault above was
-                        # fixed by hoisting this storage out of the
-                        # per-call nested block and into the function's
-                        # own scope.
-                        storage_var = f"{self.generate_value(op.result)}_v{i}_storage"
-                        storage_t = self._json_shape_storage_type(field_type)
-                        outer_storage_lines.append(f"{storage_t} {storage_var};")
-                        decl_lines.append(f"{self.generate_type(field_type)} __v{i}(&{storage_var});")
-                        fill_exprs.append(("into", helper_names[i][2]))
-                    else:
-                        decl_lines.append(f"{self.generate_type(field_type)} __v{i}{{}};")
-                        fill_exprs.append(("assign", helper_names[i][1]))
-                outer_storage_decls = "\n    ".join(outer_storage_lines)
-                decls = "\n        ".join(decl_lines)
-                # This is deliberately just an if/else-if chain over each
-                # candidate's is_name -- the same shape this dispatcher
-                # had back when it was built on nlohmann::json, and
-                # possible again now for the same reason DOM brought
-                # is_name back at all (see _ensure_json_shape_helpers'
-                # docstring): __parsed is a DOM element, so is_name can
-                # check a candidate's shape without consuming anything,
-                # and only the one candidate that actually matches (if
-                # any) pays for a second walk to convert it. An earlier,
-                # on-demand-API version of this dispatcher couldn't do
-                # this -- on-demand's forward-only iterators make a
-                # separate non-consuming classify pass impossible, so
-                # that version had to fold classify and convert into one
-                # "try to convert, treat a mid-walk failure as a
-                # mismatch" step per candidate, retried via
-                # document::rewind() -- machinery this version has no
-                # need for.
-                check_lines = []
-                for i, (is_name, _conv_name, _into_name) in enumerate(helper_names):
-                    kw = "if" if i == 0 else "else if"
-                    kind, fn_name = fill_exprs[i]
-                    fill = f"{fn_name}(*__v{i}, __parsed);" if kind == "into" else f"__v{i} = {fn_name}(__parsed);"
-                    check_lines.append(f"{kw} ({is_name}(__parsed)) {{ __idx = {i}; {fill} }}")
-                checks = "\n            ".join(check_lines)
-                make_tuple_args = ", ".join(["__idx"] + [f"__v{i}" for i in range(len(shapes))])
-                return f"""
-    {self.generate_result(op.result)};
-    {outer_storage_decls}
-    {{
-        simdjson::dom::parser __parser;
-        simdjson::dom::element __parsed;
-        bool __ok = !__parser.parse({self.generate_value(op.args[0])}).get(__parsed);
-        int64_t __idx = -1;
-        {decls}
-        if (__ok) {{
-            {checks}
-        }}
-        {self.generate_value(op.result)} = std::make_tuple({make_tuple_args});
-    }}
-    """
             case "json.dumps_list_str":
                 return f"{self.generate_result(op.result)} =  builtin::json_dumps_list_str({self.generate_value(op.args[0])});"
             case "json.dumps_str_escape":
@@ -1589,6 +1316,7 @@ inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
     {self.generate_result(op.result)} = {self.generate_value(op.args[2])};
     for (auto& {iter_var}: *{self.generate_value(op.args[3])}){{
         {self.generate_value(op.result)} = {self.generate_value(op.args[0])}({self.generate_value(op.args[1])},{acc}, {iter_var});
+        {self._loop_exit(op)}
     }}
                 """
             case "scalar.string.iter":
@@ -1598,6 +1326,7 @@ inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
             {self.generate_result(op.result)} = {self.generate_value(op.args[2])};
             for (auto {iter_var}=0ull;{iter_var}<{self.generate_value(op.args[3])}.size();{iter_var}++){{
                 {self.generate_value(op.result)} = {self.generate_value(op.args[0])}({self.generate_value(op.args[1])},{acc}, std::string(1,{self.generate_value(op.args[3])}[{iter_var}]));
+                {self._loop_exit(op)}
             }}
                         """
             case "list.length":
@@ -1744,6 +1473,7 @@ inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
     {self.generate_result(op.result)} = {initial_value};
     for (int64_t {iter_var} = {start}; {step}<0 ? ({iter_var}>{stop}):({iter_var}<{stop});{iter_var}+={step}){{
         {self.generate_value(op.result)} = {call(op.args[0], f"{read_only},{self.generate_value(op.result)},{iter_var}")};
+        {self._loop_exit(op)}
     }}
     """
             case "while.iter":
@@ -1830,6 +1560,7 @@ inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
             {self.generate_result(op.result)} = {self.generate_value(op.args[2])};
             for (auto& {iter_var}: *{self.generate_value(op.args[3])}){{
                 {self.generate_value(op.result)} = {self.generate_value(op.args[0])}({self.generate_value(op.args[1])},{self.generate_value(op.result)}, {iter_var}.first);
+                {self._loop_exit(op)}
             }}
                         """
             case "dict.iter_items":
@@ -1838,6 +1569,7 @@ inline {result_t} {conv_name}(const simdjson::dom::element& __v) {{
             {self.generate_result(op.result)} = {self.generate_value(op.args[2])};
             for (auto& {iter_var}: *{self.generate_value(op.args[3])}){{
                 {self.generate_value(op.result)} = {self.generate_value(op.args[0])}({self.generate_value(op.args[1])},{self.generate_value(op.result)}, std::make_tuple({iter_var}.first, {iter_var}.second));
+                {self._loop_exit(op)}
             }}
                         """
             case "dict.length":
