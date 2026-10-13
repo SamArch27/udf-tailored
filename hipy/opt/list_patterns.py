@@ -480,7 +480,13 @@ def fuse(module: ir.Module):
     # the wrong thing to ship without a backstop.
     for _ in range(_FIXPOINT_ITERATION_CAP):
         n = PatternRewriter([ElideRedundantListCopy()], module).rewrite()
-        n += PatternRewriter([FuseListProducerConsumer()], module).rewrite()
+        # Last loop first: in a chain of comprehensions (list1 -> list2 -> list3, see clean's
+        # cleanpy), fusing list2's builder into list3's leaves list1's builder and the fused loop
+        # a plain producer/consumer pair, which fuses next. The other way round, fusing list1's
+        # builder into list2's first nests list2's read-only record inside the fused loop's own,
+        # where this pattern no longer finds it, and list3's builder stays a separate loop over a
+        # materialised list2.
+        n += PatternRewriter([FuseListProducerConsumer()], module, reverse=True).rewrite()
         if n == 0:
             break
     return module

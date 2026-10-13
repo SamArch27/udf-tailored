@@ -206,7 +206,32 @@ _VIEW_SAFE_ARG = {
     "dict.get": {1},
     "dict.contains": {1},
     "set.contains": {1},
+    # Materialization points: the codegen emplaces an owned std::string built from the view
+    # (list.append -> emplace_back, set.insert -> emplace after a heterogeneous contains), and
+    # lower/upper read the view into the new string they return. Only for a container of plain
+    # strings (_container_of_str below).
+    "list.append": {1},
+    "set.insert": {1},
+    # read-only (builtin.h's char_length, json_dumps_str_escape take std::string_view), and the
+    # peephole ops of peepholes.py: the accumulator of concatenate_json_escaped is copied
+    # into the result (std::string(view)), the escaped one only read
+    "scalar.string.char_length": {0},
+    "json.dumps_str_escape": {0},
+    "scalar.string.concatenate_json_escaped": {0, 1},
+    "scalar.string.at_eq": {0},
+    "dict.count_add": {1},      # (heterogeneous try_emplace: copied only when inserted)
+    "scalar.string.split.nth": {0, 1},
+    "scalar.string.split_whitespace.nth": {0},
+    "re.findall_group1.nth": {0},
+    "scalar.string.lower": {0},
+    "scalar.string.upper": {0},
 }
+_ELEMENT_INSERTS = {"list.append", "set.insert"}
+
+
+def _container_of_str(op) -> bool:
+    t = op.args[0].type
+    return isinstance(getattr(t, "element_type", None), ir.StringType)
 
 
 def _build_yield_owners(module: ir.Module):
@@ -273,7 +298,8 @@ def _is_view_safe_uncached(value: ir.SSAValue, idx: _ModuleIndex, yield_owners: 
         if isinstance(op, ir.CallBuiltin):
             safe_positions = _VIEW_SAFE_ARG.get(op.name, set())
             positions = [i for i, a in enumerate(op.args) if a == value]
-            if positions and all(i in safe_positions for i in positions):
+            if positions and all(i in safe_positions for i in positions) and (
+                    op.name not in _ELEMENT_INSERTS or _container_of_str(op)):
                 continue
             return False
         if isinstance(op, ir.Yield):

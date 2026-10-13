@@ -7,7 +7,7 @@ from typing import Dict, List, Set
 
 
 class PatternRewriter:
-    def __init__(self, patterns: List["RewritePattern"], module: ir.Module):
+    def __init__(self, patterns: List["RewritePattern"], module: ir.Module, reverse=False):
         self.uses: Dict[ir.SSAValue, Set[ir.Operation]] = {}
         self.patterns = patterns
         self.module = module
@@ -28,7 +28,8 @@ class PatternRewriter:
 
         self.d = deque()
         for fn in module.block.ops:
-            for op in fn.body.ops:
+            # (reverse: each function's ops last to first -- see list_patterns.fuse for why)
+            for op in (reversed(fn.body.ops) if reverse else fn.body.ops):
                 self.d.append((op, fn.body))
 
     def rewrite(self):

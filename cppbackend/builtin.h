@@ -15,6 +15,7 @@
 #define PCRE2_CODE_UNIT_WIDTH 8
 #include <pcre2.h>
 #include <optional>
+#include <memory>
 #include <charconv>
 #include <cmath>
 #include <cstdlib>
@@ -284,6 +285,36 @@ namespace builtin {
         return std::string(sv);
     }
 
+    // A std::string_view into the parsed document (hipy/opt/stream_producers.py's apply_views: a
+    // loop body that only reads the string), valid as long as the document is.
+    template<> inline std::string_view json_as<std::string_view>(simdjson::dom::element e) {
+        std::string_view sv;
+        if (e.get_string().get(sv)) {
+            hipy_request_fallback();
+            return std::string_view();
+        }
+        return sv;
+    }
+
+    // heapq.nlargest(n, d, key=d.get) for a dict d: calls f(key) for the n keys with the largest
+    // values, largest first, ties in the dict's (insertion) order -- CPython's nlargest is stable
+    // -- nothing for n <= 0; stops early when f returns false. The key is d's own, valid while d
+    // is unchanged.
+    template <class Map, class F>
+    inline void top_n_keys_by_value_for_each(const Map& d, int64_t n, F&& f) {
+        std::vector<std::pair<typename Map::mapped_type, size_t>> pairs;
+        pairs.reserve(d.size());
+        size_t pos = 0;
+        for (auto& kv : d) pairs.emplace_back(kv.second, pos++);
+        int64_t k = std::max<int64_t>(0, std::min<int64_t>(n, (int64_t) pairs.size()));
+        std::partial_sort(pairs.begin(), pairs.begin() + k, pairs.end(),
+            [](const auto& a, const auto& b) { return a.first > b.first || (a.first == b.first && a.second < b.second); });
+        auto entries = d.begin();
+        for (int64_t i = 0; i < k; i++) {
+            if (!f((entries + pairs[i].second)->first)) return;
+        }
+    }
+
     // len(list). simdjson's array::size() saturates at 0xFFFFFF.
     inline int64_t json_list_len(simdjson::dom::element e) {
         simdjson::dom::array a = json_array(e);
@@ -484,10 +515,17 @@ namespace builtin {
     // two loops and skip materializing the intermediate list -- this
     // leaf is the only genuinely new C++ that took, everything else is
     // the existing str.join-shaped accumulation loop.
-    inline std::string json_dumps_str_escape(const std::string& s) {
+    inline std::string json_dumps_str_escape(std::string_view s) {
         std::string result;
         json_escape_string_into(result, s);
         return result;
+    }
+
+    // acc + json.dumps(x) for a str x (hipy/opt/string_peepholes.py): escapes x straight onto
+    // the end of acc (moved in when it is not used again) instead of into a temporary.
+    inline std::string concat_json_escaped(std::string acc, std::string_view s) {
+        json_escape_string_into(acc, s);
+        return acc;
     }
 
     // Specialized json.dumps: takes list[str] and serializes it to a JSON
@@ -765,22 +803,46 @@ namespace builtin {
         // which instead declares a plain stack std::vector at the call
         // site and fills it directly via this same helper -- see
         // generate_builtin's "scalar.string.split" case).
-        inline void split_into(std::vector<std::string>& result, const std::string& s, const std::string& pattern, int64_t maxsplit) {
+        // Streaming form of str.split(sep, maxsplit): calls `f(piece)` (piece: a std::string_view
+        // into `s`, valid only for that call) for each piece in order, stopping early as soon as
+        // `f` returns false. The single implementation behind split_into below and behind
+        // cppbackend's "scalar.string.split.iter" (a `for x in s.split(sep)` loop that never
+        // needs the list itself -- hipy/opt/stream_producers.py).
+        template <class F>
+        inline void split_for_each(std::string_view s, std::string_view pattern, int64_t maxsplit, F&& f) {
             if (pattern.empty()) throw HipyError("empty separator");    // ValueError in Python (and no progress below)
             size_t pos = 0;
-            while (pos != std::string::npos) {
-                if(result.size()==maxsplit) {
-                    result.push_back(s.substr(pos));
-                    break;
+            int64_t n = 0;
+            while (true) {
+                if (maxsplit >= 0 && n == maxsplit) {
+                    f(s.substr(pos));
+                    return;
                 }
                 auto foundPos = s.find(pattern, pos);
-                if (foundPos == std::string::npos) {
-                    result.push_back(s.substr(pos));
-                    break;
+                if (foundPos == std::string_view::npos) {
+                    f(s.substr(pos));
+                    return;
                 }
-                result.push_back(s.substr(pos, foundPos - pos));
+                if (!f(s.substr(pos, foundPos - pos))) return;
+                n++;
                 pos = foundPos + pattern.size();
             }
+        }
+
+        // s.split(sep, maxsplit)[k] without the list: the k-th piece, or nullopt (IndexError)
+        // when there are not that many. Scans no further than that piece.
+        inline std::optional<std::string_view> split_nth(std::string_view s, std::string_view pattern, int64_t maxsplit, int64_t k) {
+            std::optional<std::string_view> found;
+            int64_t i = 0;
+            split_for_each(s, pattern, maxsplit, [&](std::string_view piece) {
+                if (i++ == k) { found = piece; return false; }
+                return true;
+            });
+            return found;
+        }
+
+        inline void split_into(std::vector<std::string>& result, std::string_view s, std::string_view pattern, int64_t maxsplit) {
+            split_for_each(s, pattern, maxsplit, [&](std::string_view piece) { result.emplace_back(piece); return true; });
         }
 
         inline builtin::ref_ptr<std::vector<std::string>> split(const std::string& s, const std::string& pattern,int64_t maxsplit) {
@@ -791,21 +853,39 @@ namespace builtin {
 
         // Fills `result` in place -- see split_into above for why this
         // split exists separately from split_whitespace below.
-        inline void split_whitespace_into(std::vector<std::string>& result, const std::string& s, int64_t maxsplit) {
+        // Streaming form of str.split() (no separator), see split_for_each above.
+        template <class F>
+        inline void split_whitespace_for_each(std::string_view s, int64_t maxsplit, F&& f) {
             size_t pos = 0;
             size_t n = s.size();
+            int64_t count = 0;
             auto is_space = [](unsigned char c) { return hipy_ascii_whitespace.find(static_cast<char>(c)) != std::string_view::npos; };
             while (pos < n) {
                 while (pos < n && is_space(s[pos])) pos++;
                 if (pos >= n) break;
-                if (maxsplit >= 0 && (int64_t) result.size() >= maxsplit) {
-                    result.push_back(s.substr(pos));
-                    break;
+                if (maxsplit >= 0 && count >= maxsplit) {
+                    f(s.substr(pos));
+                    return;
                 }
                 size_t start = pos;
                 while (pos < n && !is_space(s[pos])) pos++;
-                result.push_back(s.substr(start, pos - start));
+                if (!f(s.substr(start, pos - start))) return;
+                count++;
             }
+        }
+
+        inline std::optional<std::string_view> split_whitespace_nth(std::string_view s, int64_t maxsplit, int64_t k) {
+            std::optional<std::string_view> found;
+            int64_t i = 0;
+            split_whitespace_for_each(s, maxsplit, [&](std::string_view piece) {
+                if (i++ == k) { found = piece; return false; }
+                return true;
+            });
+            return found;
+        }
+
+        inline void split_whitespace_into(std::vector<std::string>& result, std::string_view s, int64_t maxsplit) {
+            split_whitespace_for_each(s, maxsplit, [&](std::string_view piece) { result.emplace_back(piece); return true; });
         }
 
         // Mirrors Python's str.split() with no separator: split on runs of
@@ -965,35 +1045,49 @@ namespace builtin {
         // exists separately from the boxed wrapper below: it lets the
         // boxed=False/escape-analysis-safe codegen path fill caller-owned
         // stack storage directly, with no heap allocation or refcounting.
-        inline void re_findall_group1_into(std::vector<std::string>& result, std::string_view s, const CompiledPattern& pat) {
-            // Mirrors Python's re.findall with zero or one capture group:
-            // with one group, yields the captured text per match; with
-            // none, yields the whole match per match. Advances past each
-            // match the same way Python's own findall/finditer do,
-            // including the "step forward by one code unit after a
-            // zero-length match" rule that keeps it from looping forever
-            // on a pattern like `x*`.
-            pcre2_match_data* match_data = pcre2_match_data_create_from_pattern(pat.code(), nullptr);
+        // Streaming form of re.findall (zero or one capture group): calls `f(text)` (a
+        // std::string_view into `s`, valid only for that call) for each match in order, stopping
+        // early as soon as `f` returns false. Mirrors Python's findall/finditer, including the
+        // "step forward by one code unit after a zero-length match" rule that keeps it from
+        // looping forever on a pattern like `x*`. The single implementation behind
+        // re_findall_group1_into below and cppbackend's "re.findall_group1.iter".
+        template <class F>
+        inline void re_findall_group1_for_each(std::string_view s, const CompiledPattern& pat, F&& f) {
+            std::unique_ptr<pcre2_match_data, decltype(&pcre2_match_data_free)> md(
+                pcre2_match_data_create_from_pattern(pat.code(), nullptr), &pcre2_match_data_free);
+            pcre2_match_data* match_data = md.get();
             PCRE2_SIZE offset = 0;
             while (offset <= s.size()) {
                 int rc = pcre2_match(pat.code(), (PCRE2_SPTR) s.data(), s.size(), offset, 0, match_data, nullptr);
                 if (rc <= 0) break;
                 PCRE2_SIZE* ovector = pcre2_get_ovector_pointer(match_data);
-                // emplace_back (direct-init), not push_back (copy-init):
-                // s.substr(...) on a std::string_view `s` returns another
-                // std::string_view, and std::string's constructor from
-                // std::string_view is deliberately explicit (see
-                // builtin::string::substr's comment above) -- push_back
-                // would need an implicit conversion that doesn't exist.
+                PCRE2_SIZE match_start = ovector[0], match_end = ovector[1];
+                bool go_on;
                 if (auto span = detail::group1_span(match_data)) {
-                    result.emplace_back(s.substr(span->first, span->second - span->first));
+                    go_on = f(s.substr(span->first, span->second - span->first));
                 } else {
-                    result.emplace_back(s.substr(ovector[0], ovector[1] - ovector[0]));
+                    go_on = f(s.substr(match_start, match_end - match_start));
                 }
-                PCRE2_SIZE match_end = ovector[1];
+                if (!go_on) break;
                 offset = (match_end == offset) ? match_end + 1 : match_end;
             }
-            pcre2_match_data_free(match_data);
+        }
+
+        // Fills `result` in place -- lets the boxed=False/escape-analysis-safe codegen path fill
+        // caller-owned stack storage directly, with no heap allocation or refcounting.
+        // re.findall(p, s)[k] without the list (see split_nth).
+        inline std::optional<std::string_view> re_findall_group1_nth(std::string_view s, const CompiledPattern& pat, int64_t k) {
+            std::optional<std::string_view> found;
+            int64_t i = 0;
+            re_findall_group1_for_each(s, pat, [&](std::string_view m) {
+                if (i++ == k) { found = m; return false; }
+                return true;
+            });
+            return found;
+        }
+
+        inline void re_findall_group1_into(std::vector<std::string>& result, std::string_view s, const CompiledPattern& pat) {
+            re_findall_group1_for_each(s, pat, [&](std::string_view m) { result.emplace_back(m); return true; });
         }
 
         inline builtin::ref_ptr<std::vector<std::string>> re_findall_group1(std::string_view s, const CompiledPattern& pat) {
@@ -1011,6 +1105,10 @@ namespace builtin {
             std::transform(s.begin(), s.end(), s.begin(), ::toupper);
             return s;
         }
+
+        // A view (hipy/opt/view_analysis.py) is read once into the new string.
+        inline std::string lower(std::string_view s) { return lower(std::string(s)); }
+        inline std::string upper(std::string_view s) { return upper(std::string(s)); }
 
         inline std::string substr(std::string_view s, int64_t start, int64_t end) {
             start = std::min(start, (int64_t) s.size());

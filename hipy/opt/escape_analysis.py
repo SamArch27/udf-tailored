@@ -96,7 +96,11 @@ _BULK_CONTAINER_PRODUCE = {
 }
 
 _ITER_FAMILY = {"list.iter", "dict.iter_keys", "dict.iter_items", "scalar.string.iter",
-                "json.list_iter", "json.dict_iter_keys", "json.dict_iter_values", "json.dict_iter_items"}
+                "json.list_iter", "json.dict_iter_keys", "json.dict_iter_values", "json.dict_iter_items",
+                # streaming split/findall loops (stream_producers.py): their source is a string, never
+                # a container, so only the read-only record position (args[1]) matters here
+                "scalar.string.split.iter", "scalar.string.split_whitespace.iter", "re.findall_group1.iter",
+                "dict.top_n_keys_by_value.iter"}
 
 # builtin name -> set of argument indices at which a container-typed
 # value may appear safely (it is only read or mutated in place there).
@@ -121,6 +125,11 @@ _SAFE_CONTAINER_ARG = {
     "set.to_list": {0},
     "set.union": {0, 1},
     "set.intersect": {0, 1},
+    # the peephole forms of peepholes.py
+    "set.intersect_size": {0, 1},
+    "set.union_size": {0, 1},
+    "dict.count_add": {0},
+    "dict.top_n_keys_by_value.iter": {3},
 }
 
 

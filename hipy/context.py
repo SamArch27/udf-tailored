@@ -654,21 +654,21 @@ class Context:
     def bool_op(self, is_and, left, rightfn, inputs, only_tested, _action_id=None):
         """`left and right` / `left or right`; `rightfn(*inputs)` evaluates the right operand.
 
-        Plain compiles keep what they always did: both operands are evaluated and the result is
-        a bool. Code compiled with a Python fallback (hipy.speculative.compile_typed) has to give
-        exactly what CPython gives, so there the right operand is only evaluated when Python
-        would evaluate it (`if xs and xs[0] == y` must not index an empty list), and the result
-        is the deciding operand itself, not a bool (`name = d.get(k) or ""`). `only_tested`:
-        the result is only tested for truth, so a bool will do and the operands may have
-        different types.
+        The right operand is only evaluated when Python would evaluate it (`if xs and xs[0] == y`
+        must not index an empty list), and the result is the deciding operand itself, not a
+        bool (`name = d.get(k) or ""`). `only_tested`: the result is only tested for truth, so a
+        bool will do and the operands may have different types.
+
+        Code compiled with a Python fallback (hipy.speculative.compile_typed) has to give exactly
+        what CPython gives, so there operands of different types used as a value are refused.
+        A plain compile gives a bool for those instead -- what it always gave for every `and`/
+        `or` before -- so code that compiled before still compiles.
         """
         with self.handle_action(_action_id):
             def right():
                 return rightfn(*inputs, _context=self)[0]
 
-            if self.flag_protocol_depth == 0:
-                r = right()
-                return self.bool_and(left, r) if is_and else self.bool_or(left, r)
+            plain = self.flag_protocol_depth == 0
 
             def result(val):
                 return self._to_bool(val) if only_tested else val
@@ -678,15 +678,37 @@ class Context:
                     # known while compiling: the operand that decides is known too
                     return result(right()) if bool(l) == is_and else result(left)
             cond = self._to_bool(left)
-            decided_by_left = lambda *args, _context: (cond if only_tested else left,)
-            decided_by_right = lambda *args, _context: (result(right()),)
-            if is_and:
-                res = self._if(cond, decided_by_right, decided_by_left, inputs, None)[0]
-            else:
-                res = self._if(cond, decided_by_left, decided_by_right, inputs, None)[0]
-            if isinstance(res.value, lib.builtins.object) and not isinstance(left.value, lib.builtins.object):
-                raise NotImplementedError("`and` / `or` used as a value with operands of different types")
-            return res
+            if not plain:
+                decided_by_left = lambda *args, _context: (cond if only_tested else left,)
+                decided_by_right = lambda *args, _context: (result(right()),)
+                if is_and:
+                    res = self._if(cond, decided_by_right, decided_by_left, inputs, None)[0]
+                else:
+                    res = self._if(cond, decided_by_left, decided_by_right, inputs, None)[0]
+                if isinstance(res.value, lib.builtins.object) and not isinstance(left.value, lib.builtins.object):
+                    raise NotImplementedError("`and` / `or` used as a value with operands of different types")
+                return res
+
+            # Plain compile: the right operand's branch is traced first (for `or`, on `not left`),
+            # so whether the operands' types agree is known before the left one's is.
+            as_bool = [only_tested]
+
+            def decided_by_right(*args, _context):
+                r = right()
+                if not as_bool[0]:
+                    try:
+                        same = r.value.__hipy_get_type__() == left.value.__hipy_get_type__()
+                    except Exception:
+                        same = False
+                    if not same:
+                        as_bool[0] = True
+                return (self._to_bool(r) if as_bool[0] else r,)
+
+            def decided_by_left(*args, _context):
+                return (cond if as_bool[0] else left,)
+
+            branch_cond = cond if is_and else self.bool_not(cond)
+            return self._if(branch_cond, decided_by_right, decided_by_left, inputs, None)[0]
 
     def bool_not(self, arg, _action_id=None):
         with self.handle_action(_action_id):

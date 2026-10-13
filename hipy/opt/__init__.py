@@ -51,6 +51,17 @@
 #      calls any more (inline.py leaves the now-unreferenced original
 #      behind; fusion can do the same for a superseded loop-body
 #      function).
+#   6b. peepholes + stream_producers -- local rewrites now that inlined
+#      helpers meet their callers: s.split(sep)[k]/findall(...)[k] find
+#      only the k-th piece, len(a & b)/len(a | b) count without building
+#      the set, Counter-style `d[k] = d.get(k) + 1` is one try_emplace,
+#      s[i] == "c" compares a char, acc + json.dumps(x) escapes onto acc;
+#      a for-loop over split/findall/nlargest walks the pieces as they
+#      are found instead of building the list. Then dead code again.
+#      (Their loop bodies take the piece as a std::string_view where they
+#      only read it: stream_producers.apply_views, after view_analysis.)
+#   6c. escape_analysis, view_analysis, record_by_ref -- type annotations
+#      only, on the final shape of the module (see each pass below).
 #   7. eager_free is NOT enabled here. It has a real correctness bug:
 #      its "last use" tracking only walks a function's top-level op
 #      list, so for a value threaded through a loop (list-iter/range-
@@ -81,6 +92,9 @@ import hipy.opt.eliminate_dead_symbols as eliminate_dead_symbols
 import hipy.opt.eager_free as eager_free
 import hipy.opt.escape_analysis as escape_analysis
 import hipy.opt.view_analysis as view_analysis
+import hipy.opt.record_by_ref as record_by_ref
+import hipy.opt.stream_producers as stream_producers
+import hipy.opt.peepholes as peepholes
 from hipy import ir
 
 
@@ -106,6 +120,12 @@ def run_default_optimizations(module: "ir.Module", entry_fn_name: str):
     eliminate_dead_code.run(module)
     eliminate_dead_ifelse_results.run(module)
     eliminate_dead_symbols.run(module, entry_fn_name)
+    # After inlining (a split inside an inlined helper meets the loop that walks it only now) and
+    # before the analyses below, which see the rewritten loops: a for-loop over s.split(...)/
+    # findall(...) walks the pieces as they are found, without building the list.
+    peepholes.apply(module)
+    stream_producers.apply(module)
+    eliminate_dead_code.run(module)     # (constants only the rewritten ops used)
     # Last, deliberately: a full fresh scan of the final module rather
     # than an incremental worklist pass, so unlike list_patterns.fuse it
     # can't miss anything inside code another pass cloned -- but for the
@@ -124,4 +144,9 @@ def run_default_optimizations(module: "ir.Module", entry_fn_name: str):
     # can never move it out from under a still-live view. See
     # view_analysis.py's module docstring for the soundness condition.
     view_analysis.apply_view_specialization(module)
+    # ... and a streaming loop's body takes its piece as a std::string_view when it only reads it.
+    stream_producers.apply_views(module)
+    # Last of all: only retypes records (and the parameters receiving them) and pins values, so
+    # it sees the final shape of every loop and try/except. See record_by_ref.py.
+    record_by_ref.apply(module)
     return module

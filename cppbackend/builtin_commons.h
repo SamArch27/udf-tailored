@@ -10,6 +10,10 @@
 #include <functional>
 #include <stdexcept>
 #include <unordered_map>
+#include <algorithm>
+#include <tuple>
+#include <utility>
+#include <initializer_list>
 #include <unordered_set>
 namespace builtin {
     // ---------------------------------------------------------------------
@@ -163,8 +167,126 @@ namespace builtin {
         bool operator()(std::string_view a, std::string_view b) const { return a == b; }
     };
 
+    // ---------------------------------------------------------------------
+    // ordered_map: the C++ representation of a Python dict. Iterates in insertion order, as a
+    // Python dict does (a std::unordered_map iterates in hash order, so `for k in d`,
+    // heapq.nlargest over a Counter's ties, ... came out in a different order than CPython's).
+    //
+    // Entries live in one vector, in insertion order; an open-addressing table of entry
+    // positions (linear probing, at most half full) finds them by key. A key's position is
+    // fixed once inserted (Python's rule too: re-assigning d[k] keeps k where it was). Python
+    // dicts here never lose an entry (no del/pop in the compiled subset), so no erase.
+    //
+    // Lookups (find/contains/count) are heterogeneous whenever Hash/Eq are transparent: a
+    // std::string_view key looks up a string-keyed map without building a std::string.
+    // ---------------------------------------------------------------------
+    template<class K, class V, class Hash = std::hash<K>, class Eq = std::equal_to<K>>
+    class ordered_map {
+    public:
+        using key_type = K;
+        using mapped_type = V;
+        using value_type = std::pair<K, V>;
+        using iterator = typename std::vector<value_type>::iterator;
+        using const_iterator = typename std::vector<value_type>::const_iterator;
+
+        ordered_map() = default;
+        ordered_map(std::initializer_list<std::pair<const K, V>> init) {
+            reserve(init.size());
+            for (auto& kv : init) try_emplace(kv.first, kv.second);
+        }
+
+        size_t size() const { return entries_.size(); }
+        bool empty() const { return entries_.empty(); }
+        iterator begin() { return entries_.begin(); }
+        iterator end() { return entries_.end(); }
+        const_iterator begin() const { return entries_.begin(); }
+        const_iterator end() const { return entries_.end(); }
+
+        void reserve(size_t n) {
+            entries_.reserve(n);
+            hashes_.reserve(n);
+            if (n * 2 > slots_.size()) rehash(n * 2);
+        }
+
+        template<class Q>
+        iterator find(const Q& key) {
+            size_t i = lookup(key, Hash{}(key));
+            return i == npos ? entries_.end() : entries_.begin() + i;
+        }
+        template<class Q>
+        const_iterator find(const Q& key) const {
+            size_t i = lookup(key, Hash{}(key));
+            return i == npos ? entries_.end() : entries_.begin() + i;
+        }
+        template<class Q>
+        bool contains(const Q& key) const { return lookup(key, Hash{}(key)) != npos; }
+        template<class Q>
+        size_t count(const Q& key) const { return contains(key) ? 1 : 0; }
+
+        // inserts (k, V(args...)) unless k is already there; never overwrites
+        template<class KK, class... Args>
+        std::pair<iterator, bool> try_emplace(KK&& key, Args&&... args) {
+            size_t h = Hash{}(key);
+            size_t i = lookup(key, h);
+            if (i != npos) return {entries_.begin() + i, false};
+            if ((entries_.size() + 1) * 2 > slots_.size()) rehash(std::max<size_t>(16, slots_.size() * 2));
+            entries_.emplace_back(std::piecewise_construct, std::forward_as_tuple(std::forward<KK>(key)),
+                                  std::forward_as_tuple(std::forward<Args>(args)...));
+            hashes_.push_back(h);
+            place(entries_.size() - 1, h);
+            return {entries_.end() - 1, true};
+        }
+        template<class KK, class VV>
+        std::pair<iterator, bool> emplace(KK&& key, VV&& value) {
+            return try_emplace(std::forward<KK>(key), std::forward<VV>(value));
+        }
+        std::pair<iterator, bool> insert(value_type kv) {
+            return try_emplace(std::move(kv.first), std::move(kv.second));
+        }
+        V& operator[](const K& key) { return try_emplace(key).first->second; }
+        V& operator[](K&& key) { return try_emplace(std::move(key)).first->second; }
+
+        bool operator==(const ordered_map& other) const {     // Python: same items, any order
+            if (size() != other.size()) return false;
+            for (auto& kv : entries_) {
+                auto it = other.find(kv.first);
+                if (it == other.end() || !(it->second == kv.second)) return false;
+            }
+            return true;
+        }
+
+    private:
+        static constexpr size_t npos = static_cast<size_t>(-1);
+        std::vector<value_type> entries_;
+        std::vector<size_t> hashes_;
+        std::vector<uint32_t> slots_;     // 0 = empty, else entry position + 1; size a power of two
+
+        template<class Q>
+        size_t lookup(const Q& key, size_t h) const {
+            if (slots_.empty()) return npos;
+            size_t mask = slots_.size() - 1;
+            for (size_t j = h & mask;; j = (j + 1) & mask) {
+                uint32_t s = slots_[j];
+                if (s == 0) return npos;
+                if (hashes_[s - 1] == h && Eq{}(entries_[s - 1].first, key)) return s - 1;
+            }
+        }
+        void place(size_t i, size_t h) {
+            size_t mask = slots_.size() - 1;
+            size_t j = h & mask;
+            while (slots_[j] != 0) j = (j + 1) & mask;
+            slots_[j] = static_cast<uint32_t>(i + 1);
+        }
+        void rehash(size_t n) {
+            size_t cap = 16;
+            while (cap < n) cap *= 2;
+            slots_.assign(cap, 0);
+            for (size_t i = 0; i < entries_.size(); i++) place(i, hashes_[i]);
+        }
+    };
+
     template<typename V>
-    using string_keyed_map = std::unordered_map<std::string, V, transparent_string_hash, transparent_string_equal>;
+    using string_keyed_map = ordered_map<std::string, V, transparent_string_hash, transparent_string_equal>;
     using string_set = std::unordered_set<std::string, transparent_string_hash, transparent_string_equal>;
 
 }

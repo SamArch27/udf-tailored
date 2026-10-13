@@ -7,6 +7,7 @@ from typing import Any, Dict
 
 from jinja2 import Template, FileSystemLoader, Environment
 from hipy import ir
+from hipy.opt import stream_producers
 
 current_dir = os.path.dirname(os.path.realpath(__file__))
 
@@ -169,6 +170,7 @@ class CPPBackend:
         # of `const&` -- see the ir.RecordGet case in generate_op for why
         # that's required for std::move on it to actually move.
         self._current_safe_record = None
+        self._owned_records = set()
         # Names of functions that are the `try` half of a try_except op
         # (filled by generate_module). While generating one of them,
         # _in_try_fn is set and _try_fn_ret holds its C++ result type, so
@@ -272,7 +274,8 @@ class CPPBackend:
             excluded = set()
             for fn in self.module.block.ops:
                 for op in self._all_ops_recursive(fn.body.ops):
-                    if isinstance(op, ir.CallBuiltin) and op.name in ("list.iter", "scalar.string.iter", "json.list_iter"):
+                    if isinstance(op, ir.CallBuiltin) and op.name in ("list.iter", "scalar.string.iter", "json.list_iter",
+                                                                       *stream_producers.STREAM_ITERS):
                         match op.args[0].producer:
                             case ir.FunctionRef(func=loop_func, closure=None):
                                 call_counts[loop_func] = call_counts.get(loop_func, 0) + 1
@@ -365,8 +368,47 @@ class CPPBackend:
         # for any function not in that set, or for its closure
         # parameter (args[0]), which is always still excluded.
         safe_record = fn.args[1] if fn in self.loop_accumulator_by_value else None
+        self._owned_records = self._find_owned_records(fn)
         self._scan_last_use_block(fn.body.ops, last_use, set(), safe_record)
         return last_use
+
+    # Builtins whose result is a fresh record owned by the calling function: a loop's final
+    # loop-carried values, a try/except's result.
+    _OWNED_RESULT_BUILTINS = frozenset({
+        "try_except", "try_or_default", "list.iter", "scalar.string.iter", "json.list_iter",
+        "json.dict_iter_keys", "json.dict_iter_values", "json.dict_iter_items", "dict.iter_keys",
+        "dict.iter_items", "range.iter", "while.iter"}) | stream_producers.STREAM_ITERS
+
+    def _find_owned_records(self, fn: ir.Function):
+        """The record values in `fn` that nothing else shares -- the result of a loop or a
+        try/except (_OWNED_RESULT_BUILTINS) -- and that are only ever taken apart, each field read
+        at most once. Unlike a record received as a parameter (shared with every other call, see
+        _scan_last_use_block's RecordGet exclusion), a field of such a record may be moved out at
+        its last use: nothing will read it again. Typical gain: a UDF's try/except result, and a
+        loop's accumulated string, are moved out instead of copied."""
+        uses = {}
+        candidates = []
+
+        def walk(block):
+            for op in block.ops:
+                if not op.get_nested_blocks():
+                    # (an ir.IfElse also lists what its branches use; those uses are counted
+                    # where they happen, inside the branches)
+                    for v in op.get_used_values():
+                        uses.setdefault(v, []).append(op)
+                if (isinstance(op, ir.CallBuiltin) and op.name in self._OWNED_RESULT_BUILTINS
+                        and isinstance(op.result.type, ir.RecordType)):
+                    candidates.append(op.result)
+                for nested in op.get_nested_blocks():
+                    walk(nested)
+
+        walk(fn.body)
+        owned = set()
+        for r in candidates:
+            us = uses.get(r, [])
+            if us and all(isinstance(u, ir.RecordGet) for u in us) and len({u.member for u in us}) == len(us):
+                owned.add(r)
+        return owned
 
     def _scan_last_use_block(self, ops, last_use, used, safe_record=None):
         """Reverse-scans one straight-line op list -- a function body, or
@@ -444,9 +486,13 @@ class CPPBackend:
             for v in op.get_used_values():
                 if v not in used:
                     used.add(v)
-                    if isinstance(v.producer, ir.Function):
+                    if isinstance(v.producer, ir.Function) and v is not safe_record:
+                        # (a parameter is taken by const reference -- except the by-value loop
+                        # state, see loop_accumulator_by_value, which this call owns outright and
+                        # can move on, e.g. a filtered loop's unchanged state on its skip branch)
                         continue
-                    if isinstance(v.producer, ir.RecordGet) and v.producer.record is not safe_record:
+                    if (isinstance(v.producer, ir.RecordGet) and v.producer.record is not safe_record
+                            and v.producer.record not in self._owned_records):
                         # A RecordGet doesn't create a fresh, independently-
                         # owned value -- generate_param_type/RecordGet's own
                         # codegen (Phase 2) binds it as a `const&` straight
@@ -546,7 +592,7 @@ class CPPBackend:
         val_t = self.generate_type(val_type)
         if isinstance(key_type, ir.StringType):
             return f"builtin::string_keyed_map<{val_t}>"
-        return f"std::unordered_map<{self.generate_type(key_type)},{val_t}>"
+        return f"builtin::ordered_map<{self.generate_type(key_type)},{val_t}>"
 
     def generate_type(self, t):
         match t:
@@ -593,6 +639,10 @@ class CPPBackend:
                 ptr = "builtin::ref_ptr" if boxed else "builtin::stack_ptr"
                 return f"{ptr}<{self.generate_dict_cpp_type(key_type, value_type)}>"
             case ir.RecordType(members=members):
+                if getattr(t, "by_ref", False):
+                    # (hipy/opt/record_by_ref.py: a loop's read-only inputs / a try body's closure,
+                    # referring to values that outlive the call instead of copying them)
+                    return "std::tuple<" + ", ".join(f"const {self.generate_type(m[1])}&" for m in members) + ">"
                 return "std::tuple<" + ", ".join(map(lambda m: self.generate_type(m[1]), members)) + ">"
             case ir.JsonType():
                 return "simdjson::dom::element"
@@ -856,6 +906,34 @@ class CPPBackend:
         out = _re.sub(r"\\(\d)", r"$\1", out)
         return out
 
+    def _re_var(self, pattern):
+        """The process-lifetime global CompiledPattern for `pattern` (one per distinct pattern
+        text, see generate_re_builtin's comment)."""
+        if pattern in self.re_pattern_cache:
+            return self.re_pattern_cache[pattern]
+        re_var = f"__hipy_re{self.generate_unique_id()}"
+        self.re_pattern_cache[pattern] = re_var
+        self.global_constants += f'const builtin::string::CompiledPattern {re_var}(R"HIPYRE({pattern})HIPYRE");\n'
+        return re_var
+
+    def _loop_element_type(self, op):
+        """The type of the element parameter (args[2]) of a loop builtin's function."""
+        ref = op.args[0].producer
+        if isinstance(ref, ir.FunctionRef) and len(ref.func.args) >= 3:
+            return ref.func.args[2].type
+        return None
+
+    def _loop_continue_expr(self, op):
+        """For a loop written as a callback returning "go on?": the expression that is false once
+        the loop body has run a `break` (the "stop_unless" member, see _loop_exit), else true."""
+        member = (op.attributes or {}).get("stop_unless")
+        if member is None or not isinstance(op.result.type, ir.RecordType):
+            return "true"
+        names = [name for name, _ in op.result.type.members]
+        if member not in names or not isinstance(op.result.type.members[names.index(member)][1], ir.BoolType):
+            return "true"
+        return f"static_cast<bool>(std::get<{names.index(member)}>({self.generate_value(op.result)}))"
+
     def generate_re_builtin(self, op):
         pattern = op.attributes["pattern"]
         # Hoisted to a real, process-lifetime C++ global -- compiled
@@ -892,12 +970,7 @@ class CPPBackend:
         # backtracking engine, supports lookahead/lookbehind/backreferences
         # that std::regex's ECMAScript grammar doesn't (at least in this
         # libstdc++ build).
-        if pattern in self.re_pattern_cache:
-            re_var = self.re_pattern_cache[pattern]
-        else:
-            re_var = f"__hipy_re{self.generate_unique_id()}"
-            self.re_pattern_cache[pattern] = re_var
-            self.global_constants += f'const builtin::string::CompiledPattern {re_var}(R"HIPYRE({pattern})HIPYRE");\n'
+        re_var = self._re_var(pattern)
         match op.name:
             case "re.findall_group1":
                 # Bulk producer, same shape as scalar.string.split above:
@@ -1200,7 +1273,7 @@ class CPPBackend:
                 elem_type = op.args[0].producer.func.args[2].type
                 match op.name:
                     case "json.dict_iter_keys":
-                        elem = "std::string(__hipy_k)"
+                        elem = "__hipy_k" if getattr(elem_type, "view", False) else "std::string(__hipy_k)"
                     case "json.dict_iter_values":
                         elem = f"builtin::json_as<{self.generate_type(elem_type)}>(__hipy_v)"
                     case _:
@@ -1237,6 +1310,46 @@ class CPPBackend:
                 # makes json.dumps fusable with a comprehension/genexp that
                 # feeds it, the same way str.join already is).
                 return f"{self.generate_result(op.result)} =  builtin::json_dumps_str_escape({self.generate_value(op.args[0])});"
+            case "scalar.string.concatenate_json_escaped":
+                a, x = op.args
+                if op in self.last_use.get(a, ()) and self._expensive_to_copy(a.type):
+                    acc = f"std::move({self.generate_value(a)})"
+                elif isinstance(a.type, ir.StringType) and a.type.view:
+                    acc = f"std::string({self.generate_value(a)})"
+                else:
+                    acc = self.generate_value(a)
+                return f"{self.generate_result(op.result)} =  builtin::concat_json_escaped({acc}, {self.generate_value(x)});"
+            case "scalar.string.split.nth" | "scalar.string.split_whitespace.nth" | "re.findall_group1.nth":
+                # s.split(sep)[k] / re.findall(p, s)[k] without the list (peepholes.py)
+                args = [self.generate_value(a) for a in op.args]
+                match op.name:
+                    case "scalar.string.split.nth":
+                        call = f"builtin::string::split_nth({', '.join(args)})"
+                    case "scalar.string.split_whitespace.nth":
+                        call = f"builtin::string::split_whitespace_nth({', '.join(args)})"
+                    case _:
+                        call = f"builtin::string::re_findall_group1_nth({args[0]}, {self._re_var(op.attributes['pattern'])}, {args[1]})"
+                return f"""
+    {self.generate_result(op.result)};
+    {{
+        auto __hipy_piece = {call};
+        if (!__hipy_piece) {{
+            {self._raise_or_fail("list index out of range")}
+        }}
+        {self.generate_value(op.result)} = std::string(*__hipy_piece);
+    }}
+    """
+            case "scalar.string.at_eq":
+                # s[i] == "c" / s[i] != "c" without the one-character string (peepholes.py),
+                # with scalar.string.at's bounds check
+                s_, i_ = (self.generate_value(a) for a in op.args)
+                c = op.attributes["char"]
+                c_lit = str(ord(c))     # (an ASCII char, compared as its code)
+                cmp = "!=" if op.attributes["negate"] else "=="
+                return (f"{self.generate_result(op.result)};\n"
+                        f"if ({i_} < 0 || static_cast<size_t>({i_}) >= {s_}.size()) "
+                        f"{self._raise_or_fail('string index out of range')}\n"
+                        f"{self.generate_value(op.result)} = static_cast<unsigned char>({s_}[static_cast<size_t>({i_})]) {cmp} {c_lit};")
             case "scalar.string.lower":
                 return f"{self.generate_result(op.result)} =  builtin::string::lower({self.generate_value(op.args[0])});"
             case "scalar.string.upper":
@@ -1308,6 +1421,9 @@ class CPPBackend:
                             f"{self.generate_result(op.result)}(&{storage_var});")
                 return f"{self.generate_result(op.result)} = builtin::make_ref<std::vector<{elem_t}>>();"
             case "list.append":
+                if isinstance(op.args[1].type, ir.StringType) and op.args[1].type.view:
+                    # a std::string_view (view_analysis): the list stores its own copy
+                    return f"{self.generate_value(op.args[0])}->emplace_back({self.generate_value(op.args[1])});"
                 return f"{self.generate_value(op.args[0])}->push_back({self.maybe_move(op, op.args[1])});"
             case "list.iter":
                 iter_var = f"v{self.generate_unique_id()}"
@@ -1329,6 +1445,37 @@ class CPPBackend:
                 {self._loop_exit(op)}
             }}
                         """
+            case ("scalar.string.split.iter" | "scalar.string.split_whitespace.iter" | "re.findall_group1.iter"
+                  | "dict.top_n_keys_by_value.iter"):
+                # A loop over the pieces of a split/findall as they are found, without the list
+                # (hipy/opt/stream_producers.py): args = [fn, ro, iv, <the producer's args>].
+                acc = self._loop_accumulator_call_arg(op)
+                elem_t = self._loop_element_type(op)
+                elem = "__hipy_piece" if isinstance(elem_t, ir.StringType) and elem_t.view else "std::string(__hipy_piece)"
+                go_on = self._loop_continue_expr(op)
+                body = (f"[&](std::string_view __hipy_piece) {{ {self.generate_value(op.result)} = "
+                        f"{self.generate_value(op.args[0])}({self.generate_value(op.args[1])},{acc}, {elem}); "
+                        f"return {go_on}; }}")
+                src = op.args[3:]
+                match op.name:
+                    case "dict.top_n_keys_by_value.iter":
+                        return f"""
+    {self.generate_result(op.result)} = {self.generate_value(op.args[2])};
+    builtin::top_n_keys_by_value_for_each(*{self.generate_value(src[0])}, {self.generate_value(src[1])}, {body});
+                """
+                    case "scalar.string.split.iter":
+                        call = (f"builtin::string::split_for_each({self.generate_value(src[0])}, "
+                                f"{self.generate_value(src[1])}, {self.generate_value(src[2])}, {body});")
+                    case "scalar.string.split_whitespace.iter":
+                        call = (f"builtin::string::split_whitespace_for_each({self.generate_value(src[0])}, "
+                                f"{self.generate_value(src[1])}, {body});")
+                    case _:
+                        call = (f"builtin::string::re_findall_group1_for_each({self.generate_value(src[0])}, "
+                                f"{self._re_var(op.attributes['pattern'])}, {body});")
+                return f"""
+    {self.generate_result(op.result)} = {self.generate_value(op.args[2])};
+    {call}
+                """
             case "list.length":
                 return f"{self.generate_result(op.result)} = {self.generate_value(op.args[0])}->size();"
             case "list.at":
@@ -1379,6 +1526,12 @@ class CPPBackend:
                             f"{self.generate_result(op.result)}(&{storage_var});")
                 return f"{self.generate_result(op.result)} = builtin::make_ref<{set_t}>();"
             case "set.insert":
+                if isinstance(op.args[1].type, ir.StringType) and op.args[1].type.view:
+                    # a std::string_view (view_analysis): heterogeneous lookup first, so a piece
+                    # already in the set is not copied
+                    s = self.generate_value(op.args[0])
+                    v = self.generate_value(op.args[1])
+                    return f"if (!{s}->contains({v})) {s}->emplace({v});"
                 return f"{self.generate_value(op.args[0])}->insert({self.maybe_move(op, op.args[1])});"
             case "set.to_list":
                 elem_t = self.generate_type(op.result.type.element_type)
@@ -1552,6 +1705,34 @@ class CPPBackend:
         {self.generate_value(op.result)} = {elem};
     }}
     """
+            case "set.intersect_size":
+                # len(a & b) without building a & b (peepholes.py)
+                a, b = (self.generate_value(v) for v in op.args)
+                return f"""
+    {self.generate_result(op.result)} = 0;
+    {{
+        auto& __hipy_a = *{a}; auto& __hipy_b = *{b};
+        auto& __hipy_small = __hipy_a.size() < __hipy_b.size() ? __hipy_a : __hipy_b;
+        auto& __hipy_big = __hipy_a.size() < __hipy_b.size() ? __hipy_b : __hipy_a;
+        for (const auto& __hipy_v : __hipy_small) {{ if (__hipy_big.contains(__hipy_v)) {self.generate_value(op.result)}++; }}
+    }}
+    """
+            case "set.union_size":
+                # len(a | b) without building a | b: |a| + |b \\ a| (peepholes.py)
+                a, b = (self.generate_value(v) for v in op.args)
+                return f"""
+    {self.generate_result(op.result)} = {a}->size();
+    {{
+        auto& __hipy_a = *{a};
+        for (const auto& __hipy_v : *{b}) {{ if (!__hipy_a.contains(__hipy_v)) {self.generate_value(op.result)}++; }}
+    }}
+    """
+            case "dict.count_add":
+                # `if k in d: d[k] = d[k] + a else: d[k] = b` in one lookup (peepholes.py); a view
+                # key is copied only when it is inserted (ordered_map::try_emplace is heterogeneous)
+                return (f"{{ auto __hipy_ins = {self.generate_value(op.args[0])}->try_emplace("
+                        f"{self.maybe_move(op, op.args[1])}, {op.attributes['init']}); "
+                        f"if (!__hipy_ins.second) __hipy_ins.first->second += {op.attributes['add']}; }}")
             case "dict.contains":
                 return f"{self.generate_result(op.result)} = {self.generate_value(op.args[0])}->contains({self.generate_value(op.args[1])});"
             case "dict.iter_keys":
@@ -1576,20 +1757,11 @@ class CPPBackend:
                 return f"{self.generate_result(op.result)} = {self.generate_value(op.args[0])}->size();"
             case "dict.top_n_keys_by_value":
                 key_t = self.generate_type(op.result.type.element_type)
-                val_t = self.generate_type(op.args[0].type.val_type)
                 d = self.generate_value(op.args[0])
                 n = self.generate_value(op.args[1])
-                into = f"""
-        std::vector<std::pair<{val_t}, {key_t}>> __hipy_pairs;
-        __hipy_pairs.reserve({d}->size());
-        for (auto& __hipy_kv : *{d}) {{ __hipy_pairs.emplace_back(__hipy_kv.second, __hipy_kv.first); }}
-        int64_t __hipy_n = std::min<int64_t>({n}, (int64_t) __hipy_pairs.size());
-        std::partial_sort(__hipy_pairs.begin(), __hipy_pairs.begin() + __hipy_n, __hipy_pairs.end(),
-            [](const auto& a, const auto& b) {{ return a.first > b.first; }});
-        for (int64_t __hipy_i = 0; __hipy_i < __hipy_n; __hipy_i++) {{
-            __hipy_out.push_back(__hipy_pairs[__hipy_i].second);
-        }}
-    """
+                # heapq.nlargest(n, d, key=d.get): see builtin::top_n_keys_by_value_for_each
+                into = (f"builtin::top_n_keys_by_value_for_each(*{d}, {n}, [&](const auto& __hipy_k) "
+                        f"{{ __hipy_out.push_back(__hipy_k); return true; }});")
                 return self.generate_bulk_fill(op, f"std::vector<{key_t}>", into)
             case "array.create_empty":
                 num_dimensions = len(op.result.type.shape)
@@ -2110,7 +2282,9 @@ class CPPBackend:
                 # as the set case above: an explicitly-typed
                 # std::initializer_list<...>{...} so template argument
                 # deduction has a concrete type to deduce Args from.
-                if self._dedup_constant_global(r, "dict", frozenset(v.items())):
+                # (keyed by the items in order: two dicts with the same items in another order
+                # iterate differently)
+                if self._dedup_constant_global(r, "dict", tuple(v.items())):
                     return ""
                 key_t = self.generate_type(r.type.key_type)
                 val_t = self.generate_type(r.type.val_type)
@@ -2139,10 +2313,18 @@ class CPPBackend:
                 else:
                     return f"{self.generate_result(r)} = {self.generate_constant(v)};"
             case ir.Return(values=[value]):
+                if (isinstance(value.producer, ir.RecordGet) and self._expensive_to_copy(value.type)
+                        and (value.producer.record is self._current_safe_record
+                             or value.producer.record in self._owned_records)):
+                    # (a reference into a record this call owns: returning it would copy)
+                    return f"return std::move({self.generate_value(value)});"
                 return f"return {self.generate_value(value)};"
             case ir.CallBuiltin():
                 return self.generate_builtin(op)
             case ir.MakeRecord(values=values, result=r):
+                if getattr(r.type, "by_ref", False):
+                    vals = [self.generate_value(values[field]) for field, _ in r.type.members]
+                    return f"{self.generate_result(r)} = std::forward_as_tuple({', '.join(vals)});"
                 vals = [self.maybe_move(op, values[field]) for field, _ in r.type.members]
                 return f"{self.generate_result(r)} = std::make_tuple({', '.join(vals)});"
             case ir.RecordGet(record=record, member=field, result=r):
@@ -2181,7 +2363,7 @@ class CPPBackend:
                 field_names = [m[0] for m in record.type.members]
                 pos = field_names.index(field)
                 get_expr = f"std::get<{pos}>({self.generate_value(record)})"
-                if record is self._current_safe_record:
+                if record is self._current_safe_record or record in self._owned_records:
                     return f"{self.generate_type(r.type)}& {self.generate_value(r)} = {get_expr};"
                 elif self._expensive_to_copy(r.type):
                     return f"const {self.generate_type(r.type)}& {self.generate_value(r)} = {get_expr};"
@@ -2243,6 +2425,10 @@ class CPPBackend:
                         return f"{ptr_t} {self.generate_value(r)} = &{name};"
                     return f"{self.generate_result(r)} = &{name};"
                 else:
+                    if getattr(op, "_called_directly_only", False):
+                        # try_except calls the function by name with its closure (generate_builtin's
+                        # call()): a builtin::bound_fn here would only copy the closure, unused
+                        return ""
                     return f"{self.generate_result(r)} = builtin::bound_fn(&{name}, {self.generate_value(closure)});"
 
             case ir.IfElse(cond=cond, ifBody=ifBody, elseBody=elseBody, results=results):
@@ -2505,8 +2691,10 @@ class CPPBackend:
                     lines.append(f"        std::string_view arg{i}(in{i}_data[idx{i}].GetData(), "
                                  f"in{i}_data[idx{i}].GetSize());")
                 else:
-                    lines.append(f"        std::string arg{i}(in{i}_data[idx{i}].GetData(), "
-                                 f"in{i}_data[idx{i}].GetSize());")
+                    # one buffer per thread, reused row after row: a copy, but no allocation once
+                    # it is as long as the longest input so far (the UDF takes it by const&)
+                    lines.append(f"        static thread_local std::string arg{i};")
+                    lines.append(f"        arg{i}.assign(in{i}_data[idx{i}].GetData(), in{i}_data[idx{i}].GetSize());")
                 call_args.append(f"arg{i}")
             else:
                 call_args.append(f"in{i}_data[idx{i}]")

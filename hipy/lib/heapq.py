@@ -11,9 +11,10 @@ hipy.register(sys.modules[__name__])
 def nlargest(n, counts, key=None):
     """Narrow stand-in for heapq.nlargest(n, counts, key=...): takes a
     dict[str, int] (as produced by collections.Counter) and returns the n
-    keys with the largest values, ties broken arbitrarily (not
-    necessarily matching real heapq's tie-breaking order -- fine for
-    frequentterms, which doesn't depend on tie order). Hardcoded to
+    keys with the largest values, ties in the dict's insertion order --
+    exactly real heapq's order (nlargest is stable), and dicts iterate in
+    insertion order here as in Python (builtin::ordered_map) -- and []
+    for n <= 0. Hardcoded to
     str-keyed dicts (the only case actually needed) rather than generic
     over the key type; doesn't support a plain iterable input (only a
     dict).

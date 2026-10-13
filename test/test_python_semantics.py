@@ -330,3 +330,39 @@ def fn_break_and_return_in_loop():
 
 def test_break_and_return_in_loop():
     _same_as_python(fn_break_and_return_in_loop)
+
+
+# `and`/`or` evaluate their right operand only when Python does, in every compile (an empty
+# word must not be indexed), and give the deciding operand when both have the same type.
+@hipy.compiled_function
+def fn_short_circuit():
+    for k in [not_constant(""), not_constant("ab"), not_constant("xy")]:
+        print(k != '' and k[0] == 'a', k == '' or k[0] == 'x', not (k and k[-1] == 'b'))
+    words = [w for w in not_constant("cat  sat").split(' ') if w != '' and w[0].lower() + w[1:] != 'sat']
+    print(words)
+    for name in [not_constant(""), not_constant("bob")]:
+        print(name or "nobody", name and name + "!")
+    n = not_constant(0)
+    print(n or 7, n and n + 1, not_constant(3) and n + 1)
+
+
+def test_short_circuit():
+    _same_as_python(fn_short_circuit)
+
+
+# A dict iterates in insertion order (re-assigning a key keeps its place), as in Python.
+@hipy.compiled_function
+def fn_dict_order():
+    d = {}
+    for w in not_constant("pear fig apple fig kiwi pear").split(' '):
+        if w in d:
+            d[w] = d[w] + 1
+        else:
+            d[w] = 1
+    print([k for k in d], [k + str(d[k]) for k in d])
+    lit = {"z": 1, "a": 2, "m": 3}
+    print([k for k in lit])
+
+
+def test_dict_order():
+    _same_as_python(fn_dict_order)

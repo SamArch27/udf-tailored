@@ -1,0 +1,224 @@
+# ---------------------------------------------------------------------
+# Peepholes: a few local rewrites that avoid building a value only to take one piece of it, or
+# looking the same key up three times.
+#
+#   s.split(sep)[k], re.findall(p, s)[k]     (k a constant >= 0, the list used nowhere else)
+#       -> scalar.string.split.nth / scalar.string.split_whitespace.nth / re.findall_group1.nth:
+#          scans only as far as the k-th piece and copies just that one, instead of building
+#          the whole list. Out of range raises IndexError exactly as before.
+#
+#   acc + json.dumps_str_escape(x)           (the escaped string used nowhere else)
+#       -> scalar.string.concatenate_json_escaped(acc, x): escapes `x` straight onto the end of
+#          `acc` (the shape json.dumps(list) is traced to, see hipy/lib/json.py) instead of into
+#          a temporary that is then appended.
+#
+#   s[i] == "c", s[i] != "c"                 (a one-character constant, s[i] used nowhere else)
+#       -> scalar.string.at_eq: compares one char in place, with the same bounds check, instead
+#          of building a one-character string.
+#
+#   if k in d: d[k] = d[k] + a               (collections.Counter, the classic counting loop;
+#   else:      d[k] = b                       a, b int constants, d[k] used nowhere else)
+#       -> dict.count_add(d, k, a, b): one hash lookup (try_emplace) instead of three
+#          (contains, find, operator[]).
+#
+#   len(a & b), len(a | b)                   (the new set used nowhere else)
+#       -> set.intersect_size / set.union_size: counts, without building the set (jaccard).
+#
+#   0 > len(s) (any constant <= 0; a slice's start bound, see _slice_bound in hipy/lib/builtins.py)
+#       -> False, and an if/else on a constant condition becomes the branch it takes: `s[:k]`
+#          no longer tests and merges its start bound on every call.
+#
+# Runs after inlining (so a helper's code meets its caller's), before stream_producers.
+# ---------------------------------------------------------------------
+from hipy import ir
+
+_NTH = {
+    "scalar.string.split": "scalar.string.split.nth",
+    "scalar.string.split_whitespace": "scalar.string.split_whitespace.nth",
+    "re.findall_group1": "re.findall_group1.nth",
+}
+_PURE_BETWEEN = (ir.FunctionRef, ir.MakeRecord, ir.RecordGet, ir.Constant, ir.Undef)
+# builtins that cannot fail and have no effect anyone else could observe: creating an empty
+# container
+_PURE_BUILTINS = {"dict.create", "list.create", "set.create"}
+
+
+def is_pure(op) -> bool:
+    """`op` neither fails nor has an effect: moving another op across it changes nothing."""
+    if isinstance(op, _PURE_BETWEEN):
+        return True
+    return isinstance(op, ir.CallBuiltin) and op.name in _PURE_BUILTINS and not op.args
+
+
+def _blocks(block):
+    yield block
+    for op in block.ops:
+        for nested in op.get_nested_blocks():
+            yield from _blocks(nested)
+
+
+def _uses(module):
+    uses = {}
+    for fn in module.block.ops:
+        if not isinstance(fn, ir.Function):
+            continue
+        for block in _blocks(fn.body):
+            for op in block.ops:
+                if op.get_nested_blocks():
+                    continue    # (an IfElse lists its branches' uses too; they are counted there)
+                for v in op.get_used_values():
+                    uses.setdefault(v, []).append(op)
+    return uses
+
+
+def _const(v):
+    p = v.producer
+    return p.v if isinstance(p, ir.Constant) else None
+
+
+def _only_pure_between(block, first, last):
+    i, j = block.ops.index(first), block.ops.index(last)
+    return i < j and all(is_pure(op) for op in block.ops[i + 1:j])
+
+
+def _replace(block, old, new_name, args, attributes=None):
+    """Turns `old` (in place, keeping its result value) into builtin `new_name`(args)."""
+    old.name = new_name
+    old.args = list(args)
+    old.attributes = attributes
+
+
+def _count_add(ifelse, uses):
+    """(d, k, a, b) if `ifelse` is `if k in d: d[k] = d[k] + a else: d[k] = b` (see above)."""
+    if ifelse.results:
+        return None
+    cond = ifelse.cond.producer
+    if not (isinstance(cond, ir.CallBuiltin) and cond.name == "dict.contains" and uses.get(ifelse.cond, []) == []):
+        return None
+    d, k = cond.args
+    then_ops, else_ops = ifelse.ifBody.ops, ifelse.elseBody.ops
+    if len(then_ops) != 5 or len(else_ops) != 3:
+        return None
+    get, a, add, set1, y1 = then_ops
+    b, set2, y2 = else_ops
+    ok = (isinstance(get, ir.CallBuiltin) and get.name == "dict.get" and get.args == [d, k]
+          and isinstance(a, ir.Constant) and type(a.v) is int
+          and isinstance(add, ir.CallBuiltin) and add.name == "scalar.int.add"
+          and sorted(map(id, add.args)) == sorted([id(get.result), id(a.result)])
+          and isinstance(set1, ir.CallBuiltin) and set1.name == "dict.set" and set1.args == [d, k, add.result]
+          and isinstance(y1, ir.Yield) and not y1.values
+          and isinstance(b, ir.Constant) and type(b.v) is int
+          and isinstance(set2, ir.CallBuiltin) and set2.name == "dict.set" and set2.args == [d, k, b.result]
+          and isinstance(y2, ir.Yield) and not y2.values
+          and isinstance(getattr(d.type, "val_type", None), ir.IntType)
+          and all(uses.get(v, []) == [u] for v, u in ((get.result, add), (add.result, set1), (a.result, add),
+                                                    (b.result, set2))))
+    return (d, k, a.v, b.v) if ok else None
+
+
+_LENGTHS = {"scalar.string.length", "scalar.string.char_length", "list.length", "dict.length", "set.length"}
+
+
+def _fold_length_compares(fn):
+    """`c > n` / `n < c` with c a constant <= 0 and n a length: False."""
+    for block in _blocks(fn.body):
+        for op in list(block.ops):
+            if not (isinstance(op, ir.CallBuiltin) and op.name in ("scalar.int.compare.gt", "scalar.int.compare.lt")
+                    and len(op.args) == 2):
+                continue
+            c, n = op.args if op.name.endswith(".gt") else reversed(op.args)
+            cv = _const(c)
+            if (type(cv) is int and cv <= 0 and isinstance(n.producer, ir.CallBuiltin)
+                    and n.producer.name in _LENGTHS):
+                folded = ir.Constant(ir.Block(), False, op.result.type)
+                folded.result = op.result
+                op.result.producer = folded
+                block.ops[block.ops.index(op)] = folded
+
+
+def _inline_constant_ifelses(fn):
+    """An if/else whose condition is a constant is replaced by the ops of the branch it takes."""
+    changed = True
+    while changed:
+        changed = False
+        for block in _blocks(fn.body):
+            for op in block.ops:
+                if not isinstance(op, ir.IfElse) or type(_const(op.cond)) is not bool:
+                    continue
+                body = op.ifBody if _const(op.cond) else op.elseBody
+                if not body.ops or not isinstance(body.ops[-1], ir.Yield):
+                    continue
+                yielded = body.ops[-1].values
+                i = block.ops.index(op)
+                block.ops[i:i + 1] = body.ops[:-1]
+                for result, value in zip(op.results, yielded):
+                    for other in fn.body.ops:
+                        other.replace_uses(result, value)
+                changed = True
+                break
+            if changed:
+                break
+
+
+def apply(module: ir.Module):
+    for fn in module.block.ops:
+        if isinstance(fn, ir.Function):
+            _fold_length_compares(fn)
+            _inline_constant_ifelses(fn)
+    uses = _uses(module)
+    for fn in module.block.ops:
+        if not isinstance(fn, ir.Function):
+            continue
+        for block in _blocks(fn.body):
+            for op in list(block.ops):
+                if isinstance(op, ir.IfElse):
+                    m = _count_add(op, uses)
+                    cond = op.cond.producer
+                    if m is not None and cond in block.ops and _only_pure_between(block, cond, op):
+                        d, k, a, b = m
+                        new = ir.CallBuiltin(ir.Block(), "dict.count_add", [d, k], ir.void, attributes={"add": a, "init": b})
+                        block.ops[block.ops.index(op)] = new
+                        block.ops.remove(cond)
+                    continue
+                if not isinstance(op, ir.CallBuiltin):
+                    continue
+                if op.name == "list.at" and len(op.args) == 2:
+                    lst, k = op.args
+                    p = lst.producer
+                    kv = _const(k)
+                    if (isinstance(p, ir.CallBuiltin) and p.name in _NTH and p.result is lst
+                            and type(kv) is int and kv >= 0 and uses.get(lst, []) == [op]
+                            and p in block.ops and _only_pure_between(block, p, op)
+                            and isinstance(op.result.type, ir.StringType)):
+                        _replace(block, op, _NTH[p.name], list(p.args) + [k], dict(p.attributes or {}))
+                        block.ops.remove(p)
+                elif op.name == "set.length" and len(op.args) == 1:
+                    x = op.args[0]
+                    p = x.producer
+                    if (isinstance(p, ir.CallBuiltin) and p.name in ("set.intersect", "set.union") and p.result is x
+                            and len(p.args) == 2 and uses.get(x, []) == [op] and p in block.ops
+                            and _only_pure_between(block, p, op)):
+                        _replace(block, op, p.name + "_size", list(p.args))
+                        block.ops.remove(p)
+                elif op.name == "scalar.string.concatenate" and len(op.args) == 2:
+                    a, e = op.args
+                    p = e.producer
+                    if (isinstance(p, ir.CallBuiltin) and p.name == "json.dumps_str_escape" and p.result is e
+                            and uses.get(e, []) == [op] and p in block.ops and _only_pure_between(block, p, op)):
+                        _replace(block, op, "scalar.string.concatenate_json_escaped", [a, p.args[0]])
+                        block.ops.remove(p)
+                elif op.name in ("scalar.string.compare.eq", "scalar.string.compare.neq") and len(op.args) == 2:
+                    for at_pos in (0, 1):
+                        ch_v, at_v = op.args[1 - at_pos], op.args[at_pos]
+                        p = at_v.producer
+                        c = _const(ch_v)
+                        if (isinstance(p, ir.CallBuiltin) and p.name == "scalar.string.at" and p.result is at_v
+                                and isinstance(at_v.type, ir.StringType)
+                                and isinstance(c, str) and len(c) == 1 and ord(c) < 128
+                                and uses.get(at_v, []) == [op] and p in block.ops
+                                and _only_pure_between(block, p, op)):
+                            _replace(block, op, "scalar.string.at_eq", list(p.args),
+                                     {"char": c, "negate": op.name.endswith(".neq")})
+                            block.ops.remove(p)
+                            break
+    return module

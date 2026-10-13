@@ -30,18 +30,23 @@ def fn_with_except():
     print(frequentterms(not_constant('a b a c a b a'), not_constant(1)))
     print(frequentterms('apple apple apple banana banana cherry', 2))
     print(frequentterms(not_constant('apple apple apple banana banana cherry'), not_constant(2)))
+    # ties come back in first-occurrence order, as heapq.nlargest over a Counter gives them
+    print(frequentterms(not_constant('b a c b a c d'), not_constant(2)))
+    print(frequentterms(not_constant('zeta alpha mid zeta alpha mid omega'), not_constant(2)))
+    print(frequentterms(not_constant('x y z'), not_constant(5)))
+    print(frequentterms(not_constant('x y z'), not_constant(-1)) == '')
 
 
 def test_frequentterms_with_except():
     # Ground truth obtained by running the original, unmodified
-    # frequentterms.py directly in plain Python. Second input deliberately
-    # has no ties in count (apple=3, banana=2, cherry=1) -- with a tie,
-    # which of the tied words comes back depends on tie-breaking order,
-    # and heapq.nlargest's own narrow stand-in (hipy/lib/heapq.py)
-    # doesn't match real heapq's tie-breaking, by design/documented there.
+    # frequentterms.py directly in plain Python.
     hipy.interpreter.check_prints(fn_with_except, """
 a
 a
 apple banana
 apple banana
+b a
+zeta alpha
+x y z
+True
 """, debug=False)

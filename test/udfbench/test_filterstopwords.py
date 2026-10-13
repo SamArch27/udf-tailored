@@ -308,6 +308,8 @@ def fn_with_except():
     print(filterstopwords(not_constant('the cat sat on a mat')))
     print(filterstopwords('und der die das ist ein test'))
     print(filterstopwords(not_constant('und der die das ist ein test')))
+    # an empty word (two spaces) stops at k!='': k[0] is never evaluated for it
+    print(filterstopwords(not_constant('cat  sat on mat')))
 
 
 def test_filterstopwords_with_except():
@@ -316,4 +318,5 @@ cat sat mat
 cat sat mat
 test
 test
+cat sat mat
 """, debug=False)
