@@ -225,6 +225,8 @@ class DictType:
 
     def mangle(self):
         base = f"dict_{self.key_type.mangle()}_{self.val_type.mangle()}"
+        if getattr(self, "phf", None) is not None:      # hipy/opt/structure_specialization.py
+            base += f"_phf{id(self.phf)}"
         return base if self.boxed else base + "_unboxed"
 
     def __hash__(self):
@@ -366,6 +368,8 @@ class SetType:
 
     def mangle(self):
         base = f"set_{self.element_type.mangle()}" if self.element_type is not None else "set"
+        if getattr(self, "phf", None) is not None:      # hipy/opt/structure_specialization.py
+            base += f"_phf{id(self.phf)}"
         return base if self.boxed else base + "_unboxed"
 
     def __hash__(self):

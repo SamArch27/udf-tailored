@@ -89,8 +89,7 @@ _CONTAINER_CREATE = {"list.create", "dict.create", "set.create"}
 _BULK_CONTAINER_PRODUCE = {
     "scalar.string.split", "scalar.string.split_whitespace",
     "set.to_list", "dict.top_n_keys_by_value",
-    "json.loads_list_str", "json.loads_dict_str_str",
-    "json.loads_list_dict_str_str", "json.loads_list_list_str",
+    "json.loads_list_str",
     "re.findall_group1",
     "set.intersect", "set.union",
 }
@@ -100,7 +99,7 @@ _ITER_FAMILY = {"list.iter", "dict.iter_keys", "dict.iter_items", "scalar.string
                 # streaming split/findall loops (stream_producers.py): their source is a string, never
                 # a container, so only the read-only record position (args[1]) matters here
                 "scalar.string.split.iter", "scalar.string.split_whitespace.iter", "re.findall_group1.iter",
-                "dict.top_n_keys_by_value.iter"}
+                "dict.top_n_keys_by_value.iter", "itertools.combinations.iter"}
 
 # builtin name -> set of argument indices at which a container-typed
 # value may appear safely (it is only read or mutated in place there).
@@ -129,6 +128,8 @@ _SAFE_CONTAINER_ARG = {
     "set.intersect_size": {0, 1},
     "set.union_size": {0, 1},
     "dict.count_add": {0},
+    # peepholes' fused sep.join(lst) / json.dumps(lst): reads lst
+    "scalar.string.join_list": {2},
     "dict.top_n_keys_by_value.iter": {3},
 }
 

@@ -41,8 +41,15 @@ def write_compile_run_cpp(code, release=False):
     # Run the compiled binary
     print(f"env PYTHONPATH={':'.join(sys.path)} {standalone_build_path}/standalone")
     run_command = [f'{standalone_build_path}/standalone']
+    # The binary embeds libpython. Left to itself, the embedded interpreter looks for its
+    # standard library relative to the binary's own path, and in a build directory finds
+    # nothing ("Could not find platform dependent libraries <exec_prefix>": no lib-dynload, so
+    # no _decimal, _datetime, ...) -- or the wrong Python's. Point it at the installation of the
+    # Python running this (sys.base_prefix: the real one behind a venv, whose site-packages
+    # still arrive through PYTHONPATH), unless HIPY_PYTHONHOME says otherwise.
+    python_home = os.environ.get("HIPY_PYTHONHOME", sys.base_prefix)
     run_process = subprocess.Popen(run_command, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                   env={"PYTHONPATH": ':'.join(sys.path)})
+                                   env={"PYTHONPATH": ':'.join(sys.path), "PYTHONHOME": python_home})
     run_output, run_error = run_process.communicate()
 
     return (run_output.decode('utf-8'), run_error.decode('utf-8'), run_process.returncode)
@@ -150,6 +157,30 @@ def get_duckdb_type(t):
             return logical("VARCHAR"), "duckdb::string_t"
     raise NotImplementedError(f"no DuckDB vectorized-UDF mapping for type {t}")
 
+
+
+# Operations a try body may contain and still be certain not to fail: no exception, no
+# hipy_fail_try, no fallback request. Python's slicing clamps its bounds, concatenation and
+# comparison of strings cannot raise.
+_CANNOT_FAIL_BUILTINS = {
+    "scalar.string.substr", "scalar.string.concatenate", "scalar.string.concat_n",
+    "scalar.string.length", "scalar.string.compare.eq", "scalar.string.compare.neq",
+    "scalar.int.compare.eq", "scalar.int.compare.neq", "scalar.int.compare.lt", "scalar.int.compare.gt",
+    "scalar.int.compare.lte", "scalar.int.compare.gte", "scalar.bool.not", "scalar.bool.and", "scalar.bool.or",
+}
+
+
+def _try_body_cannot_fail(fn_ref: ir.SSAValue) -> bool:
+    ref = fn_ref.producer
+    if not isinstance(ref, ir.FunctionRef):
+        return False
+    for o in ref.func.body.ops:
+        if isinstance(o, (ir.Constant, ir.MakeRecord, ir.RecordGet, ir.Return)):
+            continue
+        if isinstance(o, ir.CallBuiltin) and o.name in _CANNOT_FAIL_BUILTINS:
+            continue
+        return False
+    return True
 
 class CPPBackend:
     def __init__(self, fn_name, module: ir.Module, release=False):
@@ -583,6 +614,97 @@ class CPPBackend:
             return "builtin::string_set"
         return f"std::unordered_set<{self.generate_type(element_type)}>"
 
+    # ---- perfect hash tables (hipy/opt/structure_specialization.py) ----------------------
+    def phf_cpp_type(self, table):
+        v = "bool" if table["val_type"] is None else self._phf_value_type(table["val_type"])
+        cls = {"packed": "PackedTable", "lines": "LineTable"}.get(table["kind"], "HashedTable")
+        return f"builtin::phf::{cls}<{v}>"
+
+    @staticmethod
+    def _phf_value_type(t):
+        if isinstance(t, ir.StringType):
+            return "std::string_view"
+        if isinstance(t, ir.BoolType):
+            return "bool"
+        if isinstance(t, ir.FloatType):
+            return "double"
+        return "int64_t"
+
+    @staticmethod
+    def _phf_bytes(b: bytes):
+        """A C++ std::string_view literal of exactly these bytes (octal escapes: a hex escape
+        would swallow a following hex digit)."""
+        out = []
+        for c in b:
+            ch = chr(c)
+            out.append(ch if (ch.isalnum() and c < 128) or ch in " _-.,:;!?/()[]{}<>@#$%^&*+=|~'" else f"\\{c:03o}")
+        return f'std::string_view("{"".join(out)}", {len(b)})'
+
+    def _phf_value(self, t, v):
+        if isinstance(t, ir.StringType):
+            return self._phf_bytes(v.encode("utf-8", "surrogatepass"))
+        if isinstance(t, ir.BoolType):
+            return "true" if v else "false"
+        if isinstance(t, ir.FloatType):
+            import math
+            v = float(v)
+            if math.isnan(v):
+                return "std::numeric_limits<double>::quiet_NaN()"
+            if math.isinf(v):
+                return ("-" if v < 0 else "") + "std::numeric_limits<double>::infinity()"
+            return v.hex()
+        return f"INT64_C({int(v)})"
+
+    def generate_phf_constant(self, table):
+        """Emits `table`'s arrays and descriptor as globals (once per table) and returns the
+        descriptor's name."""
+        if "cpp_name" in table:
+            return table["cpp_name"]
+        name = f"__hipy_phf{self.generate_unique_id()}"
+        table["cpp_name"] = name
+        cls = self.phf_cpp_type(table)
+        vt = table["val_type"]
+        slots = table["slots"]
+        lines = []
+        entries = "nullptr"
+        if vt is not None:
+            v_cpp = self._phf_value_type(vt)
+            zero = {"std::string_view": "std::string_view()", "bool": "false", "double": "0.0"}.get(v_cpp, "0")
+            vals = ", ".join("{" + (self._phf_value(vt, table["values"][i]) if i is not None else zero) + "}" for i in slots)
+            lines.append(f"static const builtin::phf::Entry<{v_cpp}> {name}_entries[{len(slots)}] = {{{vals}}};")
+            entries = f"{name}_entries"
+        if table["kind"] == "packed":
+            from hipy.opt.structure_specialization import pack7
+            keys = ", ".join(f"0x{pack7(table['keys'][i]):x}ULL" if i is not None else "~0ULL" for i in slots)
+            lines.append(f"static const uint64_t {name}_keys[{len(slots)}] = {{{keys}}};")
+            lines.append(f"static const {cls} {name}{{{name}_keys, {entries}, 0x{table['mul']:x}ULL, "
+                         f"{64 - table['bits']}u, {table['maxlen']}u}};")
+        elif table["kind"] == "lines":
+            from hipy.opt.structure_specialization import probe16
+            raw = b"".join(probe16(table["keys"][i]) if i is not None else b"\xff" * 16 for i in slots)
+            lines_init = ", ".join("{{" + ",".join(str(c) for c in raw[o:o + 64]) + "}}" for o in range(0, len(raw), 64))
+            lines.append(f"alignas(64) static const builtin::phf::Line {name}_lines[{table['nlines']}] = {{{lines_init}}};")
+            tails = "nullptr"
+            if any(i is not None and len(table["keys"][i]) > 15 for i in slots):
+                t = ", ".join(self._phf_bytes(table["keys"][i][15:]) if i is not None else "std::string_view()" for i in slots)
+                lines.append(f"static const std::string_view {name}_tails[{len(slots)}] = {{{t}}};")
+                tails = f"{name}_tails"
+            pilots = ", ".join(str(p) for p in table["pilots"])
+            lines.append(f"static const uint16_t {name}_pilots[{len(table['pilots'])}] = {{{pilots}}};")
+            lines.append(f"static const {cls} {name}{{{name}_pilots, {name}_lines, {tails}, {entries}, "
+                         f"{64 - table['bucket_bits']}u, {table['nlines']}ULL}};")
+        else:
+            keys = ", ".join(self._phf_bytes(table["keys"][i]) if i is not None else "std::string_view()" for i in slots)
+            used = ", ".join("1" if i is not None else "0" for i in slots)
+            pilots = ", ".join(str(p) for p in table["pilots"])
+            lines.append(f"static const std::string_view {name}_keys[{len(slots)}] = {{{keys}}};")
+            lines.append(f"static const uint8_t {name}_used[{len(slots)}] = {{{used}}};")
+            lines.append(f"static const uint16_t {name}_pilots[{len(table['pilots'])}] = {{{pilots}}};")
+            lines.append(f"static const {cls} {name}{{{name}_pilots, {name}_keys, {name}_used, {entries}, "
+                         f"{64 - table['bucket_bits']}u, 0x{(1 << table['slot_bits']) - 1:x}ULL}};")
+        self.global_constants += "\n".join(lines) + "\n"
+        return name
+
     def generate_dict_cpp_type(self, key_type, val_type):
         """Same rationale as generate_set_cpp_type above, for
         std::unordered_map<K,V>: a string-keyed dict uses
@@ -632,6 +754,10 @@ class CPPBackend:
             case ir.ListType(element_type=element_type, boxed=boxed):
                 ptr = "builtin::ref_ptr" if boxed else "builtin::stack_ptr"
                 return f"{ptr}<std::vector<{self.generate_type(element_type)}>>"
+            case ir.SetType() | ir.DictType() if getattr(t, "phf", None) is not None:
+                # a perfect hash table built at compile time (hipy/opt/structure_specialization.py):
+                # a pointer to its process-lifetime constant
+                return f"builtin::phf::Ref<{self.phf_cpp_type(t.phf)}>"
             case ir.SetType(element_type=element_type, boxed=boxed):
                 ptr = "builtin::ref_ptr" if boxed else "builtin::stack_ptr"
                 return f"{ptr}<{self.generate_set_cpp_type(element_type)}>"
@@ -906,14 +1032,68 @@ class CPPBackend:
         out = _re.sub(r"\\(\d)", r"$\1", out)
         return out
 
-    def _re_var(self, pattern):
+    def _suffix_mask_fn(self, suffixes):
+        """A hoisted `uint64_t f(std::string_view w)` setting bit i iff w ends with suffixes[i]
+        (bytes): a trie of the reversed suffixes, one nested switch per level."""
+        key = tuple(suffixes)
+        cache = self.__dict__.setdefault("_suffix_mask_cache", {})
+        if key in cache:
+            return cache[key]
+        name = f"__hipy_sfx{self.generate_unique_id()}"
+        cache[key] = name
+        trie = {}
+        for i, s in enumerate(suffixes):
+            node = trie
+            for c in reversed(s):
+                node = node.setdefault(c, {})
+            node.setdefault(None, 0)
+            node[None] |= 1 << i
+
+        def emit(node, depth, indent):
+            out = []
+            pad = " " * indent
+            if node.get(None):
+                out.append(f"{pad}m |= {node[None]}ull;")
+            kids = [(c, n) for c, n in node.items() if c is not None]
+            if kids:
+                out.append(f"{pad}if (n > {depth}) switch (static_cast<unsigned char>(w[n - {depth + 1}])) {{")
+                for c, n in sorted(kids):
+                    out.append(f"{pad}case {c}: {{")
+                    out.extend(emit(n, depth + 1, indent + 4))
+                    out.append(f"{pad}    break; }}")
+                out.append(f"{pad}default: break;")
+                out.append(f"{pad}}}")
+            return out
+
+        body = "\n".join(emit(trie, 0, 4))
+        self.global_constants += (f"static inline uint64_t {name}(std::string_view w) {{\n"
+                                  f"    const size_t n = w.size();\n    uint64_t m = 0;\n{body}\n    return m;\n}}\n")
+        return name
+
+    def _re_var(self, pattern, scan=False):
         """The process-lifetime global CompiledPattern for `pattern` (one per distinct pattern
-        text, see generate_re_builtin's comment)."""
-        if pattern in self.re_pattern_cache:
-            return self.re_pattern_cache[pattern]
+        text, see generate_re_builtin's comment). `scan`: the op asks for regex compilation
+        (hipy/opt's "regex" pass marks re.* ops with attributes["scan"])."""
+        key = (pattern, bool(scan))
+        if key in self.re_pattern_cache:
+            return self.re_pattern_cache[key]
         re_var = f"__hipy_re{self.generate_unique_id()}"
-        self.re_pattern_cache[pattern] = re_var
-        self.global_constants += f'const builtin::string::CompiledPattern {re_var}(R"HIPYRE({pattern})HIPYRE");\n'
+        self.re_pattern_cache[key] = re_var
+        # regex compilation (hipy/regex_scanner.py): a matcher generated for this pattern answers
+        # ASCII subjects, PCRE2 the rest -- unless the pattern is outside what it compiles
+        scanner = None
+        if scan and not os.environ.get("HIPY_NO_REGEX_SCANNER"):
+            import re._parser as _sre_parse
+            from hipy.regex_scanner import compile_scanner
+            scanner = compile_scanner(pattern, f"{re_var}_scan")
+        if scanner is None:
+            self.global_constants += f'const builtin::string::CompiledPattern {re_var}(R"HIPYRE({pattern})HIPYRE");\n'
+        else:
+            src, entry = scanner
+            nonempty = _sre_parse.parse(pattern).getwidth()[0] > 0
+            self.global_constants += src
+            self.global_constants += (f'const builtin::string::CompiledPattern {re_var}(R"HIPYRE({pattern})HIPYRE", '
+                                      f'&{entry}, {"true" if nonempty else "false"});\n')
         return re_var
 
     def _loop_element_type(self, op):
@@ -970,7 +1150,7 @@ class CPPBackend:
         # backtracking engine, supports lookahead/lookbehind/backreferences
         # that std::regex's ECMAScript grammar doesn't (at least in this
         # libstdc++ build).
-        re_var = self._re_var(pattern)
+        re_var = self._re_var(pattern, (op.attributes or {}).get("scan"))
         match op.name:
             case "re.findall_group1":
                 # Bulk producer, same shape as scalar.string.split above:
@@ -984,7 +1164,11 @@ class CPPBackend:
             case "re.test":
                 return f"{self.generate_result(op.result)} = builtin::string::re_test({self.generate_value(op.args[0])}, {re_var});"
             case "re.match_group1_start":
-                return f"{self.generate_result(op.result)} = builtin::string::re_match_group1_start({self.generate_value(op.args[0])}, {self.generate_value(op.args[1])}, {re_var});"
+                chars = "true" if op.attributes.get("cp") else "false"     # see hipy/lib/re.py
+                return f"{self.generate_result(op.result)} = builtin::string::re_match_group1_start({self.generate_value(op.args[0])}, {self.generate_value(op.args[1])}, {re_var}, {chars});"
+            case "re.match_group1":
+                chars = "true" if op.attributes.get("cp") else "false"     # see hipy/lib/re.py
+                return f"{self.generate_result(op.result)} = builtin::string::re_match_group1({self.generate_value(op.args[0])}, {self.generate_value(op.args[1])}, {re_var}, {chars});"
             case "re.sub_group1":
                 ecma_fmt = self._python_repl_to_ecma(op.attributes["repl"])
                 return f'{self.generate_result(op.result)} = builtin::string::re_sub_group1({self.generate_value(op.args[0])}, {re_var}, R"HIPYRE({ecma_fmt})HIPYRE");'
@@ -1087,6 +1271,25 @@ class CPPBackend:
                 return f"{self.generate_result(op.result)} = builtin::string::chr({self.generate_value(op.args[0])});"
             case "scalar.string.repr":
                 return f"{self.generate_result(op.result)} = builtin::string::repr({self.generate_value(op.args[0])});"
+            case "scalar.string.suffix_mask":
+                # hipy/opt/suffix_tries.py: bit i set iff the word ends with suffixes[i]; the
+                # reversed suffixes as a trie of nested switches over the word's last bytes
+                fn = self._suffix_mask_fn(op.attributes["suffixes"])
+                return f"{self.generate_result(op.result)} = static_cast<int64_t>({fn}({self.generate_value(op.args[0])}));"
+            case "scalar.int.test_bit":
+                return f"{self.generate_result(op.result)} = ((static_cast<uint64_t>({self.generate_value(op.args[0])}) >> {op.attributes['bit']}) & 1) != 0;"
+            case "scalar.string.join_list":
+                prefix, sep, lst = (self.generate_value(x) for x in op.args)
+                fn = "builtin::json_join_list" if op.attributes.get("escaped") else "builtin::string::join_list"
+                return f"{self.generate_result(op.result)} = {fn}({prefix}, {sep}, *{lst});"
+            case "scalar.string.concat_n":
+                # a + b + c + ...: one allocation of the total size (peepholes.fuse_concat_chains)
+                a = op.args[0]
+                if (op in self.last_use.get(a, ()) and self._expensive_to_copy(a.type)
+                        and all(x is not a for x in op.args[1:])):
+                    rest = ", ".join(map(self.generate_value, op.args[1:]))
+                    return f"{self.generate_result(op.result)} = builtin::string::concat_n_move(std::move({self.generate_value(a)}), {rest});"
+                return f"{self.generate_result(op.result)} = builtin::string::concat_n({', '.join(map(self.generate_value, op.args))});"
             case "scalar.string.concatenate":
                 # When the left operand is proven dead right after this
                 # call (maybe_move), grow its own buffer in place via
@@ -1192,13 +1395,14 @@ class CPPBackend:
             case "scalar.string.rstrip":
                 return f"{self.generate_result(op.result)} =  builtin::string::rstrip({self.generate_value(op.args[0])});"
             case "scalar.string.split":
+                # (a list of std::string_view when hipy/opt/list_views.py proved the pieces only read)
                 into = (f"builtin::string::split_into(__hipy_out, {self.generate_value(op.args[0])},"
                         f"{self.generate_value(op.args[1])},{self.generate_value(op.args[2])});")
-                return self.generate_bulk_fill(op, "std::vector<std::string>", into)
+                return self.generate_bulk_fill(op, f"std::vector<{self.generate_type(op.result.type.element_type)}>", into)
             case "scalar.string.split_whitespace":
                 into = (f"builtin::string::split_whitespace_into(__hipy_out, {self.generate_value(op.args[0])},"
                         f"{self.generate_value(op.args[1])});")
-                return self.generate_bulk_fill(op, "std::vector<std::string>", into)
+                return self.generate_bulk_fill(op, f"std::vector<{self.generate_type(op.result.type.element_type)}>", into)
             case "scalar.string.count":
                 return f"{self.generate_result(op.result)} =  builtin::string::count({self.generate_value(op.args[0])},{self.generate_value(op.args[1])});"
             case "scalar.string.startswith":
@@ -1207,14 +1411,11 @@ class CPPBackend:
                 return f"{self.generate_result(op.result)} =  builtin::string::endswith({self.generate_value(op.args[0])},{self.generate_value(op.args[1])});"
             case "scalar.string.find_isolated_digit_run":
                 return f"{self.generate_result(op.result)} =  builtin::string::find_isolated_digit_run({self.generate_value(op.args[0])},{self.generate_value(op.args[1])});"
-            case "re.findall_group1" | "re.test" | "re.match_group1_start" | "re.sub_group1":
+            case "re.findall_group1" | "re.test" | "re.match_group1_start" | "re.match_group1" | "re.sub_group1":
                 return self.generate_re_builtin(op)
             case "json.loads_list_str":
                 into = self._failable_loads_into("json_loads_list_str", self.generate_value(op.args[0]))
                 return self.generate_bulk_fill(op, "std::vector<std::string>", into)
-            case "json.loads_dict_str_str":
-                into = self._failable_loads_into("json_loads_dict_str_str", self.generate_value(op.args[0]))
-                return self.generate_bulk_fill(op, self.generate_dict_cpp_type(ir.string, ir.string), into)
             # ---- typed JSON handles: hipy/lib/json.py's json_list/json_dict, builtin.h's
             # "Typed JSON handles" block. Every one of these may request the CPython fallback.
             case "json.loads_handle":
@@ -1224,6 +1425,13 @@ class CPPBackend:
                         "would not survive the next iteration's parse)")
                 parser = f"__hipy_json_parser{self.generate_unique_id()}"
                 root_is_list = "true" if op.attributes["root"] == "list" else "false"
+                if self._in_try_fn:
+                    # See _failable_loads_into: certainly-invalid text flags the try body failed,
+                    # so the UDF's except body runs with no C++ exception thrown.
+                    return (f"static thread_local simdjson::dom::parser {parser};\n"
+                            f"{self.generate_result(op.result)};\n"
+                            f"if (!builtin::json_loads_handle_try({parser}, {self.generate_value(op.args[0])}, "
+                            f"{root_is_list}, {self.generate_value(op.result)})) {self._fail_try_stmt()}")
                 return (f"static thread_local simdjson::dom::parser {parser};\n"
                         f"{self.generate_result(op.result)} = builtin::json_loads_handle({parser}, "
                         f"{self.generate_value(op.args[0])}, {root_is_list});")
@@ -1288,18 +1496,6 @@ class CPPBackend:
                 """
             case "fallback.take":
                 return f"{self.generate_result(op.result)} = builtin::hipy_take_fallback();"
-            case "json.loads_list_dict_str_str":
-                # Only the outer vector can be unboxed here -- see
-                # json_loads_list_dict_str_str_into's comment in
-                # builtin.h for why the inner per-element dicts stay
-                # ref_ptr regardless.
-                elem_t = "builtin::ref_ptr<builtin::string_keyed_map<std::string>>"
-                into = self._failable_loads_into("json_loads_list_dict_str_str", self.generate_value(op.args[0]))
-                return self.generate_bulk_fill(op, f"std::vector<{elem_t}>", into)
-            case "json.loads_list_list_str":
-                elem_t = "builtin::ref_ptr<std::vector<std::string>>"
-                into = self._failable_loads_into("json_loads_list_list_str", self.generate_value(op.args[0]))
-                return self.generate_bulk_fill(op, f"std::vector<{elem_t}>", into)
             case "json.dumps_list_str":
                 return f"{self.generate_result(op.result)} =  builtin::json_dumps_list_str({self.generate_value(op.args[0])});"
             case "json.dumps_str_escape":
@@ -1328,7 +1524,7 @@ class CPPBackend:
                     case "scalar.string.split_whitespace.nth":
                         call = f"builtin::string::split_whitespace_nth({', '.join(args)})"
                     case _:
-                        call = f"builtin::string::re_findall_group1_nth({args[0]}, {self._re_var(op.attributes['pattern'])}, {args[1]})"
+                        call = f"builtin::string::re_findall_group1_nth({args[0]}, {self._re_var(op.attributes['pattern'], op.attributes.get('scan'))}, {args[1]})"
                 return f"""
     {self.generate_result(op.result)};
     {{
@@ -1339,6 +1535,46 @@ class CPPBackend:
         {self.generate_value(op.result)} = std::string(*__hipy_piece);
     }}
     """
+            case "shape.matches" if 0 < len(op.attributes["shape"]) <= 16 and all(
+                    sorted(a) == list(range(min(a), max(a) + 1)) for a in op.attributes["shape"]):
+                # every position one byte range (digits, a literal): all positions checked at once,
+                # one 16-byte masked load and one unsigned compare (builtin::shape_ranges16)
+                s_ = self.generate_value(op.args[0])
+                shape = op.attributes["shape"]
+                name = f"__hipy_shape{self.generate_unique_id()}"
+                lo = [min(a) for a in shape] + [0] * (16 - len(shape))
+                span = [max(a) - min(a) for a in shape] + [255] * (16 - len(shape))
+                self.global_constants += (f"alignas(16) static constexpr uint8_t {name}_lo[16] = {{{', '.join(map(str, lo))}}};\n"
+                                          f"alignas(16) static constexpr uint8_t {name}_span[16] = {{{', '.join(map(str, span))}}};\n")
+                return (f"{self.generate_result(op.result)} = builtin::shape_ranges16({s_}, {len(shape)}, "
+                        f"{name}_lo, {name}_span);")
+            case "shape.matches":
+                # the shape guard (hipy/lib/shaped.py): exactly len(shape) bytes, each in its set
+                s_ = self.generate_value(op.args[0])
+                conds = [f"{s_}.size() == {len(op.attributes['shape'])}"]
+                for i, allowed in enumerate(op.attributes["shape"]):
+                    c = f"static_cast<unsigned char>({s_}[{i}])"
+                    allowed = sorted(allowed)
+                    if allowed == list(range(48, 58)):
+                        conds.append(f"static_cast<unsigned char>({c} - 48u) < 10u")
+                    elif len(allowed) == 1:
+                        conds.append(f"{c} == {allowed[0]}u")
+                    else:
+                        ranges, start = [], allowed[0]
+                        for a, b in zip(allowed, allowed[1:] + [None]):
+                            if b != a + 1:
+                                ranges.append((start, a))
+                                start = b
+                        conds.append("(" + " || ".join(f"{c} == {lo}u" if lo == hi else
+                                                       f"static_cast<unsigned char>({c} - {lo}u) <= {hi - lo}u"
+                                                       for lo, hi in ranges) + ")")
+                return f"{self.generate_result(op.result)} = " + " && ".join(conds) + ";"
+            case "shape.digits_to_int":
+                # int() of a string the shape guarantees is n digits: no parse, no error path
+                s_ = self.generate_value(op.args[0])
+                n = op.attributes["n"]
+                expr = " + ".join(f"INT64_C({10 ** (n - 1 - i)}) * ({s_}[{i}] - '0')" for i in range(n))
+                return f"{self.generate_result(op.result)} = {expr};"
             case "scalar.string.at_eq":
                 # s[i] == "c" / s[i] != "c" without the one-character string (peepholes.py),
                 # with scalar.string.at's bounds check
@@ -1346,6 +1582,15 @@ class CPPBackend:
                 c = op.attributes["char"]
                 c_lit = str(ord(c))     # (an ASCII char, compared as its code)
                 cmp = "!=" if op.attributes["negate"] else "=="
+                if (op.attributes or {}).get("cp"):
+                    # character index (builtin.h's char_offset): the character there equals the
+                    # ASCII `c` iff its first byte does
+                    b = f"__hipy_b{self.generate_unique_id()}"
+                    return (f"{self.generate_result(op.result)};\n"
+                            f"size_t {b} = {i_} < 0 ? SIZE_MAX : builtin::string::char_offset({s_}, {i_});\n"
+                            f"if ({b} >= {s_}.size()) "
+                            f"{self._raise_or_fail('string index out of range')}\n"
+                            f"{self.generate_value(op.result)} = static_cast<unsigned char>({s_}[{b}]) {cmp} {c_lit};")
                 return (f"{self.generate_result(op.result)};\n"
                         f"if ({i_} < 0 || static_cast<size_t>({i_}) >= {s_}.size()) "
                         f"{self._raise_or_fail('string index out of range')}\n"
@@ -1366,6 +1611,8 @@ class CPPBackend:
                 # allocating a new one. Otherwise this is the original,
                 # always-safe, always-copying path.
                 fn = "substr_view" if op.result.type.view else "substr"
+                if (op.attributes or {}).get("cp"):
+                    fn = fn.replace("substr", "substr_cp")      # character bounds, see builtin.h
                 return f"{self.generate_result(op.result)} =  builtin::string::{fn}({self.generate_value(op.args[0])},{self.generate_value(op.args[1])},{self.generate_value(op.args[2])});"
             case "scalar.string.contains":
                 return f"{self.generate_result(op.result)} =  builtin::string::contains({self.generate_value(op.args[0])},{self.generate_value(op.args[1])});"
@@ -1381,6 +1628,13 @@ class CPPBackend:
                 return binary_op(lambda x, y: f"{x}<={y}")
             case "scalar.string.compare.gte":
                 return binary_op(lambda x, y: f"{x}>={y}")
+            case "scalar.string.at" if (op.attributes or {}).get("cp"):
+                s_, i_ = (self.generate_value(a) for a in op.args)
+                b = f"__hipy_b{self.generate_unique_id()}"
+                return (f"{self.generate_result(op.result)};\n"
+                        f"size_t {b} = {i_} < 0 ? SIZE_MAX : builtin::string::char_offset({s_}, {i_});\n"
+                        f"if ({b} >= {s_}.size()) {self._raise_or_fail('string index out of range')}\n"
+                        f"{self.generate_value(op.result)} = std::string({s_}.substr({b}, builtin::string::char_bytes_at({s_}, {b})));")
             case "scalar.string.at":
                 if self._in_try_fn:
                     # Same bounds check builtin::string::at makes, done
@@ -1445,6 +1699,22 @@ class CPPBackend:
                 {self._loop_exit(op)}
             }}
                         """
+            case "kmeans1d.labels":
+                a = [self.generate_value(x) for x in op.args]
+                return (f"{self.generate_result(op.result)} = builtin::kmeans1d_labels(*{a[0]}, {a[1]}, {a[2]}, "
+                        f"static_cast<double>({a[3]}), {a[4]});")
+            case "itertools.combinations":
+                return (f"{self.generate_result(op.result)} = builtin::itertools_combinations("
+                        f"*{self.generate_value(op.args[0])}, {self.generate_value(op.args[1])});")
+            case "itertools.combinations.iter":
+                # (hipy/opt/stream_producers.py) each combination in one reused buffer, read-only
+                acc = self._loop_accumulator_call_arg(op)
+                go_on = self._loop_continue_expr(op)
+                return f"""
+    {self.generate_result(op.result)} = {self.generate_value(op.args[2])};
+    builtin::combinations_for_each(*{self.generate_value(op.args[3])}, {self.generate_value(op.args[4])},
+        [&](const auto& __hipy_comb) {{ {self.generate_value(op.result)} = {self.generate_value(op.args[0])}({self.generate_value(op.args[1])},{acc}, __hipy_comb); return {go_on}; }});
+                """
             case ("scalar.string.split.iter" | "scalar.string.split_whitespace.iter" | "re.findall_group1.iter"
                   | "dict.top_n_keys_by_value.iter"):
                 # A loop over the pieces of a split/findall as they are found, without the list
@@ -1471,7 +1741,7 @@ class CPPBackend:
                                 f"{self.generate_value(src[1])}, {body});")
                     case _:
                         call = (f"builtin::string::re_findall_group1_for_each({self.generate_value(src[0])}, "
-                                f"{self._re_var(op.attributes['pattern'])}, {body});")
+                                f"{self._re_var(op.attributes['pattern'], op.attributes.get('scan'))}, {body});")
                 return f"""
     {self.generate_result(op.result)} = {self.generate_value(op.args[2])};
     {call}
@@ -1506,6 +1776,10 @@ class CPPBackend:
                 # swaps/moves (reordering the vector's actual storage) are
                 # unaffected, since those already go through std::string's
                 # move assignment regardless of this lambda's signature.
+                et = getattr(op.args[0].type, "element_type", None)
+                if isinstance(et, ir.StringType) and et.view:
+                    # (list_views.py: the default `<`, on the views themselves)
+                    return f"std::sort({self.generate_value(op.args[0])}->begin(), {self.generate_value(op.args[0])}->end());"
                 return f"std::sort({self.generate_value(op.args[0])}->begin(), {self.generate_value(op.args[0])}->end(),[&](const auto& left, const auto& right){{return {call(op.args[1],"left,right")};}});"
             case "set.from_list":
                 return f"{self.generate_result(op.result)} = builtin::make_ref<{self.generate_set_cpp_type(op.result.type.element_type)}>({self.generate_value(op.args[0])}->begin(), {self.generate_value(op.args[0])}->end());"
@@ -1531,6 +1805,8 @@ class CPPBackend:
                     # already in the set is not copied
                     s = self.generate_value(op.args[0])
                     v = self.generate_value(op.args[1])
+                    if isinstance(op.args[0].type.element_type, ir.StringType):
+                        return f"{s}->insert({v});"     # (builtin::string_set: copies only when absent)
                     return f"if (!{s}->contains({v})) {s}->emplace({v});"
                 return f"{self.generate_value(op.args[0])}->insert({self.maybe_move(op, op.args[1])});"
             case "set.to_list":
@@ -1589,6 +1865,12 @@ class CPPBackend:
         {self.generate_value(op.result)} = {self.generate_value(op.args[1])};
         }}
     """
+            case "try_except" if _try_body_cannot_fail(op.args[0]):
+                # A try body made only of operations that cannot fail (slicing, concatenation,
+                # comparisons, constants -- see _try_body_cannot_fail) never runs its except:
+                # the call is the try body's own, with no try block, no catch handler and no
+                # read of the try-failed flag after it.
+                return f"{self.generate_result(op.result)} = {call(op.args[0], '')};"
             case "try_except":
                 # Same reasoning as try_or_default above, except the try
                 # body can also fail *without* throwing: builtins with a
@@ -1688,10 +1970,25 @@ class CPPBackend:
                 return "if (builtin::hipy_take_null()) { builtin::hipy_request_fallback(); }"
             case "fallback.request":
                 return "builtin::hipy_request_fallback();"
+            case "fallback.take_retry":
+                return f"{self.generate_result(op.result)} = builtin::hipy_take_fallback_retry();"
             case "null.take":
                 return f"{self.generate_result(op.result)} = builtin::hipy_take_null();"
             case "null.clear":
                 return "builtin::hipy_clear_null();"
+            case "dict.get" if getattr(op.args[0].type, "phf", None) is not None:
+                # a perfect hash table (hipy/opt/structure_specialization.py): one probe; a miss
+                # raises KeyError exactly as the hash map did. The constant is never moved from.
+                return f"""
+    {self.generate_result(op.result)};
+    {{
+        auto __hipy_i = {self.generate_value(op.args[0])}->index({self.generate_value(op.args[1])});
+        if (__hipy_i < 0) {{
+            {self._raise_or_fail("key not found")}
+        }}
+        {self.generate_value(op.result)} = {self.generate_value(op.args[0])}->entries[__hipy_i].second;
+    }}
+    """
             case "dict.get":
                 elem = self.maybe_move_element(op, op.args[0], "__hipy_it->second", op.result.type)
                 return f"""
@@ -2210,6 +2507,12 @@ class CPPBackend:
                         return f"{self.generate_value(v)}.reset();"
                     case _:
                         return "// free not implemented for this type"
+            case ir.Constant(result=r) if getattr(r.type, "phf", None) is not None:
+                # hipy/opt/structure_specialization.py proved this literal read-only and built
+                # its perfect hash table: point at the table's process-lifetime constant
+                name = self.generate_phf_constant(r.type.phf)
+                self.global_constants += f"{self.generate_result(r)} = &{name};\n"
+                return ""
             case ir.Constant(result=r, v=v) if isinstance(v, (set, frozenset)):
                 # A constant-foldable set/frozenset (hipy/context.py's
                 # get_by_name fast path for a module-level `set([...])`
@@ -2634,7 +2937,7 @@ class CPPBackend:
                 "global_py_init": "\n".join([f"{name} = {value};" for name, value in self.global_py_constants.items()]),
                 "global_py_deinit": "\n".join([f"{name} = {{}};" for name, value in self.global_py_constants.items()])}
 
-    def generate_duckdb_wrapper(self):
+    def generate_duckdb_wrapper(self, sql_name=None, extension=False, ret_logical=None):
         """Emit a DuckDB vectorized-scalar-UDF wrapper around the entry function.
 
         Produces `static void <fn>_duckdb(DataChunk&, ExpressionState&, Vector&)`
@@ -2643,6 +2946,10 @@ class CPPBackend:
         types only. Exceptions are deliberately not caught. A NULL in any input
         gives a NULL output; a None returned by the UDF (observed through
         builtin::hipy_take_null) becomes a NULL output row.
+
+        `ret_logical`: the result's DuckDB LogicalType (a C++ expression) where the UDF returns
+        a list or a tuple -- a LIST or a STRUCT, written by hipy_duckdb_values.h (extension
+        builds only); its Python fallback's result is converted the same way.
         """
         func = self.module.func(self.fn_name)
         fallback = self.module.udf_fallback
@@ -2651,10 +2958,22 @@ class CPPBackend:
                 f"{self.fn_name}: DuckDB wrapper supports pure-C++ UDFs only (Python interop is required)")
         arg_logical, arg_phys = [], []
         for a in func.args:
+            if isinstance(a.type, ir.ListType) and isinstance(a.type.element_type, (ir.FloatType, ir.IntType, ir.StringType)):
+                # a LIST argument, read row by row into a std::vector (hipy_duckdb_values.h)
+                el, ep = get_duckdb_type(a.type.element_type)
+                arg_logical.append(f"duckdb::LogicalType::LIST({el})")
+                arg_phys.append(("list", ep))
+                continue
             l, p = get_duckdb_type(a.type)
             arg_logical.append(l)
             arg_phys.append(p)
-        ret_logical, ret_phys = get_duckdb_type(func.res_type)
+        nested = isinstance(func.res_type, (ir.ListType, ir.RecordType))
+        if nested:
+            if ret_logical is None or not extension:
+                raise NotImplementedError(f"{self.fn_name}: a list/tuple result needs ret_logical (extension builds)")
+            ret_phys = None
+        else:
+            ret_logical, ret_phys = get_duckdb_type(func.res_type)
 
         n = len(func.args)
         lines = []
@@ -2670,35 +2989,54 @@ class CPPBackend:
         for i in range(n):
             lines.append(f"    duckdb::UnifiedVectorFormat in{i};")
             lines.append(f"    args.data[{i}].ToUnifiedFormat(count, in{i});")
+            if isinstance(arg_phys[i], tuple):
+                lines.append(f"    hipy_duck::ListArg<{arg_phys[i][1]}> list{i}(args.data[{i}], count);")
+                continue
             lines.append(f"    const auto *in{i}_data = duckdb::UnifiedVectorFormat::GetData<{arg_phys[i]}>(in{i});")
         lines.append("    result.SetVectorType(duckdb::VectorType::FLAT_VECTOR);")
-        lines.append(f"    auto *out_data = duckdb::FlatVector::GetData<{ret_phys}>(result);")
-        lines.append("    auto &out_validity = duckdb::FlatVector::Validity(result);")
+        if nested:
+            lines.append("    auto set_null = [&](duckdb::idx_t row) { hipy_duck::write_null(result, row); };")
+        else:
+            lines.append(f"    auto *out_data = hipy_duck::out_data<{ret_phys}>(result);")
+            lines.append("    auto &out_validity = hipy_duck::out_validity(result);")
+            lines.append("    auto set_null = [&](duckdb::idx_t row) { out_validity.SetInvalid(row); };")
+        # the flags, found once per chunk (see builtin_commons.h's hipy_take_fallback(bool&))
+        lines.append("    bool &null_flag = builtin::hipy_null_flag;")
+        if fallback:
+            lines.append("    bool &fallback_flag = builtin::hipy_fallback_flag;")
+        loop_at = len(lines)      # (where per-call buffers are declared, see below)
         lines.append("    for (duckdb::idx_t row = 0; row < count; row++) {")
         for i in range(n):
             lines.append(f"        const duckdb::idx_t idx{i} = in{i}.sel->get_index(row);")
         if n:
             cond = " || ".join(f"!in{i}.validity.RowIsValid(idx{i})" for i in range(n))
             lines.append(f"        if ({cond}) {{")
-            lines.append("            out_validity.SetInvalid(row);")
+            lines.append("            set_null(row);")
             lines.append("            continue;")
             lines.append("        }")
         call_args = []
         for i, a in enumerate(func.args):
+            if isinstance(arg_phys[i], tuple):
+                lines.append(f"        auto arg{i} = list{i}.row<{self.generate_type(a.type.element_type)}>(idx{i});")
+                call_args.append(f"arg{i}")
+                continue
             if arg_phys[i] == "duckdb::string_t":
                 ptype = self._generate_fn_param_type(func, i)
                 if "string_view" in ptype:
                     lines.append(f"        std::string_view arg{i}(in{i}_data[idx{i}].GetData(), "
                                  f"in{i}_data[idx{i}].GetSize());")
                 else:
-                    # one buffer per thread, reused row after row: a copy, but no allocation once
-                    # it is as long as the longest input so far (the UDF takes it by const&)
-                    lines.append(f"        static thread_local std::string arg{i};")
+                    # one buffer per call (per chunk), declared before the row loop and reused
+                    # row after row: a copy, but no allocation once it is as long as the longest
+                    # input so far, and -- unlike a thread_local -- no TLS lookup per row (the
+                    # UDF takes it by const&)
+                    lines.insert(loop_at, f"    std::string arg{i};")
+                    loop_at += 1
                     lines.append(f"        arg{i}.assign(in{i}_data[idx{i}].GetData(), in{i}_data[idx{i}].GetSize());")
                 call_args.append(f"arg{i}")
             else:
                 call_args.append(f"in{i}_data[idx{i}]")
-        lines.append("        builtin::hipy_clear_null();")
+        lines.append("        null_flag = false;")
         call = f"{self.fn_name}({', '.join(call_args)})"
         if not fallback:
             lines.append(f"        auto res = {call};")
@@ -2709,50 +3047,79 @@ class CPPBackend:
             # the original Python UDF answers this row instead. `_hipy_make_fallback`
             # (hipy/compiler.py) wraps it so that the result is None or of the declared type,
             # converted the way DuckDB converts a native Python UDF's result.
-            ret_sql = re.search(r"LogicalTypeId::(\w+)", ret_logical).group(1)
-            py_args = ", ".join(f"py::cast({c})" for c in call_args)
-            lines.append("        builtin::hipy_clear_fallback();")
+            ret_sql = None if nested else re.search(r"LogicalTypeId::(\w+)", ret_logical).group(1)
+            py_args = ", ".join(f"py::cast(*{c})" if isinstance(arg_phys[i], tuple) else f"py::cast({c})"
+                                for i, c in enumerate(call_args))
+            lines.append("        fallback_flag = false;")
             lines.append(f"        decltype({call}) res{{}};")
             lines.append("        try {")
             lines.append(f"            res = {call};")
             lines.append("        } catch (...) {")
-            lines.append("            if (!builtin::hipy_fallback_pending()) throw;")
+            lines.append("            if (!fallback_flag) throw;")
             lines.append("        }")
-            lines.append("        if (builtin::hipy_take_fallback()) {")
-            lines.append("            builtin::hipy_clear_null();")
+            lines.append("        if (builtin::hipy_take_fallback(fallback_flag)) {")
+            lines.append("            null_flag = false;")
             lines.append("            if (!gil) gil.emplace();")
             lines.append("            if (!py_udf) {")
             lines.append("                py::module_ main = py::module_::import(\"__main__\");")
-            lines.append(f"                py_udf.emplace(main.attr(\"_hipy_make_fallback\")(main.attr(\"{fallback}\"), \"{ret_sql}\"));")
+            if nested:
+                lines.append(f"                py_udf.emplace(main.attr(\"{fallback}\"));")
+            else:
+                lines.append(f"                py_udf.emplace(main.attr(\"_hipy_make_fallback\")(main.attr(\"{fallback}\"), \"{ret_sql}\"));")
             lines.append("            }")
             lines.append(f"            py::object py_res = (*py_udf)({py_args});")
             lines.append("            if (py_res.is_none()) {")
-            lines.append("                out_validity.SetInvalid(row);")
+            lines.append("                set_null(row);")
             lines.append("                continue;")
             lines.append("            }")
-            if ret_phys == "duckdb::string_t":
+            if nested:
+                lines.append("            hipy_duck::write_py(result, row, py_res);")
+            elif ret_phys == "duckdb::string_t":
                 lines.append("            std::string py_str = py_res.cast<std::string>();")
                 lines.append("            out_data[row] = duckdb::StringVector::AddString(result, py_str.data(), py_str.size());")
             else:
                 lines.append(f"            out_data[row] = py_res.cast<{ret_phys}>();")
             lines.append("            continue;")
             lines.append("        }")
-        lines.append("        if (builtin::hipy_take_null()) {")
-        lines.append("            out_validity.SetInvalid(row);")
+        lines.append("        if (builtin::hipy_take(null_flag)) {")
+        lines.append("            set_null(row);")
         lines.append("            continue;")
         lines.append("        }")
-        if ret_phys == "duckdb::string_t":
-            lines.append("        out_data[row] = duckdb::StringVector::AddString(result, res.data(), res.size());")
+        if nested:
+            lines.append("        hipy_duck::write(result, row, res);")
+            lines.append("        hipy_duck::recycle(res);       // (its strings' buffers, for the next row)")
+        elif ret_phys == "duckdb::string_t":
+            lines.append("        out_data[row] = hipy_duck::to_string_t(result, res.data(), res.size());")
         else:
             lines.append(f"        out_data[row] = static_cast<{ret_phys}>(res);")
         lines.append("    }")
         lines.append("}")
         lines.append("")
-        lines.append(f"static void register_{self.fn_name}(duckdb::Connection &con) {{")
-        lines.append(f"    con.CreateVectorizedFunction(\"{self.fn_name}\", "
-                     f"duckdb::vector<duckdb::LogicalType>{{{', '.join(arg_logical)}}}, "
-                     f"{ret_logical}, {self.fn_name}_duckdb);")
-        lines.append("}")
+        if extension:
+            # registered by a loadable extension (benchmarking/UDFBench/extension) under `sql_name`
+            lines.append(f"static void register_{self.fn_name}(duckdb::ExtensionLoader &loader) {{")
+            lines.append(f"    duckdb::ScalarFunction f(\"{sql_name or self.fn_name}\", "
+                         f"duckdb::vector<duckdb::LogicalType>{{{', '.join(arg_logical)}}}, "
+                         f"{ret_logical}, {self.fn_name}_duckdb);")
+            lines.append("    f.SetNullHandling(duckdb::FunctionNullHandling::SPECIAL_HANDLING);   // NULLs are handled above")
+            # HIPY_UDF_VOLATILE set when the extension loads: registered as volatile, as a Python UDF
+            # with side_effects=True is -- DuckDB then calls it on every row, never once per
+            # distinct value of a dictionary vector (ExecuteFunctionState::TryExecuteDictionaryExpression)
+            lines.append("    if (std::getenv(\"HIPY_UDF_VOLATILE\")) f.SetStability(duckdb::FunctionStability::VOLATILE);")
+            # HIPY_UDF_NO_DICTIONARY: registered as able to throw (true of compiled code, which can
+            # raise like the Python it came from). DuckDB evaluates only non-throwing functions once
+            # per dictionary entry (TryExecuteDictionaryExpression), so this too makes it run on every
+            # row -- without what VOLATILE also changes in the plan (DuckDB 2.0 plans q15's join as
+            # a cross product with a filter when its UDFs are volatile).
+            lines.append("    if (std::getenv(\"HIPY_UDF_NO_DICTIONARY\")) f.SetErrorMode(duckdb::FunctionErrors::CAN_THROW_RUNTIME_ERROR);")
+            lines.append("    loader.RegisterFunction(f);")
+            lines.append("}")
+        else:
+            lines.append(f"static void register_{self.fn_name}(duckdb::Connection &con) {{")
+            lines.append(f"    con.CreateVectorizedFunction(\"{sql_name or self.fn_name}\", "
+                         f"duckdb::vector<duckdb::LogicalType>{{{', '.join(arg_logical)}}}, "
+                         f"{ret_logical}, {self.fn_name}_duckdb);")
+            lines.append("}")
         return "\n".join(lines) + "\n"
 
 

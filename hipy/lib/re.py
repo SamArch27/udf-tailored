@@ -104,9 +104,11 @@ class Pattern(Value):
         # an anchored match starting exactly at `pos` (like Python's
         # Pattern.match(string, pos)), returning the start offset of
         # capture group 1, or -1 if the match failed.
+        # With a fallback (intrinsics.fallback_enabled), str indexing counts characters, so `pos`
+        # and the result do too, as in Python; otherwise both are byte offsets, like str indexing.
         return _context.wrap(_context.call_builtin(
             "re.match_group1_start", builtins.int.__hipy_create_type__(), [text, pos],
-            attributes={"pattern": self.value._pattern_str}))
+            attributes={"pattern": self.value._pattern_str, "cp": _context.flag_protocol_depth > 0}))
 
     @hipy.raw
     def sub_group1(self, repl, text, _context):
@@ -123,11 +125,71 @@ class Pattern(Value):
             "re.sub_group1", builtins.str.__hipy_create_type__(), [text],
             attributes={"pattern": self.value._pattern_str, "repl": repl_str}))
 
+    @hipy.raw
+    def match(self, text, pos=None, _context=None):
+        # Pattern.match(text[, pos]): a Match (see below) -- anchored at `pos`, counted like str
+        # indexing (characters with a fallback, see match_group1_start)
+        if pos is None:
+            pos = _context.constant(0)
+        return _context.wrap(_context.call_builtin(
+            "re.match_group1", MatchType(), [text, pos],
+            attributes={"pattern": self.value._pattern_str, "cp": _context.flag_protocol_depth > 0}))
+
     # Alias matching real re.Pattern's actual method name/signature
     # (pattern.sub(repl, text)) -- same narrow single-backreference-group1
     # implementation as sub_group1 above, just under the name real source
     # code (like stem.py, unmodified) actually calls.
     sub = sub_group1
+
+
+class MatchType(Type):
+    def ir_type(self):
+        return ir.IntType()
+
+    def construct(self, value, context):
+        return Match(value)
+
+    def get_cls(self):
+        return Match
+
+    def __eq__(self, other):
+        return isinstance(other, MatchType)
+
+    def default_value(self, context):
+        return builtins.int.__hipy_create_type__().default_value(context)
+
+
+@hipy.classdef
+class Match(builtins.int):
+    """The result of Pattern.match(text, pos), as far as a UDF can use it here: its truthiness
+    (is there a match?) and start(1). Python returns None for no match; HiPy has no Optional,
+    so the match object always exists and is false then, which is all `if m:` looks at. At run
+    time it is one integer (builtin::string::re_match_group1): -2 for no match, else the start of
+    group 1 (-1 if the group did not take part)."""
+
+    def __hipy_get_type__(self):
+        return MatchType()
+
+    @hipy.compiled_function
+    def __bool__(self):
+        return self._code() != -2
+
+    @hipy.raw
+    def _code(self, _context):
+        return _context.wrap(builtins.int(self.value.__value__))
+
+    @hipy.raw
+    def start(self, group=None, _context=None):
+        g = 0
+        if group is not None:
+            match group.value:
+                case CValue(cval=g):
+                    pass
+                case _:
+                    raise NotImplementedError("Match.start(group): the group must be a constant")
+        if g != 1:
+            raise NotImplementedError("Match.start: only group 1 is supported")
+        return _context.wrap(builtins.int(self.value.__value__))
 
 
 @hipy.raw

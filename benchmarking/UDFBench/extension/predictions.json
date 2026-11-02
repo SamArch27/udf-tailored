@@ -1,0 +1,104 @@
+{
+  "_comment": "Hand-written stand-in for the LLM step, per UDFBench UDF (its SQL name): under \"types\", the three most likely types of its json.loads results, most likely first (hipy/json_shapes.py grammar; each becomes its own typed body, tried in order), and under \"shapes\", per string argument name, its predicted shape (a fixed-length regex, hipy/lib/shaped.py, or a list of them tried in order). The LLM will later write this same file from each UDF's source. \"dumps\" (for a UDF without json.loads) is the type of json.dumps's argument: json.loads and json.dumps compile only with these annotations.",
+  "clean": {
+    "types": [
+      "list[str]",
+      "list[list[str]]",
+      "dict[str,str]"
+    ]
+  },
+  "jsoncount": {
+    "types": [
+      "list[str]",
+      "list[list[str]]",
+      "dict[str,str]"
+    ]
+  },
+  "jsort": {
+    "types": [
+      "list[str]",
+      "list[list[str]]",
+      "dict[str,str]"
+    ]
+  },
+  "jsortvalues": {
+    "types": [
+      "list[str]",
+      "list[list[str]]",
+      "dict[str,str]"
+    ]
+  },
+  "removeshortterms": {
+    "types": [
+      "list[str]",
+      "list[list[str]]",
+      "dict[str,str]"
+    ]
+  },
+  "jaccard_udf": {
+    "types": [
+      "list[str]",
+      "list[list[str]]",
+      "dict[str,str]"
+    ]
+  },
+  "jsonparse_q14": {
+    "types": [
+      "dict[str,str]",
+      "list[dict[str,str]]",
+      "list[str]"
+    ]
+  },
+  "extractday": {
+    "shapes": {
+      "arg": "\\d{4}-\\d{2}-\\d{2}"
+    }
+  },
+  "extractmonth": {
+    "shapes": {
+      "arg": "\\d{4}-\\d{2}-\\d{2}"
+    }
+  },
+  "extractyear": {
+    "shapes": {
+      "arg": "\\d{4}-\\d{2}-\\d{2}"
+    }
+  },
+  "cleandate": {
+    "shapes": {
+      "pubdate": [
+        "\\d{4}-\\d{2}-\\d{2}",
+        "\\d{4}/\\d{2}"
+      ]
+    }
+  },
+  "combinations": {
+    "types": [
+      "list[str]",
+      "list[list[str]]",
+      "dict[str,str]"
+    ]
+  },
+  "extractkeys": {
+    "types": [
+      "dict[str,str]",
+      "list[dict[str,str]]",
+      "list[str]"
+    ]
+  },
+  "jsonparse": {
+    "types": [
+      "dict[str,str]",
+      "list[dict[str,str]]",
+      "list[str]"
+    ]
+  },
+  "extractfromdate": {
+    "shapes": {
+      "arg": "\\d{4}-\\d{2}-\\d{2}"
+    }
+  },
+  "jpack": {
+    "dumps": "list[str]"
+  }
+}

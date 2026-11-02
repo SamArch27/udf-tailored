@@ -40,7 +40,6 @@ def test_int_failure_in_try():
 """)
 
 
-@hipy.compiled_function
 def first_or_marker(s: str) -> str:
     try:
         names = json.loads(s)
@@ -49,22 +48,18 @@ def first_or_marker(s: str) -> str:
         return "<bad>"
 
 
-@hipy.compiled_function
-def fn_json():
-    print(first_or_marker(not_constant('["ann","bob"]')))
-    print(first_or_marker(not_constant('Martin Kusch')))   # malformed JSON
-    print(first_or_marker(not_constant('{"a": "b"}')))      # wrong shape
-    print(first_or_marker(not_constant('[1, 2]')))          # wrong element type
-    print(first_or_marker(not_constant('[]')))              # parses, then index error (still caught)
-
-
 def test_json_failure_in_try():
-    check_prints(fn_json, """ann
-<bad>
-<bad>
-<bad>
-<bad>
-""")
+    # json.loads compiles only for a predicted type (hipy/lib/json.py): list[str] here. Malformed
+    # JSON and an index error are the UDF's own except, answered by the compiled code; a document
+    # of another type is CPython's (the fallback).
+    from hipy.test_utils import check_typed
+    check_typed(first_or_marker, "list[str]", [
+        (('["ann","bob"]',), False),
+        (('Martin Kusch',), False),          # malformed JSON
+        (('{"a": "b"}',), True),             # wrong shape: CPython
+        (('[1, 2]',), True),                 # wrong element type: CPython
+        (('[]',), False),                    # parses, then index error (still caught)
+    ])
 
 
 @hipy.compiled_function

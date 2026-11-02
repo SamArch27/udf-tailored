@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""One scan query per UDF: the UDF alone, on the column it gets in UDFBench's queries.
+
+    python benchmarking/UDFBench/extension/scan_udfs.py --udfbench <UDFBench repo> \\
+        --db udfbench_large.duckdb --external <dataset>/externalfiles/large \\
+        [--inputs scan_inputs] [--udfs clean,stem] [--variants cpython,generic,tailored] \\
+        [--repeat 3] [--out scan_results.csv]
+
+Inputs. For each UDF, its argument columns exactly as a query hands them over (e.g. stem gets
+filterstopwords(keywords(lowerize(abstract))), as in q17/q18), at most --rows rows (fewer for the
+slow text UDFs, see ROWS), computed once from the database and saved as Parquet in --inputs.
+Inputs that are themselves UDF results are computed with the compiled tailored variants (checked
+equal to CPython's elsewhere: test/, run_queries.py).
+
+Measurement. Per UDF and variant, a fresh in-memory DuckDB holding the inputs as an ordinary
+table, and the timed query
+
+    SELECT sum(hash(<udf>(a0, a1, ...))) FROM t
+
+-- one call per row: an in-memory table is not dictionary-compressed, so DuckDB cannot evaluate
+the function once per distinct value (ExecuteFunctionState::TryExecuteDictionaryExpression), and
+the sum of hashes both forces every result and checks it against CPython's. 1 thread.
+Reported: median seconds of --repeat runs, ns per row, rows handed to CPython, type retries,
+and whether the checksum equals CPython's.
+"""
+import argparse
+import csv
+import json
+import os
+import statistics
+import sys
+import time
+
+sys.setdlopenflags(os.RTLD_GLOBAL | os.RTLD_NOW)
+import duckdb  # noqa: E402
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import run_queries as rq  # noqa: E402
+
+T = "_tailored"
+TEXT = f"filterstopwords{T}(keywords{T}(lowerize{T}(abstract)))"
+TERMS = f"frequentterms{T}(stem{T}({TEXT}), 10)"
+# udf -> SQL selecting its argument columns a0, a1, ... (as the queries pass them)
+INPUTS = {
+    "clean": "select authorlist as a0 from artifact_authorlists",
+    "jsoncount": "select authorlist as a0 from artifact_authorlists",
+    "lowerize": "select authorlist as a0 from artifact_authorlists",
+    "removeshortterms": f"select lowerize{T}(authorlist) as a0 from artifact_authorlists",
+    "jsortvalues": f"select removeshortterms{T}(lowerize{T}(authorlist)) as a0 from artifact_authorlists",
+    "jsort": f"select jsortvalues{T}(removeshortterms{T}(lowerize{T}(authorlist))) as a0 from artifact_authorlists",
+    "combinations": f"select clean{T}(authorlist) as a0, 2::BIGINT as a1 from artifact_authorlists "
+                    f"where jsoncount{T}(authorlist) <= 50",
+    "cleandate": "select date as a0 from artifacts",
+    "extractday": "select date as a0 from artifacts",
+    "extractmonth": "select date as a0 from artifacts",
+    "extractyear": "select date as a0 from artifacts",
+    "extractfromdate": "select date as a0 from artifacts",
+    "converttoeuro": "select fundedamount as a0, currency as a1 from projects",
+    "extractclass": "select fundingstring as a0 from projects",
+    "extractfunder": "select fundingstring as a0 from projects",
+    "extractid": "select fundingstring as a0 from projects",
+    "extractcode": "select fundingstring as a0 from projects",
+    "jsonparse_q14": "select authorid as a0, 'value' as a1 from artifact_authors "
+                     "where affiliation is not null and affiliation <> '[]' and authorid is not null and authorid <> '[]'",
+    "jsonparse": "select x.line as a0, 'publicationdoi' as a1, 'fundinginfo' as a2 "
+                 "from (select unnest(file_q13('crossref.txt','text')) as x)",
+    "extractprojectid": "select (jsonparse(x.line,'publicationdoi','fundinginfo')).fundinginfo as a0 "
+                        "from (select unnest(file_q13('crossref.txt','text')) as x)",
+    "extractkeys": "select rec as a0, 'publicationdoi' as a1, 'fundinginfo' as a2 from (select unnest(xmlparser(x.line,'publication')) "
+                   "as rec from (select unnest(file_q15('crossref.xml','text')) as x))",
+    "keywords": f"select lowerize{T}(abstract) as a0 from artifact_abstracts",
+    "filterstopwords": f"select keywords{T}(lowerize{T}(abstract)) as a0 from artifact_abstracts",
+    "stem": f"select {TEXT} as a0 from artifact_abstracts",
+    "strsplitv": f"select stem{T}({TEXT}) as a0 from artifact_abstracts",
+    "frequentterms": f"select stem{T}({TEXT}) as a0, 10::BIGINT as a1 from artifact_abstracts",
+    "jpack": f"select {TERMS} as a0 from artifact_abstracts",
+    "jaccard_udf": f"select jpack{T}({TERMS}) as a0, lead(jpack{T}({TERMS})) over () as a1 from artifact_abstracts",
+    "log_10": "select fundedamount::DOUBLE as a0 from projects",
+}
+# fewer rows for the UDFs CPython takes ~1 ms per row on
+ROWS = {"keywords": 50000, "filterstopwords": 50000, "stem": 20000, "strsplitv": 50000,
+        "frequentterms": 50000, "jpack": 50000, "jaccard_udf": 50000}
+
+
+def connect(args, manifest, harness, db=":memory:", read_only=False):
+    mod, Scalar, Aggregate, Table = harness
+    con = duckdb.connect(db, read_only=read_only, config={"allow_unsigned_extensions": "true",
+                                                         "autoinstall_known_extensions": "false",
+                                                         "autoload_known_extensions": "false"})
+    con.execute(f"PRAGMA threads={getattr(args, 'threads', 1)}")
+    if not mod.createfunctions(rq._SpecialNulls(con), Scalar(), Aggregate(con), Table(con, args.external)):
+        raise RuntimeError("UDFBench's createfunctions failed")
+    con.execute(f"LOAD '{args.extension}'")
+    return con
+
+
+def build_inputs(args, manifest, harness, udfs):
+    os.makedirs(args.inputs, exist_ok=True)
+    con = None
+    for u in udfs:
+        path = os.path.join(args.inputs, f"{u}.parquet")
+        if os.path.exists(path):
+            continue
+        if con is None:
+            con = connect(args, manifest, harness, args.db, read_only=True)
+        n = ROWS.get(u, args.rows)
+        t0 = time.perf_counter()
+        con.execute(f"COPY (select * from ({INPUTS[u]}) limit {n}) TO '{path}' (FORMAT parquet)")
+        print(f"  inputs {u}: {con.execute(f'select count(*) from read_parquet(?)', [path]).fetchone()[0]} rows "
+              f"({time.perf_counter() - t0:.1f} s)", flush=True)
+    if con is not None:
+        con.close()
+
+
+def measure(args, manifest, harness, u, variant):
+    con = connect(args, manifest, harness)
+    path = os.path.join(args.inputs, f"{u}.parquet")
+    con.execute(f"CREATE TABLE t AS SELECT * FROM read_parquet('{path}')")
+    rows = con.execute("select count(*) from t").fetchone()[0]
+    cols = [c[0] for c in con.execute("describe t").fetchall()]
+    fn = u if variant == "cpython" else f"{u}_{variant}"
+    q = f"SELECT sum(hash({fn}({', '.join(cols)}))) FROM t"
+    times, check = [], None
+    fb0, rt0 = con.execute("select hipy_fallbacks(), hipy_retries()").fetchone()
+    for _ in range(args.repeat):
+        t0 = time.perf_counter()
+        check = con.execute(q).fetchone()[0]
+        times.append(time.perf_counter() - t0)
+    fb, rt = con.execute("select hipy_fallbacks(), hipy_retries()").fetchone()
+    con.close()
+    return rows, statistics.median(times), check, (fb - fb0) // args.repeat, (rt - rt0) // args.repeat
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--udfbench", required=True)
+    ap.add_argument("--db", required=True)
+    ap.add_argument("--external", required=True)
+    ap.add_argument("--extension", default=os.path.join(rq.REPO, "cppbackend", "build-ext", "hipy_udfbench.duckdb_extension"))
+    ap.add_argument("--inputs", default="scan_inputs")
+    ap.add_argument("--rows", type=int, default=200000)
+    ap.add_argument("--udfs")
+    ap.add_argument("--variants")
+    ap.add_argument("--repeat", type=int, default=3)
+    ap.add_argument("--threads", type=int, default=1, help="DuckDB threads (the input table has 2 row groups at 200k rows)")
+    ap.add_argument("--out", default="scan_results.csv")
+    args = ap.parse_args()
+    args.extension = os.path.abspath(args.extension)
+    args.external = os.path.abspath(args.external)
+    manifest = json.load(open(os.path.join(os.path.dirname(args.extension), "manifest.json")))
+    rq.install_fallbacks(args.udfbench, manifest)
+    harness = rq.udfbench_harness(args.udfbench)
+    udfs = args.udfs.split(",") if args.udfs else [u for u in INPUTS if u in manifest["udfs"]]
+    build_inputs(args, manifest, harness, udfs)
+    variants = args.variants.split(",") if args.variants else ["cpython"] + manifest["variants"]
+    with open(args.out, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["udf", "variant", "rows", "seconds", "ns_per_row", "fallbacks", "type_retries", "matches_cpython"])
+        for u in udfs:
+            ref = None
+            for v in variants:
+                if v != "cpython" and v not in manifest["udfs"][u]["variants"]:
+                    continue
+                try:
+                    rows, secs, check, fb, rt = measure(args, manifest, harness, u, v)
+                except Exception as e:
+                    print(f"{u:17s} {v:16s} FAILED: {type(e).__name__}: {str(e)[:200]}", flush=True)
+                    continue
+                if v == "cpython":
+                    ref = check
+                ok = "" if ref is None else check == ref
+                print(f"{u:17s} {v:16s} {rows:8d} rows {secs:9.3f} s {1e9 * secs / max(rows, 1):10.0f} ns/row  "
+                      f"fallbacks={fb} retries={rt} matches_cpython={ok}", flush=True)
+                w.writerow([u, v, rows, f"{secs:.6f}", f"{1e9 * secs / max(rows, 1):.1f}", fb, rt, ok])
+                f.flush()
+
+
+if __name__ == "__main__":
+    main()

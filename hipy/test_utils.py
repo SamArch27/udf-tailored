@@ -31,12 +31,19 @@ _typed_test_ids = __import__("itertools").count()
 def observe_typed(udf, shape, cases):
     """Compiles `udf` for `shape`, calls it on every argument tuple in `cases` from a compiled
     program, and returns one line per case: "<fallback>", "<null>", "<raised>" or the value."""
+    from hipy.speculative import compile_typed, compile_dumps_typed
+    if isinstance(shape, dict):         # {"dumps": t}: a UDF that only serializes (compile_dumps_typed)
+        return observe_typed_fn(compile_dumps_typed(udf, shape["dumps"]), cases)
+    return observe_typed_fn(compile_typed(udf, shape), cases)
+
+
+def observe_typed_fn(typed, cases):
+    """observe_typed for an already built flag-protocol function (compile_typed / compile_shaped)."""
     import hipy.compiler
     import hipy.cppbackend as cppbackend
     import hipy.intrinsics as intrinsics
     from hipy.function import HLCFunction
-    from hipy.speculative import compile_typed, _exec_generated
-    typed = compile_typed(udf, shape)
+    from hipy.speculative import _exec_generated
     uid = next(_typed_test_ids)
     n = len(cases[0])
     params = ", ".join(f"a{i}" for i in range(n))
@@ -93,3 +100,16 @@ def check_typed(udf, shape, table):
     got = observe_typed(udf, shape, cases)
     want = expected_typed(udf, cases, [fb for _, fb in table])
     assert got == want, "\n".join(f"{c!r}: got {g!r}, want {w!r}" for c, g, w in zip(cases, got, want) if g != w)
+
+
+def same_as_python_annotated(fn, dumps="list[str]"):
+    """Runs a no-argument compiled test function (hipy.compiled_function) as plain Python and
+    compiled with its json.dumps calls annotated (hipy.speculative.compile_dumps_typed: plain
+    json.dumps does not compile), and compares what the two print."""
+    import contextlib, io
+    import hipy.interpreter
+    from hipy.speculative import compile_dumps_typed
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        fn.pyfunc()
+    hipy.interpreter.check_prints(compile_dumps_typed(fn.pyfunc, dumps), out.getvalue(), debug=False)

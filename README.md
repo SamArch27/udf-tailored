@@ -54,7 +54,7 @@ expect roughly an hour on top of the rest of the suite. A complete run has nothi
 
 * `HIPY_DIFF_ROWS` (default 3000) and `HIPY_DIFF_SEED` (default 1) set how many fuzzed rows each
   test checks and which ones.
-* To run a few: `pytest test/differential -k "jsonparse_list or clean or probe_none"`.
+* To run a few: `pytest test/differential -k "jsonparse or clean or probe_none"`.
 * If a bench crashes with an illegal instruction (SIGILL) inside simdjson, build without its
   AVX-512 kernel:
   `export HIPY_DUCKDB_CMAKE_ARGS="-DCMAKE_CXX_FLAGS=-DSIMDJSON_IMPLEMENTATION_ICELAKE=0"`
@@ -126,7 +126,7 @@ both fail.
 ```sh
 export HIPY_DUCKDB_BUILD=$(pwd)/cppbackend/build-duckdb        # any directory; configured on first use
 python test/differential/run.py                                # all UDFs, 20000 rows each
-python test/differential/run.py jsonparse_list clean --n 100000 --seed 7 --report mismatches.json
+python test/differential/run.py jsonparse clean --n 100000 --seed 7 --report mismatches.json
 pytest test/differential                                       # the same, smaller, as tests
 ```
 

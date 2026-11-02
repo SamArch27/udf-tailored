@@ -10,7 +10,7 @@ import json
 import hipy
 import hipy.interpreter
 import hipy.lib.json
-from hipy.test_utils import not_constant
+from hipy.test_utils import not_constant, same_as_python_annotated
 
 
 def _same_as_python(fn):
@@ -101,7 +101,7 @@ def fn_json_dumps():
 
 
 def test_json_dumps():
-    _same_as_python(fn_json_dumps)
+    same_as_python_annotated(fn_json_dumps)        # (json.dumps compiles only annotated)
 
 
 # String literals keep their bytes: non-ASCII and control characters.

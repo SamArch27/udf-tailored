@@ -67,11 +67,12 @@ def test_jsonparse_list():
         (('{"value":"D"}', "value"), True),                        # the root is not a list
         (('"value"', "value"), True),
         (('5', "value"), True),
-        (('not json', "value"), True),                             # malformed: CPython decides
-        (('', "value"), True),
-        (('[{"value":"A"}] x', "value"), True),
+        (('not json', "value"), False),                            # certainly not JSON: raises, the except answers
+        (('[{"value":NaN}]', "value"), True),                      # simdjson refuses what Python accepts: CPython decides
+        (('', "value"), False),                                    # no JSON value at all: raises, the except answers
+        (('[{"value":"A"}] x', "value"), False),                   # extra data: raises, the except answers
         (('[{"value":"A","x":NaN}]', "value"), True),              # Python's json accepts NaN, simdjson does not
-        (('﻿[{"value":"A"}]', "value"), True),                # Python's json refuses a byte-order mark
+        (('﻿[{"value":"A"}]', "value"), False),               # Python's json refuses a byte-order mark: raises too
         (('[{"value":"M"}]', "value"), False),                     # the flag does not stick
     ])
 
@@ -86,7 +87,7 @@ def test_jsonparse_dict():
         (('{"value":1}', "value"), True),
         (('[{"value":"A"}]', "value"), True),
         (('null', "value"), True),
-        (('{"value":"A"', "value"), True),
+        (('{"value":"A"', "value"), False),                        # unterminated: raises, the except answers
     ])
 
 
@@ -156,7 +157,7 @@ def test_jsort():
         (('["b",1]',), True),                    # an element read is not a string
         (('[3,1,2]',), True),
         (('{"a":"b"}',), True),
-        (('nope',), True),
+        (('nope',), False),                      # certainly not JSON: the except returns "[]"
     ])
 
 
@@ -165,8 +166,10 @@ def test_clean():
         (('["John Smith", "de la Cruz", "A Bc Def"]',), False),
         (('["  a  bb   ccc  "]',), False),
         (('[]',), False),
-        (('["\\u00c9cole de Paris"]',), True),   # lower() of non-ASCII text is left to CPython
-        (('["ab\\u00e9"]',), True),
+        (('["\\u00c9cole de Paris"]',), False),  # lower() maps any text, as CPython does
+        (('["ab\\u00e9"]',), False),
+        (('["\\u0130stanbul \\u00df"]',), False),    # one character to two: İ -> i̇
+        (('["\\u039f\\u0394\\u039f\\u03a3"]',), False),  # a final capital sigma lowercases to ς
         (('["x", 5]',), True),
         (('',), False),                          # `if val:` -> None, json.loads never runs
     ])
@@ -179,8 +182,9 @@ def test_jsoncount():
         (('[]',), False),
         (('{"a":1}',), False),                   # not starting with '[' -> 1, json.loads never runs
         (('',), False),                          # jval[0] raises -> None
-        (('[1,2',), True),
-        (('\u00e9[1]',), True),                  # jval[0] of text that starts with a non-ASCII character
+        (('[1,2',), False),                      # malformed: raises -> None
+        (('\u00e9[1]',), False),                 # jval[0] counts characters, as CPython does
+        (('\U0001f600[1]',), False),
     ])
 
 
@@ -191,7 +195,7 @@ def test_jaccard():
         (('[]', '[]'), False),                   # ZeroDivisionError -> None
         (('["a"]', '[]'), False),
         (('[["a"]]', '["a"]'), True),            # an element is a list
-        (('["a"]', 'x'), True),
+        (('["a"]', 'x'), False),                 # certainly not JSON: raises, the except answers
     ])
 
 
@@ -305,10 +309,20 @@ def any_text(doc: str) -> str:
     return out
 
 
+def cased_and_indexed_text(doc: str) -> str:
+    # case mapping and indexing count characters, as CPython does, for any text
+    out = ""
+    for s in json.loads(doc):
+        out = out + s.upper() + s.lower() + ";"
+        if len(s) > 0:
+            out = out + s[0] + s[-1] + s[1:3] + s[-2:] + s[:-1] + str(s[0] == "a") + ";"
+    return out
+
+
 def ascii_only_text(doc: str) -> str:
     out = ""
     for s in json.loads(doc):
-        out = out + s.upper() + s.lower() + s.strip() + "/".join(s.split()) + str(s.find("b")) + s[0] + s[-1] + s[1:3] + ";"
+        out = out + s.strip() + "/".join(s.split()) + str(s.find("b")) + ";"
     return out
 
 
@@ -317,6 +331,16 @@ def test_any_text():
         (('["abc a","ba"]',), False),
         (('["\\u00e9a b\\ud83d\\ude00","\\u65e5\\u672c a"]',), False),
         (('[""]',), False),
+    ])
+
+
+def test_cased_and_indexed_text():
+    _check(cased_and_indexed_text, "list[str]", [
+        (('["abc b","Ba \\u001cb "]',), False),
+        (('["\\u00e9a b\\ud83d\\ude00","\\u65e5\\u672c a","a\\u00df\\ufb01"]',), False),   # é, 😀, 日本, ß -> SS, ﬁ -> FI
+        (('["\\u00c9","x\\u0130y"]',), False),
+        (('[""]',), False),
+        (('["\\u03a3","\\u039f\\u03a3 \\u03a3\\u039f","A\\u03a3.","a\\u0301\\u03a3\\u0301","\\u03a3\\u03a3\\u03a3"]',), False),   # final sigma: ς only after a cased letter, before none
     ])
 
 
@@ -511,7 +535,7 @@ def test_handles_are_not_boxed():
     assert "builtin::json_loads_handle" in udf_code
     for boxed in ("ref_ptr", "make_ref", "stack_ptr", "std::vector", "string_keyed_map"):
         assert boxed not in udf_code, boxed
-    assert "hipy_take_fallback()" in cpp and "_hipy_make_fallback" in cpp
+    assert "hipy_take_fallback(fallback_flag)" in cpp and "_hipy_make_fallback" in cpp
 
 
 def loads_in_loop(docs: str) -> int:
@@ -561,3 +585,54 @@ def reprs_handle(doc: str) -> str:
 
 def no_json_udf(x: str) -> str:
     return x
+
+
+# --- certainly-invalid JSON inside a try body: the except body runs, no C++ exception -----------
+def loads_or_bad(doc: str) -> str:
+    try:
+        return str(len(json.loads(doc)))
+    except:
+        return "bad"
+
+
+INVALID_DOCS = ["abc", "", "   ", "﻿[]", "12x", "truex", "}", "[1]", '["a","b"]']
+
+
+_loads_or_bad_typed = compile_typed(loads_or_bad, "list[str]")
+
+
+@hipy.compiled_function
+def fn_entry():
+    print(_loads_or_bad_typed(not_constant("abc")))
+
+
+def test_invalid_json_takes_except_without_throwing():
+    _check(loads_or_bad, "list[str]", [((d,), False) for d in INVALID_DOCS])
+    # the generated try body uses the non-throwing load and flags the failure instead
+    module = hipy.compiler.compile(fn_entry, fallback=False, debug=False)
+    params = cppbackend.CPPBackend(fn_entry.get_name(), module).run()
+    code = cppbackend.env.get_template('standalone.cpp').render(**params)
+    assert "builtin::json_loads_handle_try(" in code
+    assert "builtin::json_loads_handle(" not in code
+    assert "hipy_fail_try()" in code
+
+
+# --- several candidate types (compile_typed_multi): each row is answered by the first that fits --
+def test_jsonparse_two_types():
+    from hipy.speculative import compile_typed_multi
+    from hipy.test_utils import observe_typed_fn, expected_typed
+    cases = [
+        ('{"value":"A","other":"x"}', "value"),     # the first type
+        ('{"other":"x"}', "value"),                 # first type, missing key -> None
+        ('[{"value":"B"}]', "value"),               # the second type
+        ('[{"other":"B"}]', "value"),               # second type, missing key -> None
+        ('[]', "value"),                            # second type, no element -> None
+        ('not json', "value"),                      # certainly invalid -> except -> None
+        ('"a string"', "value"),                    # neither type: CPython
+        ('[["nested"]]', "value"),                  # neither type: CPython
+        ('{"value":["x"]}', "value"),               # dict, value not a str: CPython
+    ]
+    fn = compile_typed_multi(jsonparse, ["dict[str,str]", "list[dict[str,str]]"])
+    got = observe_typed_fn(fn, cases)
+    want = expected_typed(jsonparse, cases, [False] * 6 + [True] * 3)
+    assert got == want, "\n".join(f"{c!r}: got {g!r}, want {w!r}" for c, g, w in zip(cases, got, want) if g != w)

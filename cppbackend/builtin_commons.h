@@ -15,6 +15,7 @@
 #include <utility>
 #include <initializer_list>
 #include <unordered_set>
+#include <cstring>
 namespace builtin {
     // ---------------------------------------------------------------------
     // All HiPy-internal failure paths (index errors, parse errors, etc.)
@@ -90,6 +91,31 @@ namespace builtin {
         if (requested) hipy_fallback_count.fetch_add(1, std::memory_order_relaxed);
         return requested;
     }
+    // The same, on the flag found once: a thread_local's address is the same for as long as the
+    // thread runs, so the DuckDB wrapper (generate_duckdb_wrapper) takes the flags' addresses
+    // once per chunk and reads and clears them through those for every row -- in a shared
+    // library each direct access costs a TLS lookup (a __tls_get_addr call, or a TLS-descriptor
+    // call with -mtls-dialect=gnu2).
+    inline bool hipy_take_fallback(bool& flag) {
+        bool requested = flag;
+        flag = false;
+        if (requested) hipy_fallback_count.fetch_add(1, std::memory_order_relaxed);
+        return requested;
+    }
+    inline bool hipy_take(bool& flag) {
+        bool was = flag;
+        flag = false;
+        return was;
+    }
+    // A typed body's request taken by hipy.speculative.compile_typed_multi's dispatcher, which
+    // then tries the next type: not a CPython row (counted apart, as a retry).
+    inline std::atomic<uint64_t> hipy_retry_count{0};
+    inline bool hipy_take_fallback_retry() {
+        bool requested = hipy_fallback_flag;
+        hipy_fallback_flag = false;
+        if (requested) hipy_retry_count.fetch_add(1, std::memory_order_relaxed);
+        return requested;
+    }
 
     // ---------------------------------------------------------------------
     // "Try body failed" flag, the exception-free counterpart of a throw
@@ -154,12 +180,46 @@ namespace builtin {
     // a plain string (int, tuple, ...) are untouched; there's no
     // view-vs-owned distinction to bridge for those.
     // ---------------------------------------------------------------------
+    // The hash itself: wyhash-style (a 64x64->128 multiply folded), much cheaper than
+    // std::hash's MurmurHash for the short words, names and tokens UDFs key their sets and
+    // dicts by -- up to 16 bytes are two overlapping loads and one multiply. Only ever used
+    // inside one process (no hash value is stored or compared across builds).
+    inline uint64_t hash_mix(uint64_t a, uint64_t b) {
+        const __uint128_t r = static_cast<__uint128_t>(a ^ 0xa0761d6478bd642full) * (b ^ 0xe7037ed1a0b428dbull);
+        return static_cast<uint64_t>(r) ^ static_cast<uint64_t>(r >> 64);
+    }
+    inline uint64_t hash_bytes(const char* p, size_t n) {
+        uint64_t a, b, seed = 0x8ebc6af09c88c6e3ull ^ n;
+        if (n <= 16) {
+            if (n >= 8) {
+                std::memcpy(&a, p, 8); std::memcpy(&b, p + n - 8, 8);
+            } else if (n >= 4) {
+                uint32_t x, y; std::memcpy(&x, p, 4); std::memcpy(&y, p + n - 4, 4);
+                a = x; b = y;
+            } else if (n > 0) {
+                a = (static_cast<uint64_t>(static_cast<unsigned char>(p[0])) << 16) |
+                    (static_cast<uint64_t>(static_cast<unsigned char>(p[n >> 1])) << 8) |
+                    static_cast<unsigned char>(p[n - 1]);
+                b = 0;
+            } else {
+                a = b = 0;
+            }
+        } else {
+            size_t i = 0;
+            for (; i + 16 < n; i += 16) {
+                std::memcpy(&a, p + i, 8); std::memcpy(&b, p + i + 8, 8);
+                seed = hash_mix(a ^ 0x589965cc75374cc3ull, b ^ seed);
+            }
+            std::memcpy(&a, p + n - 16, 8); std::memcpy(&b, p + n - 8, 8);
+        }
+        return hash_mix(0x1d8e4e27c47d124full ^ n, hash_mix(a ^ 0xa0761d6478bd642full, b ^ seed));
+    }
+
     struct transparent_string_hash {
         using is_transparent = void;
-        using hash_type = std::hash<std::string_view>;
-        size_t operator()(std::string_view sv) const { return hash_type{}(sv); }
-        size_t operator()(const std::string& s) const { return hash_type{}(s); }
-        size_t operator()(const char* s) const { return hash_type{}(s); }
+        size_t operator()(std::string_view sv) const { return hash_bytes(sv.data(), sv.size()); }
+        size_t operator()(const std::string& s) const { return hash_bytes(s.data(), s.size()); }
+        size_t operator()(const char* s) const { return (*this)(std::string_view(s)); }
     };
 
     struct transparent_string_equal {
@@ -285,9 +345,128 @@ namespace builtin {
         }
     };
 
+    // ---------------------------------------------------------------------
+    // Recycled string buffers. A UDF returning a list of strings (combinations: one JSON string
+    // per pair) allocates every string, and the DuckDB wrapper frees them all right after copying
+    // them into the result vector. The wrapper hands their buffers back here instead
+    // (hipy_duck::recycle), and the builtins that build a new string of known size (join_list,
+    // json_join_list, concat_n) take one from here: no malloc/free per string once warm. Per
+    // thread, bounded.
+    // ---------------------------------------------------------------------
+    inline thread_local std::vector<std::string> hipy_string_pool;
+    inline std::string pooled_string(size_t reserve) {
+        auto& pool = hipy_string_pool;
+        if (!pool.empty()) {
+            std::string s = std::move(pool.back());
+            pool.pop_back();
+            s.clear();
+            if (s.capacity() < reserve) s.reserve(reserve);
+            return s;
+        }
+        std::string s;
+        s.reserve(reserve);
+        return s;
+    }
+    inline void recycle_string(std::string&& s) {
+        auto& pool = hipy_string_pool;
+        if (s.capacity() > 15 && pool.size() < 1024) pool.push_back(std::move(s));
+    }
+
     template<typename V>
     using string_keyed_map = ordered_map<std::string, V, transparent_string_hash, transparent_string_equal>;
-    using string_set = std::unordered_set<std::string, transparent_string_hash, transparent_string_equal>;
+
+    // ---------------------------------------------------------------------
+    // string_set: the C++ representation of a Python set of str -- ordered_map's layout without
+    // values: the strings in one vector (iterated in insertion order), an open-addressing table
+    // of their positions (linear probing, at most half full) with each one's hash kept beside
+    // it. Against std::unordered_set: no allocation per element, no pointer chasing, a probe
+    // compares a hash before a string. Heterogeneous: a std::string_view is looked up, and
+    // inserted only when absent, without building a std::string first. No erase (the compiled
+    // subset has no set.remove/discard).
+    // ---------------------------------------------------------------------
+    class string_set_impl {
+    public:
+        using value_type = std::string;
+        using key_type = std::string;
+        using const_iterator = std::vector<std::string>::const_iterator;
+        using iterator = const_iterator;
+
+        string_set_impl() = default;
+        template<class It>
+        string_set_impl(It first, It last) { insert(first, last); }
+        string_set_impl(std::initializer_list<std::string> init) { insert(init.begin(), init.end()); }
+
+        size_t size() const { return keys_.size(); }
+        bool empty() const { return keys_.empty(); }
+        const_iterator begin() const { return keys_.begin(); }
+        const_iterator end() const { return keys_.end(); }
+        void reserve(size_t n) {
+            keys_.reserve(n);
+            hashes_.reserve(n);
+            if (n * 2 > slots_.size()) rehash(n * 2);
+        }
+
+        bool contains(std::string_view k) const { return lookup(k, transparent_string_hash{}(k)) != npos; }
+        size_t count(std::string_view k) const { return contains(k) ? 1 : 0; }
+        const_iterator find(std::string_view k) const {
+            size_t i = lookup(k, transparent_string_hash{}(k));
+            return i == npos ? keys_.end() : keys_.begin() + i;
+        }
+
+        std::pair<const_iterator, bool> insert(std::string&& k) { return add(std::string_view(k), &k); }
+        std::pair<const_iterator, bool> insert(const std::string& k) { return add(std::string_view(k), nullptr); }
+        std::pair<const_iterator, bool> insert(std::string_view k) { return add(k, nullptr); }
+        std::pair<const_iterator, bool> insert(const char* k) { return add(std::string_view(k), nullptr); }
+        template<class It>
+        void insert(It first, It last) { for (; first != last; ++first) insert(*first); }
+        template<class T>
+        std::pair<const_iterator, bool> emplace(T&& k) { return insert(std::forward<T>(k)); }
+
+        bool operator==(const string_set_impl& other) const {     // Python: same elements, any order
+            if (size() != other.size()) return false;
+            for (auto& k : keys_) if (!other.contains(k)) return false;
+            return true;
+        }
+
+    private:
+        static constexpr size_t npos = static_cast<size_t>(-1);
+        std::vector<std::string> keys_;
+        std::vector<size_t> hashes_;
+        std::vector<uint32_t> slots_;     // 0 = empty, else position + 1; size a power of two
+
+        std::pair<const_iterator, bool> add(std::string_view k, std::string* owned) {
+            const size_t h = transparent_string_hash{}(k);
+            size_t i = lookup(k, h);
+            if (i != npos) return {keys_.begin() + i, false};
+            if ((keys_.size() + 1) * 2 > slots_.size()) rehash(std::max<size_t>(16, slots_.size() * 2));
+            if (owned) keys_.push_back(std::move(*owned)); else keys_.emplace_back(k);
+            hashes_.push_back(h);
+            place(keys_.size() - 1, h);
+            return {keys_.end() - 1, true};
+        }
+        size_t lookup(std::string_view k, size_t h) const {
+            if (slots_.empty()) return npos;
+            const size_t mask = slots_.size() - 1;
+            for (size_t j = h & mask;; j = (j + 1) & mask) {
+                const uint32_t s = slots_[j];
+                if (s == 0) return npos;
+                if (hashes_[s - 1] == h && std::string_view(keys_[s - 1]) == k) return s - 1;
+            }
+        }
+        void place(size_t i, size_t h) {
+            const size_t mask = slots_.size() - 1;
+            size_t j = h & mask;
+            while (slots_[j] != 0) j = (j + 1) & mask;
+            slots_[j] = static_cast<uint32_t>(i + 1);
+        }
+        void rehash(size_t n) {
+            size_t cap = 16;
+            while (cap < n) cap *= 2;
+            slots_.assign(cap, 0);
+            for (size_t i = 0; i < keys_.size(); i++) place(i, hashes_[i]);
+        }
+    };
+    using string_set = string_set_impl;
 
 }
 namespace builtin {
@@ -369,6 +548,7 @@ namespace builtin {
         T* operator->() const noexcept { return obj(); }
         T* get() const noexcept { return block_ ? obj() : nullptr; }
         explicit operator bool() const noexcept { return block_ != nullptr; }
+        long use_count() const noexcept { return block_ ? block_->count : 0; }
 
         friend bool operator==(const ref_ptr& a, const ref_ptr& b) noexcept { return a.block_ == b.block_; }
         friend bool operator!=(const ref_ptr& a, const ref_ptr& b) noexcept { return a.block_ != b.block_; }

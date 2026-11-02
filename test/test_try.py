@@ -97,3 +97,34 @@ def test_try_assign():
     check_prints(fn_try_assign, """0
 42
 """)
+
+@hipy.compiled_function
+def fn_try_cannot_fail():
+    s = not_constant("2024-05-17")
+    try:
+        r = s[0:4] + "/" + s[5:7] + "/" + s[8:10]
+    except:
+        r = "failed"
+    print(r)
+    t = not_constant("ab")
+    try:
+        r2 = t[5:9] + "-" + t[1:0] + "-" + t
+    except:
+        r2 = "failed"
+    print(r2)
+    acc = ""
+    for w in ["x", "yy", "zzz"]:
+        acc = acc + w + "," + w
+    print(acc)
+    u = not_constant("q")
+    print(u + u + u + "!" + u)
+
+
+def test_try_cannot_fail():
+    # a try body of slices and concatenations only: compiled without try/catch (cppbackend's
+    # _try_body_cannot_fail), the + chains as one concat_n (peepholes._fuse_concat_chains)
+    check_prints(fn_try_cannot_fail, """2024/05/17
+--ab
+x,xyy,yyzzz,zzz
+qqq!q
+""")

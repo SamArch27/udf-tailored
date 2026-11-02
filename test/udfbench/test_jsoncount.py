@@ -1,14 +1,20 @@
-import hipy
-import hipy.compiler
-import hipy.interpreter
-from hipy.test_utils import not_constant
-import hipy.lib.json
+# json.loads / json.dumps compile only with a type annotation (hipy/lib/json.py): the UDF is
+# compiled with hipy.speculative.compile_typed (the predicted json.loads type; its json.dumps
+# calls follow) and every case is checked against CPython -- or, where the document does not have
+# that type, the CPython fallback must be requested (hipy.test_utils.check_typed).
 import json
-@hipy.compiled_function
-def jsoncount(jval: str):
 
+import hipy
+import hipy.lib.json  # noqa: F401
+from hipy.test_utils import check_typed
+
+CPYTHON = True      # this case is handed to CPython (the fallback is requested)
+COMPILED = False    # the compiled code answers this case, exactly as CPython would
+
+
+def jsoncount(jval: str):
     try:
-        if jval[0]=='[':
+        if jval[0] == '[':
             tot_json = json.loads(jval)
             return int(len(tot_json))
         else:
@@ -17,54 +23,26 @@ def jsoncount(jval: str):
         return None
 
 
-@hipy.compiled_function
-def fn_with_except():
-    print(jsoncount('["a","b","c"]'))
-    print(jsoncount(''))
-    print(jsoncount(not_constant('["a","b","c"]')))
-    print(jsoncount(not_constant('')))
-
-
-def test_jsoncount_with_except():
-    # The try/except's None branch merges dynamically with the
-    # int-returning branch, so HiPy substitutes int's default value (0)
-    # for it rather than widening to an opaque object -- the
-    # empty-string case (jval[0] raises) prints 0, not "None".
-    hipy.interpreter.check_prints(fn_with_except, """
-3
-0
-3
-0
-""", debug=False)
-
-
-# --- without except: the runtime "no try/except anywhere -> call back
-# into the interpreter" fallback path. ---
 def jsoncount_no_except(jval: str):
-
-    if jval[0]=='[':
+    if jval[0] == '[':
         tot_json = json.loads(jval)
         return int(len(tot_json))
     else:
         return 1
 
 
-compiled_jsoncount_no_except = hipy.compiled_function(jsoncount_no_except)
-
-
-@hipy.compiled_function
-def fn_without_except():
-    print(compiled_jsoncount_no_except(not_constant('')))
+def test_jsoncount_with_except():
+    check_typed(jsoncount, "list[str]", [
+        (('["a","b","c"]',), COMPILED),
+        (('',), COMPILED),                   # jval[0] raises: the except answers (None)
+        (('abc',), COMPILED),
+        (('[not json',), COMPILED),
+        (('[]',), COMPILED),
+    ])
 
 
 def test_jsoncount_without_except():
-    # fn_without_except's own fallback identity is left at its default
-    # (HiPy replays fn_without_except's own uncompiled body on an
-    # unrecovered error) -- it calls this same no-except function, so if
-    # that raises in plain Python, the compiled+fallback path must fail
-    # the same way. check_raises_like_python derives the expected
-    # exception by actually calling the no-except function directly here,
-    # rather than guessing/hardcoding one.
-    hipy.interpreter.check_raises_like_python(
-        fn_without_except,
-        lambda: jsoncount_no_except(''))
+    check_typed(jsoncount_no_except, "list[str]", [
+        (('',), COMPILED),                   # raises, as in CPython
+        (('["a"]',), COMPILED),
+    ])

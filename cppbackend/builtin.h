@@ -3,7 +3,10 @@
 #include "simdjson.h"
 #include "builtin_commons.h"
 #include "builtin_date.h"
+#include "unicode_case.h"
 #include <iostream>
+#include <cstring>
+#include <immintrin.h>
 #include <iomanip>
 #include <sstream>
 #include <algorithm>
@@ -30,16 +33,42 @@ namespace {
     // (Non-ASCII whitespace exists too; see builtin::string::require_ascii.)
     static constexpr std::string_view hipy_ascii_whitespace = " \t\n\r\f\v\x1c\x1d\x1e\x1f";
 
+    // Python's whitespace (str.isspace(), what str.split() / strip() use) over UTF-8: the ASCII
+    // set above plus U+0085, U+00A0, U+1680, U+2000..U+200A, U+2028, U+2029, U+202F, U+205F and
+    // U+3000. space_at: the byte length of the whitespace character starting at s[i], else 0.
+    // space_before: the same for the one ending at s[end-1].
+    inline size_t space_at(std::string_view s, size_t i) {
+        const unsigned char c = static_cast<unsigned char>(s[i]);
+        if (c < 0x80) return (c == ' ' || (c >= '\t' && c <= '\r') || (c >= 0x1c && c <= 0x1f)) ? 1 : 0;
+        const size_t left = s.size() - i;
+        if (c == 0xC2) return left >= 2 && (static_cast<unsigned char>(s[i + 1]) == 0x85 || static_cast<unsigned char>(s[i + 1]) == 0xA0) ? 2 : 0;
+        if (c < 0xE1 || c > 0xE3 || left < 3) return 0;
+        const unsigned char c1 = static_cast<unsigned char>(s[i + 1]), c2 = static_cast<unsigned char>(s[i + 2]);
+        if (c == 0xE1) return c1 == 0x9A && c2 == 0x80 ? 3 : 0;                                    // U+1680
+        if (c == 0xE3) return c1 == 0x80 && c2 == 0x80 ? 3 : 0;                                    // U+3000
+        if (c1 == 0x80) return (c2 <= 0x8A || c2 == 0xA8 || c2 == 0xA9 || c2 == 0xAF) && c2 >= 0x80 ? 3 : 0;
+        return c1 == 0x81 && c2 == 0x9F ? 3 : 0;                                                   // U+205F
+    }
+
+    inline size_t space_before(std::string_view s, size_t end) {
+        const unsigned char c = static_cast<unsigned char>(s[end - 1]);
+        if (c < 0x80) return space_at(s, end - 1);
+        if (end >= 2 && static_cast<unsigned char>(s[end - 2]) == 0xC2) return space_at(s, end - 2);
+        if (end >= 3) return space_at(s, end - 3) == 3 ? 3 : 0;
+        return 0;
+    }
+
     inline std::string_view ltrim(std::string_view str) {
-        const auto pos(str.find_first_not_of(hipy_ascii_whitespace));
-        str.remove_prefix(std::min(pos, str.length()));
+        size_t i = 0, w;
+        while (i < str.size() && (w = space_at(str, i)) != 0) i += w;
+        str.remove_prefix(i);
         return str;
     }
 
     inline std::string_view rtrim(std::string_view str) {
-        const auto pos(str.find_last_not_of(hipy_ascii_whitespace));
-        str.remove_suffix(std::min(str.length() - pos - 1, str.length()));
-        return str;
+        size_t end = str.size(), w;
+        while (end > 0 && (w = space_before(str, end)) != 0) end -= w;
+        return str.substr(0, end);
     }
 
     inline std::string_view trim(std::string_view str) {
@@ -47,6 +76,13 @@ namespace {
         str = rtrim(str);
         return str;
     }
+}
+
+// one character's membership in a generated regex class (hipy/regex_scanner.py): a 128-bit
+// bitmap over ASCII, the only subjects a generated matcher sees
+inline bool hipy_rx_in(const uint64_t* c, char ch) {
+    const unsigned u = static_cast<unsigned char>(ch);
+    return (c[u >> 6] >> (u & 63)) & 1;
 }
 
 namespace builtin {
@@ -244,6 +280,118 @@ namespace builtin {
     // would accept up to 1024. A modest bound keeps well clear of that question.
     inline constexpr size_t hipy_json_max_depth = 256;
 
+    // True when Python's json.loads certainly rejects `s` too (it raises JSONDecodeError). Called
+    // only for text simdjson refused; decides it with the grammar Python's json module accepts --
+    // JSON plus NaN, Infinity and -Infinity, any \uXXXX escape (lone surrogates included), any
+    // integer length -- so that text simdjson refuses only for those reasons (or for its own
+    // limits) stays undecided (CPython's row), and everything else is an error the UDF's own
+    // except clause answers. Also certainly invalid: a leading byte-order mark ("Unexpected
+    // UTF-8 BOM"). Nesting deeper than hipy_json_max_depth is left undecided (Python may give
+    // up with RecursionError before it reaches the error).
+    inline bool json_certainly_invalid(std::string_view s) {
+        if (s.size() >= 3 && static_cast<unsigned char>(s[0]) == 0xEF && static_cast<unsigned char>(s[1]) == 0xBB
+            && static_cast<unsigned char>(s[2]) == 0xBF) return true;
+        const size_t n = s.size();
+        size_t i = 0;
+        auto ws = [&] { while (i < n && (s[i] == ' ' || s[i] == '\t' || s[i] == '\n' || s[i] == '\r')) ++i; };
+        auto digit = [&](size_t k) { return k < n && s[k] >= '0' && s[k] <= '9'; };
+        auto hex = [&](size_t k) {
+            if (k >= n) return false;
+            const char c = s[k];
+            return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+        };
+        auto word = [&](std::string_view w) {
+            if (s.substr(i, w.size()) != w) return false;
+            i += w.size();
+            return true;
+        };
+        // a string starting at s[i] == '"'
+        auto string = [&] {
+            ++i;
+            while (i < n) {
+                const unsigned char c = static_cast<unsigned char>(s[i]);
+                if (c == '"') { ++i; return true; }
+                if (c < 0x20) return false;                         // (strict=True)
+                if (c == '\\') {
+                    if (i + 1 >= n) return false;
+                    const char e = s[i + 1];
+                    if (e == 'u') {
+                        if (!(hex(i + 2) && hex(i + 3) && hex(i + 4) && hex(i + 5))) return false;
+                        i += 6;
+                    } else if (e == '"' || e == '\\' || e == '/' || e == 'b' || e == 'f' || e == 'n' || e == 'r' || e == 't') {
+                        i += 2;
+                    } else {
+                        return false;
+                    }
+                    continue;
+                }
+                ++i;
+            }
+            return false;                                           // unterminated
+        };
+        // a scalar value starting at s[i] (not '[' / '{')
+        auto scalar = [&] {
+            if (i >= n) return false;
+            const char c = s[i];
+            if (c == '"') return string();
+            if (c == '-' || digit(i)) {
+                if (s.substr(i).starts_with("-Infinity")) { i += 9; return true; }
+                size_t j = i + (c == '-');
+                if (!digit(j)) return false;
+                if (s[j] == '0') ++j; else while (digit(j)) ++j;
+                if (j < n && s[j] == '.' && digit(j + 1)) { j += 2; while (digit(j)) ++j; }
+                if (j < n && (s[j] == 'e' || s[j] == 'E')) {
+                    size_t k = j + 1 + (j + 1 < n && (s[j + 1] == '+' || s[j + 1] == '-'));
+                    if (digit(k)) { j = k + 1; while (digit(j)) ++j; }
+                }
+                i = j;
+                return true;
+            }
+            return word("true") || word("false") || word("null") || word("NaN") || word("Infinity");
+        };
+        // iterative: `stack` holds the open containers ('[' or '{')
+        std::string stack;
+        ws();
+        for (;;) {
+            // expecting a value
+            if (i >= n) return true;
+            if (s[i] == '[' || s[i] == '{') {
+                const char open = s[i++];
+                if (stack.size() >= hipy_json_max_depth) return false;
+                stack.push_back(open);
+                ws();
+                if (i < n && s[i] == (open == '[' ? ']' : '}')) { ++i; stack.pop_back(); }
+                else if (open == '{') {
+                    if (i >= n || s[i] != '"' || !string()) return true;
+                    ws();
+                    if (i >= n || s[i] != ':') return true;
+                    ++i; ws();
+                    continue;                                       // the member's value
+                } else {
+                    continue;                                       // the first element
+                }
+            } else if (!scalar()) {
+                return true;
+            }
+            // after a value: close containers, or a comma and the next element / member
+            for (;;) {
+                ws();
+                if (stack.empty()) return i < n;                    // "Extra data"
+                const char open = stack.back();
+                if (i < n && s[i] == (open == '[' ? ']' : '}')) { ++i; stack.pop_back(); continue; }
+                if (i >= n || s[i] != ',') return true;
+                ++i; ws();
+                if (open == '{') {
+                    if (i >= n || s[i] != '"' || !string()) return true;
+                    ws();
+                    if (i >= n || s[i] != ':') return true;
+                    ++i; ws();
+                }
+                break;                                              // expecting the value
+            }
+        }
+    }
+
     // Parse `s` with the call site's parser. `root_is_list`: the speculated root type.
     //
     // A text simdjson refuses goes to CPython, which is then right by definition (Python's
@@ -251,7 +399,11 @@ namespace builtin {
     // direction needs care: what simdjson accepts must mean the same to Python. Two cases are
     // known and handled here -- a leading byte-order mark (simdjson skips it, Python refuses
     // it) and the nesting depth above; test/differential fuzzes for more.
-    inline simdjson::dom::element json_loads_handle(simdjson::dom::parser& parser, const std::string& s, bool root_is_list) {
+    // The non-throwing core: false for text that is certainly not JSON (the caller raises, or
+    // inside a try body flags it failed); otherwise true with `out` set (a null handle and a
+    // fallback request for text only CPython can settle).
+    inline bool json_loads_handle_try(simdjson::dom::parser& parser, const std::string& s, bool root_is_list,
+                                      simdjson::dom::element& out) {
         simdjson::dom::element doc;
         bool bom = s.size() >= 3 && static_cast<unsigned char>(s[0]) == 0xEF && static_cast<unsigned char>(s[1]) == 0xBB
                    && static_cast<unsigned char>(s[2]) == 0xBF;
@@ -259,13 +411,26 @@ namespace builtin {
             bom = parser.allocate(std::max<size_t>(s.size(), 64), hipy_json_max_depth) != simdjson::SUCCESS;   // (once per parser)
         }
         if (bom || parser.parse(s).get(doc)) {
+            // Text no JSON parser accepts -- Python's included -- raises here, as json.loads does,
+            // so the UDF's own except clause answers it; only text Python might still accept goes
+            // to CPython.
+            if (json_certainly_invalid(s)) return false;
             hipy_request_fallback();
-            return json_null_element();
+            out = json_null_element();
+            return true;
         }
         if (root_is_list ? !doc.is_array() : !doc.is_object()) {
             hipy_request_fallback();
         }
-        return doc;
+        out = doc;
+        return true;
+    }
+
+    // Outside a try body: the same, raising for certainly-invalid text as json.loads does.
+    inline simdjson::dom::element json_loads_handle(simdjson::dom::parser& parser, const std::string& s, bool root_is_list) {
+        simdjson::dom::element out;
+        if (!json_loads_handle_try(parser, s, root_is_list, out)) throw HipyError("Expecting value: line 1 column 1 (char 0)");
+        return out;
     }
 
     // The value of a handle as T: a handle stays a handle (checked when it is used), a
@@ -403,19 +568,28 @@ namespace builtin {
     // every non-JSON row (see CPPBackend._in_try_fn). The plain "_into"
     // functions wrap these and throw HipyError, for use outside a try body.
     inline const char* json_loads_list_str_try_into(std::vector<std::string>& result, const std::string& s) {
+        // Only text Python's json.loads certainly rejects is an error here (see
+        // json_certainly_invalid; simdjson also skips a byte-order mark Python refuses). Text it
+        // might accept, and JSON that is not a list of strings -- which Python returns as is --
+        // is a row for CPython (the fallback flag; in a UDF without a fallback the error stands).
         simdjson::dom::parser parser;
         simdjson::dom::element doc;
-        if (parser.parse(s).get(doc)) {
+        const bool bom = s.size() >= 3 && static_cast<unsigned char>(s[0]) == 0xEF
+                         && static_cast<unsigned char>(s[1]) == 0xBB && static_cast<unsigned char>(s[2]) == 0xBF;
+        if (bom || parser.parse(s).get(doc)) {
+            if (!json_certainly_invalid(s)) hipy_request_fallback();
             return "json.loads: malformed JSON";
         }
         simdjson::dom::array arr;
         if (doc.get_array().get(arr)) {
+            hipy_request_fallback();
             return "json.loads: expected a JSON array, got a different JSON type";
         }
         result.reserve(arr.size());
         for (auto element : arr) {
             std::string_view sv;
             if (element.get_string().get(sv)) {
+                hipy_request_fallback();
                 return "json.loads: expected every array element to be a JSON string";
             }
             result.emplace_back(sv);
@@ -474,13 +648,28 @@ namespace builtin {
             out.push_back(hexdigits[u & 0xF]);
         };
         out.push_back('"');
+        // runs of characters JSON copies as is (printable ASCII but '"' and '\\') are appended
+        // whole; the end of a run is found 64 bytes at a time with AVX-512
+        auto plain = [](unsigned char c) { return c >= 0x20 && c <= 0x7E && c != '"' && c != '\\'; };
         for (size_t i = 0; i < s.size();) {
-            const unsigned char c = static_cast<unsigned char>(s[i]);
-            if (c >= 0x20 && c <= 0x7E && c != '"' && c != '\\') {
-                out.push_back(static_cast<char>(c));
-                i++;
-                continue;
+            size_t j = i;
+#if defined(__AVX512BW__)
+            const __m512i lo = _mm512_set1_epi8(0x1F), quote = _mm512_set1_epi8('"'), bs = _mm512_set1_epi8('\\');
+            while (j + 64 <= s.size()) {
+                const __m512i v = _mm512_loadu_si512(s.data() + j);
+                // special: <= 0x1F or >= 0x7F (signed compare: bytes >= 0x80 are negative), '"' or '\\'
+                __mmask64 m = _mm512_cmple_epi8_mask(v, lo) | _mm512_cmpeq_epi8_mask(v, _mm512_set1_epi8(0x7F))
+                              | _mm512_cmpeq_epi8_mask(v, quote) | _mm512_cmpeq_epi8_mask(v, bs);
+                if (m) { j += static_cast<size_t>(__builtin_ctzll(m)); goto found; }
+                j += 64;
             }
+#endif
+            while (j < s.size() && plain(static_cast<unsigned char>(s[j]))) j++;
+#if defined(__AVX512BW__)
+        found:
+#endif
+            if (j > i) { out.append(s.data() + i, j - i); i = j; continue; }
+            const unsigned char c = static_cast<unsigned char>(s[i]);
             switch (c) {
                 case '"': out += "\\\""; i++; continue;
                 case '\\': out += "\\\\"; i++; continue;
@@ -528,6 +717,40 @@ namespace builtin {
         return acc;
     }
 
+    // The shape guard (hipy/lib/shaped.py) for a shape of at most 16 positions, each a byte range:
+    // s has exactly n bytes and s[i] - lo[i] <= span[i] (unsigned) for every i. One masked load of
+    // the n bytes and one compare of all 16 lanes (lanes past n: span 255, always true).
+    inline bool shape_ranges16(std::string_view s, size_t n, const uint8_t* lo, const uint8_t* span) {
+        if (s.size() != n) return false;
+#if defined(__AVX512BW__) && defined(__AVX512VL__)
+        const __m128i v = _mm_maskz_loadu_epi8(static_cast<__mmask16>((1u << n) - 1u), s.data());
+        const __m128i d = _mm_sub_epi8(v, _mm_load_si128(reinterpret_cast<const __m128i*>(lo)));
+        return _mm_cmple_epu8_mask(d, _mm_load_si128(reinterpret_cast<const __m128i*>(span))) == 0xFFFFu;
+#else
+        for (size_t i = 0; i < n; i++)
+            if (static_cast<uint8_t>(static_cast<uint8_t>(s[i]) - lo[i]) > span[i]) return false;
+        return true;
+#endif
+    }
+
+    // prefix + sep.join(json.dumps(e) for e in v) (hipy/opt/peepholes.py's _fuse_join_loops: the
+    // loop json.dumps(list[str]) is traced to): every element escaped onto one buffer, reserved
+    // for the unescaped size plus quotes.
+    template <class Vec>
+    inline std::string json_join_list(std::string_view prefix, std::string_view sep, const Vec& v) {
+        size_t n = prefix.size() + 2;
+        for (const auto& e : v) n += std::string_view(e).size() + 2 + sep.size();
+        std::string out = pooled_string(n);
+        out.append(prefix);
+        bool first = true;
+        for (const auto& e : v) {
+            if (!first) out.append(sep);
+            first = false;
+            json_escape_string_into(out, std::string_view(e));
+        }
+        return out;
+    }
+
     // Specialized json.dumps: takes list[str] and serializes it to a JSON
     // array string, with standard JSON string escaping (quotes, backslashes,
     // control characters, etc.) handled by json_escape_string_into for each
@@ -549,164 +772,6 @@ namespace builtin {
             json_escape_string_into(result, s);
         }
         result += "]";
-        return result;
-    }
-
-    // Specialized json.loads: like json_loads_list_str above, but for a
-    // flat JSON *object* whose values are all strings -- e.g.
-    // {"a": "b", "c": "d"} -- rather than an array. Same rationale: a
-    // static dict[str,str] type is all HiPy can give this without a much
-    // larger variant/union-typing effort, so this rejects (sets an error)
-    // anything that isn't shaped that way, same as the list[str] version.
-    // Fills `result` (assumed empty) in place -- see
-    // json_loads_list_str_into above for the rationale.
-    inline const char* json_loads_dict_str_str_try_into(builtin::string_keyed_map<std::string>& result, const std::string& s) {
-        simdjson::dom::parser parser;
-        simdjson::dom::element doc;
-        if (parser.parse(s).get(doc)) {
-            return "json.loads: malformed JSON";
-        }
-        simdjson::dom::object obj;
-        if (doc.get_object().get(obj)) {
-            return "json.loads: expected a JSON object, got a different JSON type";
-        }
-        for (auto [key, value] : obj) {
-            std::string_view sv;
-            if (value.get_string().get(sv)) {
-                return "json.loads: expected every object value to be a JSON string";
-            }
-            result[std::string(key)] = std::string(sv);
-        }
-        return nullptr;
-    }
-
-    // Throwing form of json_loads_dict_str_str_try_into above: for use outside a try/except
-    // body, where a failure has to surface as an exception.
-    inline void json_loads_dict_str_str_into(builtin::string_keyed_map<std::string>& result, const std::string& s) {
-        if (const char* err = json_loads_dict_str_str_try_into(result, s)) {
-            throw HipyError(err);
-        }
-    }
-
-    inline builtin::ref_ptr<builtin::string_keyed_map<std::string>> json_loads_dict_str_str(const std::string& s) {
-        auto result = builtin::make_ref<builtin::string_keyed_map<std::string>>();
-        json_loads_dict_str_str_into(*result, s);
-        return result;
-    }
-
-    // Specialized json.loads: a JSON *array of objects*, each object's
-    // values all strings -- e.g. [{"a": "b"}, {"c": "d"}] -- i.e.
-    // list[dict[str,str]]. Companion to json_loads_list_str and
-    // json_loads_dict_str_str above (same rationale: a static type is
-    // all HiPy can give this without a much larger variant/union-typing
-    // effort), added for jsonparse's `isinstance(data, list)` branch,
-    // where each list element is itself treated as a dict.
-    // Fills `result` in place -- see json_loads_list_str_into above for
-    // the rationale. Only the outer vector gets a boxed=False path here:
-    // each element is still an independently-allocated
-    // ref_ptr<string_keyed_map<std::string>>, since unboxing a *nested*
-    // container would need escape analysis to reason about an inner
-    // value's lifetime relative to elements of an outer container it
-    // doesn't own the storage of -- a materially different (and
-    // currently unimplemented) analysis from the single-level case this
-    // function's caller handles. The outer vector's own storage -- one
-    // heap allocation and refcount instead of two per call -- is still
-    // real savings whenever the list itself never escapes (e.g. it's
-    // only iterated), which is the common case.
-    inline const char* json_loads_list_dict_str_str_try_into(std::vector<builtin::ref_ptr<builtin::string_keyed_map<std::string>>>& result, const std::string& s) {
-        simdjson::dom::parser parser;
-        simdjson::dom::element doc;
-        if (parser.parse(s).get(doc)) {
-            return "json.loads: malformed JSON";
-        }
-        simdjson::dom::array arr;
-        if (doc.get_array().get(arr)) {
-            return "json.loads: expected a JSON array, got a different JSON type";
-        }
-        result.reserve(arr.size());
-        for (auto element : arr) {
-            simdjson::dom::object obj;
-            if (element.get_object().get(obj)) {
-                return "json.loads: expected every array element to be a JSON object";
-            }
-            auto out = builtin::make_ref<builtin::string_keyed_map<std::string>>();
-            for (auto [key, value] : obj) {
-                std::string_view sv;
-                if (value.get_string().get(sv)) {
-                    return "json.loads: expected every object value to be a JSON string";
-                }
-                (*out)[std::string(key)] = std::string(sv);
-            }
-            result.push_back(out);
-        }
-        return nullptr;
-    }
-
-    // Throwing form of json_loads_list_dict_str_str_try_into above: for use outside a try/except
-    // body, where a failure has to surface as an exception.
-    inline void json_loads_list_dict_str_str_into(std::vector<builtin::ref_ptr<builtin::string_keyed_map<std::string>>>& result, const std::string& s) {
-        if (const char* err = json_loads_list_dict_str_str_try_into(result, s)) {
-            throw HipyError(err);
-        }
-    }
-
-    inline builtin::ref_ptr<std::vector<builtin::ref_ptr<builtin::string_keyed_map<std::string>>>>
-    json_loads_list_dict_str_str(const std::string& s) {
-        auto result = builtin::make_ref<std::vector<builtin::ref_ptr<builtin::string_keyed_map<std::string>>>>();
-        json_loads_list_dict_str_str_into(*result, s);
-        return result;
-    }
-
-    // Specialized json.loads: a JSON array of arrays, each inner array's
-    // elements all strings -- e.g. [["a","1"],["b","2"]] -- i.e.
-    // list[list[str]]. Companion to json_loads_list_str above (same
-    // rationale), added for jaccard's `type(x) == list` branch, where
-    // each outer-array element is itself treated as a nested list.
-    // Fills `result` in place -- see json_loads_list_dict_str_str_into
-    // above for why only the outer vector gets a boxed=False path (the
-    // inner per-element vectors stay ref_ptr).
-    inline const char* json_loads_list_list_str_try_into(std::vector<builtin::ref_ptr<std::vector<std::string>>>& result, const std::string& s) {
-        simdjson::dom::parser parser;
-        simdjson::dom::element doc;
-        if (parser.parse(s).get(doc)) {
-            return "json.loads: malformed JSON";
-        }
-        simdjson::dom::array arr;
-        if (doc.get_array().get(arr)) {
-            return "json.loads: expected a JSON array, got a different JSON type";
-        }
-        result.reserve(arr.size());
-        for (auto element : arr) {
-            simdjson::dom::array inner_arr;
-            if (element.get_array().get(inner_arr)) {
-                return "json.loads: expected every array element to be a JSON array";
-            }
-            auto inner = builtin::make_ref<std::vector<std::string>>();
-            inner->reserve(inner_arr.size());
-            for (auto item : inner_arr) {
-                std::string_view sv;
-                if (item.get_string().get(sv)) {
-                    return "json.loads: expected every inner array element to be a JSON string";
-                }
-                inner->emplace_back(sv);
-            }
-            result.push_back(inner);
-        }
-        return nullptr;
-    }
-
-    // Throwing form of json_loads_list_list_str_try_into above: for use outside a try/except
-    // body, where a failure has to surface as an exception.
-    inline void json_loads_list_list_str_into(std::vector<builtin::ref_ptr<std::vector<std::string>>>& result, const std::string& s) {
-        if (const char* err = json_loads_list_list_str_try_into(result, s)) {
-            throw HipyError(err);
-        }
-    }
-
-    inline builtin::ref_ptr<std::vector<builtin::ref_ptr<std::vector<std::string>>>>
-    json_loads_list_list_str(const std::string& s) {
-        auto result = builtin::make_ref<std::vector<builtin::ref_ptr<std::vector<std::string>>>>();
-        json_loads_list_list_str_into(*result, s);
         return result;
     }
 
@@ -764,9 +829,13 @@ namespace builtin {
         // (hipy/speculative.py's compile_typed) those operations call require_ascii first, so
         // other text is answered by CPython instead of being answered wrongly.
         inline bool is_ascii(std::string_view s) {
-            for (unsigned char c : s) {
-                if (c >= 0x80) return false;
-            }
+            size_t i = 0;
+#if defined(__AVX512BW__)
+            for (; i + 64 <= s.size(); i += 64)
+                if (_mm512_movepi8_mask(_mm512_loadu_si512(s.data() + i))) return false;
+#endif
+            for (; i < s.size(); ++i)
+                if (static_cast<unsigned char>(s[i]) >= 0x80) return false;
             return true;
         }
 
@@ -841,7 +910,8 @@ namespace builtin {
             return found;
         }
 
-        inline void split_into(std::vector<std::string>& result, std::string_view s, std::string_view pattern, int64_t maxsplit) {
+        template <class Str>        // (std::string, or std::string_view: hipy/opt/list_views.py)
+        inline void split_into(std::vector<Str>& result, std::string_view s, std::string_view pattern, int64_t maxsplit) {
             split_for_each(s, pattern, maxsplit, [&](std::string_view piece) { result.emplace_back(piece); return true; });
         }
 
@@ -859,16 +929,16 @@ namespace builtin {
             size_t pos = 0;
             size_t n = s.size();
             int64_t count = 0;
-            auto is_space = [](unsigned char c) { return hipy_ascii_whitespace.find(static_cast<char>(c)) != std::string_view::npos; };
+            size_t w;
             while (pos < n) {
-                while (pos < n && is_space(s[pos])) pos++;
+                while (pos < n && (w = space_at(s, pos)) != 0) pos += w;
                 if (pos >= n) break;
                 if (maxsplit >= 0 && count >= maxsplit) {
                     f(s.substr(pos));
                     return;
                 }
                 size_t start = pos;
-                while (pos < n && !is_space(s[pos])) pos++;
+                while (pos < n && space_at(s, pos) == 0) pos++;
                 if (!f(s.substr(start, pos - start))) return;
                 count++;
             }
@@ -884,7 +954,8 @@ namespace builtin {
             return found;
         }
 
-        inline void split_whitespace_into(std::vector<std::string>& result, std::string_view s, int64_t maxsplit) {
+        template <class Str>
+        inline void split_whitespace_into(std::vector<Str>& result, std::string_view s, int64_t maxsplit) {
             split_whitespace_for_each(s, maxsplit, [&](std::string_view piece) { result.emplace_back(piece); return true; });
         }
 
@@ -930,12 +1001,80 @@ namespace builtin {
         // the generated code constructs one `static const CompiledPattern`
         // per call site, compiled once on first execution and reused.
         // ---------------------------------------------------------------
+        // ---- indexing by character, for any text -------------------------------------------
+        // In a UDF compiled with a CPython fallback, s[i] and s[a:b] count characters (code
+        // points), as Python does, rather than bytes (hipy/lib/builtins.py's str.__getitem__,
+        // attribute "cp" on scalar.string.at / substr / at_eq). An ASCII prefix is a byte count.
+
+        // Byte offset of character n (n >= 0) of UTF-8 `s`: s.size() if s has exactly n
+        // characters, SIZE_MAX if fewer.
+        inline size_t char_offset(std::string_view s, int64_t n) {
+            if (n <= 0) return 0;
+            const size_t want = static_cast<size_t>(n);
+            const size_t lim = std::min(s.size(), want);
+            size_t i = 0;
+            while (i < lim && static_cast<unsigned char>(s[i]) < 0x80) ++i;
+            if (i == want) return i;
+            size_t k = i;
+            while (i < s.size() && k < want) {
+                const unsigned char c = static_cast<unsigned char>(s[i]);
+                i += c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
+                ++k;
+            }
+            return k == want ? std::min(i, s.size()) : SIZE_MAX;
+        }
+
+        inline size_t char_bytes_at(std::string_view s, size_t b) {
+            const unsigned char c = static_cast<unsigned char>(s[b]);
+            return std::min<size_t>(c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4, s.size() - b);
+        }
+
+        inline std::string at_cp(std::string_view s, int64_t pos) {
+            const size_t b = pos < 0 ? SIZE_MAX : char_offset(s, pos);
+            if (b >= s.size()) throw HipyError("string index out of range");
+            return std::string(s.substr(b, char_bytes_at(s, b)));
+        }
+
+        // start <= end, both within [0, number of characters] (the caller normalizes them).
+        inline std::string_view substr_cp_view(std::string_view s, int64_t start, int64_t end) {
+            const size_t b0 = std::min(char_offset(s, start), s.size());
+            const size_t b1 = std::min(char_offset(s, end), s.size());
+            return s.substr(b0, b1 > b0 ? b1 - b0 : 0);
+        }
+
+        inline std::string substr_cp(std::string_view s, int64_t start, int64_t end) {
+            return std::string(substr_cp_view(s, start, end));
+        }
+
+        // ASCII matcher generated for one pattern (hipy/regex_scanner.py): Python's leftmost match
+        // at or after `start` (exactly at it if `anchored`) of an all-ASCII subject; ov[0..1] the
+        // match, ov[2..3] group 1 (SIZE_MAX when it did not take part).
+        using RegexScanner = bool (*)(const char* s, size_t n, size_t start, bool anchored, size_t* ov);
+
         class CompiledPattern {
         public:
+            // With a scanner (a pattern hipy/regex_scanner.py compiles), an ASCII subject is
+            // matched by it and only other subjects by PCRE2. `nonempty`: the pattern cannot
+            // match the empty string -- findall and sub use the scanner only then (their rules
+            // for empty matches are left to PCRE2).
+            CompiledPattern(const char* pattern, RegexScanner scanner, bool nonempty)
+                : CompiledPattern(pattern) { scanner_ = scanner; nonempty_ = nonempty; }
+            // the pattern has a group 1 (so findall returns it, '' when it did not take part)
+            bool has_group() const {
+                uint32_t groups = 0;
+                pcre2_pattern_info(code_, PCRE2_INFO_CAPTURECOUNT, &groups);
+                return groups > 0;
+            }
+            RegexScanner scanner() const { return scanner_; }
+            RegexScanner scanner_nonempty() const { return nonempty_ ? scanner_ : nullptr; }
             explicit CompiledPattern(const char* pattern) {
                 int errornumber;
                 PCRE2_SIZE erroroffset;
-                code_ = pcre2_compile((PCRE2_SPTR) pattern, PCRE2_ZERO_TERMINATED, 0,
+                // Python's str patterns are Unicode: \w, \d, \s and case-insensitivity cover every
+                // script, and . or [^...] match one character, not one byte. PCRE2_UTF makes the
+                // subject a sequence of code points, PCRE2_UCP gives \w/\d/\s their Unicode
+                // classes (\w = \p{L}\p{N}_, which is Python's isalnum() or '_').
+                code_ = pcre2_compile((PCRE2_SPTR) pattern, PCRE2_ZERO_TERMINATED, PCRE2_UTF | PCRE2_UCP,
                                       &errornumber, &erroroffset, nullptr);
                 if (!code_) {
                     PCRE2_UCHAR buf[256];
@@ -957,6 +1096,8 @@ namespace builtin {
 
         private:
             pcre2_code* code_;
+            RegexScanner scanner_ = nullptr;
+            bool nonempty_ = false;
         };
 
         namespace detail {
@@ -974,34 +1115,94 @@ namespace builtin {
             }
         }
 
+        namespace detail {
+            // One match-data block per thread for the single-shot matches below (test, match):
+            // they read the ovector right after pcre2_match and call nothing in between, so
+            // reusing it is safe, and it saves an allocation and a free per call. 16 pairs covers
+            // every pattern with up to 15 groups; a pattern with more gets its own block.
+            struct ScopedMatchData {
+                pcre2_match_data* md;
+                bool owned;
+                explicit ScopedMatchData(const pcre2_code* code) {
+                    static thread_local pcre2_match_data* shared = pcre2_match_data_create(16, nullptr);
+                    uint32_t groups = 0;
+                    pcre2_pattern_info(code, PCRE2_INFO_CAPTURECOUNT, &groups);
+                    owned = groups + 1 > 16;
+                    md = owned ? pcre2_match_data_create_from_pattern(code, nullptr) : shared;
+                }
+                ~ScopedMatchData() { if (owned) pcre2_match_data_free(md); }
+                ScopedMatchData(const ScopedMatchData&) = delete;
+                ScopedMatchData& operator=(const ScopedMatchData&) = delete;
+            };
+
+            // Number of characters in UTF-8 s[0, b).
+            inline int64_t char_count(std::string_view s, size_t b) {
+                int64_t n = 0;
+                for (size_t i = 0; i < b && i < s.size(); ++i) n += (static_cast<unsigned char>(s[i]) & 0xC0) != 0x80;
+                return n;
+            }
+        }
+
         inline bool re_test(std::string_view s, const CompiledPattern& pat) {
-            pcre2_match_data* match_data = pcre2_match_data_create_from_pattern(pat.code(), nullptr);
-            int rc = pcre2_match(pat.code(), (PCRE2_SPTR) s.data(), s.size(), 0, 0, match_data, nullptr);
-            pcre2_match_data_free(match_data);
+            if (pat.scanner() && is_ascii(s)) {
+                size_t ov[4];
+                return pat.scanner()(s.data(), s.size(), 0, false, ov);
+            }
+            detail::ScopedMatchData md(pat.code());
+            int rc = pcre2_match(pat.code(), (PCRE2_SPTR) s.data(), s.size(), 0, 0, md.md, nullptr);
             return rc > 0;
         }
 
-        inline int64_t re_match_group1_start(std::string_view s, int64_t pos, const CompiledPattern& pat) {
-            if (pos < 0 || (size_t) pos > s.size()) {
-                return -1;
+        // `pos` and the result are byte offsets, or -- with `chars` (code compiled with a
+        // fallback, where str indexing counts characters) -- character offsets, as in Python.
+        inline int64_t re_match_group1_start(std::string_view s, int64_t pos, const CompiledPattern& pat,
+                                             bool chars = false) {
+            if (pos < 0) return -1;
+            size_t b = chars ? char_offset(s, pos) : static_cast<size_t>(pos);
+            if (b > s.size()) return -1;
+            if (pat.scanner() && is_ascii(s)) {         // (characters are bytes)
+                size_t ov[4];
+                if (!pat.scanner()(s.data(), s.size(), b, true, ov) || ov[2] == SIZE_MAX) return -1;
+                return static_cast<int64_t>(ov[2]);
             }
-            pcre2_match_data* match_data = pcre2_match_data_create_from_pattern(pat.code(), nullptr);
+            detail::ScopedMatchData md(pat.code());
             // PCRE2_ANCHORED forces the match to begin exactly at `pos`,
             // matching Python's Pattern.match(text, pos) semantics (as
             // opposed to search(), which tries every later position too).
-            int rc = pcre2_match(pat.code(), (PCRE2_SPTR) s.data(), s.size(), (PCRE2_SIZE) pos,
-                                 PCRE2_ANCHORED, match_data, nullptr);
+            int rc = pcre2_match(pat.code(), (PCRE2_SPTR) s.data(), s.size(), (PCRE2_SIZE) b,
+                                 PCRE2_ANCHORED, md.md, nullptr);
             int64_t result = -1;
             if (rc > 0) {
-                if (auto span = detail::group1_span(match_data)) {
-                    result = (int64_t) span->first;
+                if (auto span = detail::group1_span(md.md)) {
+                    result = chars ? detail::char_count(s, span->first) : (int64_t) span->first;
                 }
                 // else: matched, but the pattern has no group 1 (or it
                 // didn't participate) -- same -1 as the old std::regex
                 // version returned in that case.
             }
-            pcre2_match_data_free(match_data);
             return result;
+        }
+
+        // Pattern.match(s, pos) for a match object of which only truthiness and start(1) are read
+        // (hipy/lib/re.py's Match): -2 for no match, else the start of group 1 (-1 when the
+        // group did not take part, as Match.start(1) says). Offsets in characters if `chars`.
+        inline int64_t re_match_group1(std::string_view s, int64_t pos, const CompiledPattern& pat, bool chars = false) {
+            if (pos < 0) pos = 0;                         // (Python clamps a negative pos to 0)
+            size_t b = chars ? char_offset(s, pos) : static_cast<size_t>(pos);
+            if (b > s.size()) return -2;
+            if (pat.scanner() && is_ascii(s)) {
+                size_t ov[4];
+                if (!pat.scanner()(s.data(), s.size(), b, true, ov)) return -2;
+                return ov[2] == SIZE_MAX ? -1 : static_cast<int64_t>(ov[2]);
+            }
+            detail::ScopedMatchData md(pat.code());
+            int rc = pcre2_match(pat.code(), (PCRE2_SPTR) s.data(), s.size(), (PCRE2_SIZE) b,
+                                 PCRE2_ANCHORED, md.md, nullptr);
+            if (rc <= 0) return -2;
+            if (auto span = detail::group1_span(md.md)) {
+                return chars ? detail::char_count(s, span->first) : (int64_t) span->first;
+            }
+            return -1;
         }
 
         inline std::string re_sub_group1(std::string_view s, const CompiledPattern& pat, const std::string& repl) {
@@ -1019,6 +1220,34 @@ namespace builtin {
             // the *required* length in that case rather than just
             // failing), rather than assuming a fixed size is always
             // enough.
+            if (pat.scanner_nonempty() && is_ascii(s)) {
+                // every match non-empty: Python's sub is the plain left-to-right replacement;
+                // `repl` is in PCRE2's syntax ($1, ${1}, $$, see the cppbackend translation)
+                std::string out;
+                out.reserve(s.size());
+                size_t ov[4], i = 0;
+                while (i <= s.size() && pat.scanner_nonempty()(s.data(), s.size(), i, false, ov)) {
+                    out.append(s.data() + i, ov[0] - i);
+                    for (size_t k = 0; k < repl.size(); ++k) {
+                        if (repl[k] != '$' || k + 1 == repl.size()) { out.push_back(repl[k]); continue; }
+                        if (repl[k + 1] == '$') { out.push_back('$'); ++k; continue; }
+                        size_t j = k + 1;
+                        bool brace = repl[j] == '{';
+                        if (brace) ++j;
+                        size_t g = 0, d = j;
+                        while (d < repl.size() && repl[d] >= '0' && repl[d] <= '9') g = g * 10 + (repl[d++] - '0');
+                        if (d == j || (brace && (d == repl.size() || repl[d] != '}')) || g > 1)
+                            goto pcre;                      // (anything else: PCRE2's own rules)
+                        if (g == 0) out.append(s.data() + ov[0], ov[1] - ov[0]);
+                        else if (ov[2] != SIZE_MAX) out.append(s.data() + ov[2], ov[3] - ov[2]);
+                        k = brace ? d : d - 1;
+                    }
+                    i = ov[1];
+                }
+                out.append(s.data() + i, s.size() - i);
+                return out;
+            }
+        pcre:
             PCRE2_UCHAR stackbuf[4096];
             PCRE2_SIZE outlen = sizeof(stackbuf) / sizeof(PCRE2_UCHAR);
             uint32_t options = PCRE2_SUBSTITUTE_GLOBAL | PCRE2_SUBSTITUTE_OVERFLOW_LENGTH;
@@ -1053,23 +1282,43 @@ namespace builtin {
         // re_findall_group1_into below and cppbackend's "re.findall_group1.iter".
         template <class F>
         inline void re_findall_group1_for_each(std::string_view s, const CompiledPattern& pat, F&& f) {
+            if (pat.scanner_nonempty() && is_ascii(s)) {
+                // every match non-empty, so the next search starts where the last match ended
+                size_t ov[4], i = 0;
+                const bool group = pat.has_group();
+                while (i <= s.size() && pat.scanner_nonempty()(s.data(), s.size(), i, false, ov)) {
+                    const bool go_on = !group ? f(s.substr(ov[0], ov[1] - ov[0]))
+                                     : ov[2] != SIZE_MAX ? f(s.substr(ov[2], ov[3] - ov[2])) : f(std::string_view());
+                    if (!go_on) return;
+                    i = ov[1];
+                }
+                return;
+            }
             std::unique_ptr<pcre2_match_data, decltype(&pcre2_match_data_free)> md(
                 pcre2_match_data_create_from_pattern(pat.code(), nullptr), &pcre2_match_data_free);
             pcre2_match_data* match_data = md.get();
             PCRE2_SIZE offset = 0;
+            uint32_t check = 0;     // the subject's UTF-8 is checked by the first call only: checking
+                                    // it on every call would make a findall quadratic
             while (offset <= s.size()) {
-                int rc = pcre2_match(pat.code(), (PCRE2_SPTR) s.data(), s.size(), offset, 0, match_data, nullptr);
+                int rc = pcre2_match(pat.code(), (PCRE2_SPTR) s.data(), s.size(), offset, check, match_data, nullptr);
+                check = PCRE2_NO_UTF_CHECK;
                 if (rc <= 0) break;
                 PCRE2_SIZE* ovector = pcre2_get_ovector_pointer(match_data);
                 PCRE2_SIZE match_start = ovector[0], match_end = ovector[1];
                 bool go_on;
                 if (auto span = detail::group1_span(match_data)) {
                     go_on = f(s.substr(span->first, span->second - span->first));
+                } else if (pcre2_get_ovector_count(match_data) > 1 && pat.has_group()) {
+                    go_on = f(std::string_view());          // (group 1 did not take part: '' in Python)
                 } else {
                     go_on = f(s.substr(match_start, match_end - match_start));
                 }
                 if (!go_on) break;
-                offset = (match_end == offset) ? match_end + 1 : match_end;
+                // after an empty match, step over one character (not one byte: never into the
+                // middle of one)
+                offset = (match_end == offset) ? match_end + (match_end < s.size() ? char_bytes_at(s, match_end) : 1)
+                                               : match_end;
             }
         }
 
@@ -1096,19 +1345,122 @@ namespace builtin {
             return builtin::make_ref<std::vector<std::string>>(std::move(result));
         }
 
-        inline std::string lower(std::string s) {
-            std::transform(s.begin(), s.end(), s.begin(), ::tolower);
-            return s;
+        // str.lower() / str.upper() for any text, with CPython's own mappings (unicode_case.h,
+        // generated from the CPython that answers fallback rows): one character can map to
+        // several (upper('ß') == 'SS'). ASCII runs take the byte loop. The one context-dependent
+        // rule, lower()'s final sigma (U+03A3 becomes U+03C2 at the end of a word), needs Unicode's
+        // "cased" and "case-ignorable" properties, also generated from CPython (final_sigma below).
+        template <size_t N>
+        inline bool in_ranges(const uint32_t (&r)[N], uint32_t cp) {
+            // r holds [first, last] pairs, sorted: the last pair whose first <= cp
+            size_t lo = 0, hi = N / 2;
+            while (lo < hi) { size_t mid = (lo + hi) / 2; if (r[2 * mid] <= cp) lo = mid + 1; else hi = mid; }
+            return lo > 0 && cp <= r[2 * (lo - 1) + 1];
         }
 
-        inline std::string upper(std::string s) {
-            std::transform(s.begin(), s.end(), s.begin(), ::toupper);
-            return s;
+        // CPython's final-sigma context (unicodeobject.c, handle_capital_sigma): skipping
+        // case-ignorable characters, a cased character precedes the sigma at s[b, e) and none
+        // follows it.
+        inline bool final_sigma(std::string_view s, size_t b, size_t e) {
+            auto ignorable = [](uint32_t cp) { return in_ranges(unicode_case::case_ignorable, cp); };
+            auto cased = [](uint32_t cp) { return in_ranges(unicode_case::cased, cp); };
+            bool before = false;
+            size_t j = b;
+            while (j > 0) {
+                size_t k = j - 1;
+                while (k > 0 && (static_cast<unsigned char>(s[k]) & 0xC0) == 0x80) --k;
+                size_t t = k;
+                uint32_t cp;
+                if (!utf8_next(s, t, cp)) return false;
+                if (ignorable(cp)) { j = k; continue; }
+                before = cased(cp);
+                break;
+            }
+            if (!before) return false;
+            size_t i = e;
+            while (i < s.size()) {
+                uint32_t cp;
+                if (!utf8_next(s, i, cp)) return true;
+                if (ignorable(cp)) continue;
+                return !cased(cp);
+            }
+            return true;
         }
 
-        // A view (hipy/opt/view_analysis.py) is read once into the new string.
-        inline std::string lower(std::string_view s) { return lower(std::string(s)); }
-        inline std::string upper(std::string_view s) { return upper(std::string(s)); }
+        template <size_t N>
+        inline void case_map_into(std::string& out, std::string_view s, const uint32_t (&cps)[N],
+                                  const uint32_t (&at)[N], const char* pool, bool to_lower) {
+            // ASCII fast path: the ASCII prefix (usually all of `s`) is mapped straight into the
+            // output buffer, 64 bytes at a time with AVX-512, the rest char by char below
+            size_t i = 0;
+            {
+                const size_t base = out.size();
+                out.resize(base + s.size());
+                char* o = out.data() + base;
+                const unsigned char lo = to_lower ? 'A' : 'a';
+#if defined(__AVX512BW__)
+                const __m512i vlo = _mm512_set1_epi8(static_cast<char>(lo)), v26 = _mm512_set1_epi8(26),
+                              v32 = _mm512_set1_epi8(32);
+                while (i + 64 <= s.size()) {
+                    const __m512i v = _mm512_loadu_si512(s.data() + i);
+                    if (_mm512_movepi8_mask(v)) break;          // a non-ASCII byte in this block
+                    const __mmask64 letter = _mm512_cmplt_epu8_mask(_mm512_sub_epi8(v, vlo), v26);
+                    const __m512i r = to_lower ? _mm512_mask_add_epi8(v, letter, v, v32)
+                                               : _mm512_mask_sub_epi8(v, letter, v, v32);
+                    _mm512_storeu_si512(o + i, r);
+                    i += 64;
+                }
+#endif
+                while (i < s.size()) {
+                    const unsigned char c = static_cast<unsigned char>(s[i]);
+                    if (c >= 0x80) break;
+                    o[i] = static_cast<char>(static_cast<unsigned char>(c - lo) < 26 ? (to_lower ? c + 32 : c - 32) : c);
+                    ++i;
+                }
+                out.resize(base + i);
+                if (i == s.size()) return;
+            }
+            out.reserve(out.size() + (s.size() - i));
+            while (i < s.size()) {
+                const unsigned char c = static_cast<unsigned char>(s[i]);
+                if (c < 0x80) {
+                    out.push_back(static_cast<char>(to_lower ? (c >= 'A' && c <= 'Z' ? c + 32 : c)
+                                                             : (c >= 'a' && c <= 'z' ? c - 32 : c)));
+                    ++i;
+                    continue;
+                }
+                size_t start = i;
+                uint32_t cp;
+                if (!utf8_next(s, i, cp)) {           // not UTF-8: no Python str holds it
+                    hipy_request_fallback();
+                    out.append(s.substr(start, i - start));
+                    continue;
+                }
+                if (to_lower && cp == 0x3A3) {
+                    out.append(final_sigma(s, start, i) ? "\xcf\x82" : "\xcf\x83");     // ς or σ
+                    continue;
+                }
+                const uint32_t* p = std::lower_bound(cps, cps + N, cp);
+                if (p != cps + N && *p == cp) {
+                    uint32_t a = at[p - cps];
+                    out.append(pool + (a >> 8), a & 0xFF);
+                } else {
+                    out.append(s.substr(start, i - start));
+                }
+            }
+        }
+
+        inline std::string lower(std::string_view s) {
+            std::string out;
+            case_map_into(out, s, unicode_case::lower_cp, unicode_case::lower_at, unicode_case::lower_pool, true);
+            return out;
+        }
+
+        inline std::string upper(std::string_view s) {
+            std::string out;
+            case_map_into(out, s, unicode_case::upper_cp, unicode_case::upper_at, unicode_case::upper_pool, false);
+            return out;
+        }
 
         inline std::string substr(std::string_view s, int64_t start, int64_t end) {
             start = std::min(start, (int64_t) s.size());
@@ -1140,6 +1492,7 @@ namespace builtin {
             }
             return std::string(1, s[static_cast<size_t>(pos)]);
         }
+
 
         // Concatenation of two (possibly view) strings into a brand-new
         // owned std::string -- std::string_view deliberately has no
@@ -1180,6 +1533,62 @@ namespace builtin {
             return std::move(a);
         }
 
+        // a + b + c + ... (hipy/opt/peepholes.py's fuse_concat_chains): the total size computed
+        // first and one buffer of exactly that size filled, instead of one new string per `+`.
+        template <class... Ts>
+        __attribute__((always_inline)) inline std::string concat_n(const Ts&... parts) {
+            const std::string_view views[] = {std::string_view(parts)...};
+            size_t n = 0;
+            for (auto v : views) n += v.size();
+            // short results (a date, a code): assembled on the stack and handed to the string's
+            // own inline buffer in one copy -- no resize, no zero fill, no heap
+            if (n <= 15) {
+                char buf[16];
+                char* p = buf;
+                for (auto v : views) { std::memcpy(p, v.data(), v.size()); p += v.size(); }
+                return std::string(buf, n);
+            }
+            std::string out;
+            auto fill = [&](char* p, size_t) {
+                for (auto v : views) { std::memcpy(p, v.data(), v.size()); p += v.size(); }
+                return n;
+            };
+#if defined(__cpp_lib_string_resize_and_overwrite)
+            out.resize_and_overwrite(n, fill);
+#else
+            out.resize(n);
+            fill(out.data(), n);
+#endif
+            return out;
+        }
+        // prefix + sep.join(v) (hipy/opt/peepholes.py's _fuse_join_loops): sized once, then filled.
+        template <class Vec>
+        inline std::string join_list(std::string_view prefix, std::string_view sep, const Vec& v) {
+            size_t n = prefix.size() + (v.empty() ? 0 : sep.size() * (v.size() - 1));
+            for (const auto& e : v) n += std::string_view(e).size();
+            std::string out;
+            out.reserve(n);
+            out.append(prefix);
+            bool first = true;
+            for (const auto& e : v) {
+                if (!first) out.append(sep);
+                first = false;
+                out.append(std::string_view(e));
+            }
+            return out;
+        }
+        // The same with the first part an owned, dead string (see concat_move): appended to in
+        // place, so `acc = acc + a + b` in a loop stays an amortized append.
+        template <class... Ts>
+        inline std::string concat_n_move(std::string&& a, const Ts&... parts) {
+            const std::string_view views[] = {std::string_view(parts)...};
+            size_t n = a.size();
+            for (auto v : views) n += v.size();
+            a.reserve(n);
+            for (auto v : views) a.append(v);
+            return std::move(a);
+        }
+
         // Replaces the inline `std::stoll` previously emitted directly by
         // the code generator for "scalar.int.from_string". Takes
         // std::string_view rather than const std::string& specifically
@@ -1199,10 +1608,52 @@ namespace builtin {
         // int() takes more than that (surrounding whitespace, '+', '_' between digits, digits of
         // other scripts, any magnitude), so a failure also requests the CPython fallback: where
         // one exists (builtin_commons.h), CPython decides whether this really is an error.
+        // Python's int() of ASCII text, when std::from_chars alone does not read it: surrounding
+        // whitespace, a '+', underscores between digits. kInvalid: int() raises for this text too;
+        // kUndecided: text with non-ASCII characters (Unicode digits or whitespace), or a value
+        // beyond 64 bits -- CPython's row.
+        enum class IntParse { kOk, kInvalid, kUndecided };
+        inline IntParse int_python_ascii(std::string_view s, int64_t& out) {
+            // int() strips only ASCII " \t\n\v\f\r" (Py_ISSPACE) -- U+001C..U+001F are str
+            // whitespace but make int() fail; non-ASCII whitespace is CPython's (kUndecided)
+            auto ws = [](unsigned char c) { return c == ' ' || (c >= 0x09 && c <= 0x0D); };
+            bool ascii = true;
+            for (unsigned char c : s) {
+                if (c >= 0x80) { ascii = false; continue; }
+                if (!(ws(c) || (c >= '0' && c <= '9') || c == '_' || c == '+' || c == '-')) return IntParse::kInvalid;
+            }
+            if (!ascii) return IntParse::kUndecided;
+            size_t i = 0, e = s.size();
+            while (i < e && ws(s[i])) ++i;
+            while (e > i && ws(s[e - 1])) --e;
+            bool neg = false;
+            if (i < e && (s[i] == '+' || s[i] == '-')) { neg = s[i] == '-'; ++i; }
+            if (i == e) return IntParse::kInvalid;
+            bool prev_digit = false;
+            unsigned __int128 v = 0;
+            for (size_t k = i; k < e; ++k) {
+                if (s[k] >= '0' && s[k] <= '9') {
+                    prev_digit = true;
+                    v = v * 10 + (s[k] - '0');
+                    if (v > (static_cast<unsigned __int128>(INT64_MAX) + 1)) return IntParse::kUndecided;
+                    continue;
+                }
+                if (s[k] == '_' && prev_digit && k + 1 < e && s[k + 1] >= '0' && s[k + 1] <= '9') { prev_digit = false; continue; }
+                return IntParse::kInvalid;
+            }
+            if (!neg && v > static_cast<unsigned __int128>(INT64_MAX)) return IntParse::kUndecided;
+            out = neg ? static_cast<int64_t>(-static_cast<__int128>(v)) : static_cast<int64_t>(v);
+            return IntParse::kOk;
+        }
+
         inline bool try_int_from_string(std::string_view s, int64_t& out) {
             auto [ptr, ec] = std::from_chars(s.data(), s.data() + s.size(), out);
             if (ec == std::errc() && ptr == s.data() + s.size()) return true;
-            hipy_request_fallback();
+            switch (int_python_ascii(s, out)) {
+                case IntParse::kOk: return true;
+                case IntParse::kInvalid: return false;
+                case IntParse::kUndecided: hipy_request_fallback(); return false;
+            }
             return false;
         }
 
@@ -1210,7 +1661,11 @@ namespace builtin {
             int64_t v;
             auto [ptr, ec] = std::from_chars(s.data(), s.data() + s.size(), v);
             if (ec == std::errc::invalid_argument || ptr != s.data() + s.size()) {
-                hipy_request_fallback();
+                switch (int_python_ascii(s, v)) {
+                    case IntParse::kOk: return v;
+                    case IntParse::kInvalid: break;
+                    case IntParse::kUndecided: hipy_request_fallback(); break;
+                }
                 throw HipyError("invalid literal for int(): '" + std::string(s) + "'");
             }
             if (ec == std::errc::result_out_of_range) {
@@ -1391,4 +1846,317 @@ namespace std {
         }
     };
 }
+// ---------------------------------------------------------------------
+// Perfect hash tables for read-only constant dicts and sets with string keys
+// (hipy/opt/structure_specialization.py builds them at compile time; cppbackend emits the
+// arrays). Each table offers the subset of the hash-map interface the lookups use: find()
+// returning an entry pointer (->second) or end() == nullptr, contains(), count(). A probe reads
+// only its own bytes. The hash functions must stay identical to structure_specialization.py's.
+// ---------------------------------------------------------------------
+namespace builtin {
+    // itertools.combinations(pool, r), Python's order: each combination in `comb`, one buffer
+    // reused for all of them (its strings' capacity too), handed to f, which returns "go on?".
+    template <class E, class F>
+    inline void combinations_for_each(const std::vector<E>& pool, int64_t r, F&& f) {
+        if (r < 0) throw HipyError("r must be non-negative");
+        const size_t n = pool.size(), k = static_cast<size_t>(r);
+        if (k > n) return;
+        std::vector<size_t> idx(k);
+        auto comb = builtin::make_ref<std::vector<E>>(k);
+        for (size_t i = 0; i < k; i++) { idx[i] = i; (*comb)[i] = pool[i]; }
+        for (;;) {
+            if (!f(comb)) return;
+            size_t i = k;
+            while (i > 0 && idx[i - 1] == i - 1 + n - k) --i;
+            if (i == 0) return;
+            ++idx[i - 1];
+            for (size_t j = i; j < k; j++) idx[j] = idx[j - 1] + 1;
+            for (size_t j = i - 1; j < k; j++) (*comb)[j] = pool[idx[j]];
+        }
+    }
+
+    template <class E>
+    inline builtin::ref_ptr<std::vector<builtin::ref_ptr<std::vector<E>>>> itertools_combinations(
+            const std::vector<E>& pool, int64_t r) {
+        auto out = builtin::make_ref<std::vector<builtin::ref_ptr<std::vector<E>>>>();
+        combinations_for_each(pool, r, [&](const builtin::ref_ptr<std::vector<E>>& c) {
+            out->push_back(builtin::make_ref<std::vector<E>>(*c));
+            return true;
+        });
+        return out;
+    }
+}
+
+namespace builtin {
+    // k-means on one-dimensional data, as UDFBench's kmeans_iterative / kmeans_recursive run
+    // scikit-learn's KMeans(n_clusters=k, max_iter, tol) on a column: k-means++ initialization
+    // (2 + log k local trials, sklearn's), Lloyd iterations until the squared center shift is at
+    // most tol * var(x) (sklearn's tolerance) or max_iter, an empty cluster re-seeded at the point
+    // farthest from its center, and a final assignment to the final centers. The fit is repeated
+    // -- `refits` more times at most -- until two consecutive fits' centers are np.allclose
+    // (atol = tol, rtol = 1e-5); the last fit's labels are returned. A fixed seed: the same
+    // input gives the same clusters (scikit-learn here draws from NumPy's global RNG instead, so
+    // the two agree as clusterings, not label for label).
+    struct KMeans1D {
+        std::vector<double> centers;
+        std::vector<int64_t> labels;
+    };
+
+    inline void kmeans1d_assign(const std::vector<double>& x, const std::vector<double>& c, std::vector<int64_t>& lab) {
+        const size_t k = c.size();
+        lab.resize(x.size());
+        for (size_t i = 0; i < x.size(); i++) {
+            size_t best = 0;
+            double bd = (x[i] - c[0]) * (x[i] - c[0]);
+            for (size_t j = 1; j < k; j++) {
+                const double d = (x[i] - c[j]) * (x[i] - c[j]);
+                if (d < bd) { bd = d; best = j; }
+            }
+            lab[i] = static_cast<int64_t>(best);
+        }
+    }
+
+    inline KMeans1D kmeans1d_fit(const std::vector<double>& x, size_t k, int64_t max_iter, double tol, std::mt19937_64& rng) {
+        const size_t n = x.size();
+        KMeans1D r;
+        // k-means++ (sklearn's _kmeans_plusplus: greedy, 2 + floor(log k) candidates per center)
+        std::uniform_real_distribution<double> U(0.0, 1.0);
+        const size_t trials = 2 + static_cast<size_t>(std::log(static_cast<double>(k)));
+        r.centers.push_back(x[static_cast<size_t>(U(rng) * n) % n]);
+        std::vector<double> d2(n), cand_d2(n), best_d2(n);
+        for (size_t i = 0; i < n; i++) d2[i] = (x[i] - r.centers[0]) * (x[i] - r.centers[0]);
+        while (r.centers.size() < k) {
+            std::vector<double> cum(n);
+            double pot = 0;
+            for (size_t i = 0; i < n; i++) { pot += d2[i]; cum[i] = pot; }
+            double best_pot = std::numeric_limits<double>::infinity(), best_c = x[0];
+            for (size_t t = 0; t < trials; t++) {
+                const double u = U(rng) * pot;
+                size_t idx = static_cast<size_t>(std::upper_bound(cum.begin(), cum.end(), u) - cum.begin());
+                if (idx >= n) idx = n - 1;
+                const double c = x[idx];
+                double p = 0;
+                for (size_t i = 0; i < n; i++) { cand_d2[i] = std::min(d2[i], (x[i] - c) * (x[i] - c)); p += cand_d2[i]; }
+                if (p < best_pot) { best_pot = p; best_c = c; best_d2.swap(cand_d2); }
+            }
+            r.centers.push_back(best_c);
+            d2.swap(best_d2);
+            best_d2.assign(n, 0.0);
+        }
+        // tolerance relative to the data's variance (sklearn's _tolerance)
+        double mean = 0;
+        for (double v : x) mean += v;
+        mean /= static_cast<double>(n);
+        double var = 0;
+        for (double v : x) var += (v - mean) * (v - mean);
+        var /= static_cast<double>(n);
+        const double tol_abs = var * tol;
+        std::vector<double> sum(k);
+        std::vector<int64_t> cnt(k);
+        for (int64_t it = 0; it < max_iter; it++) {
+            kmeans1d_assign(x, r.centers, r.labels);
+            std::fill(sum.begin(), sum.end(), 0.0);
+            std::fill(cnt.begin(), cnt.end(), 0);
+            for (size_t i = 0; i < n; i++) { sum[r.labels[i]] += x[i]; cnt[r.labels[i]]++; }
+            std::vector<double> next(k);
+            for (size_t j = 0; j < k; j++) {
+                if (cnt[j] > 0) { next[j] = sum[j] / static_cast<double>(cnt[j]); continue; }
+                // an empty cluster: the point farthest from its center
+                size_t far = 0; double fd = -1;
+                for (size_t i = 0; i < n; i++) {
+                    const double d = (x[i] - r.centers[r.labels[i]]) * (x[i] - r.centers[r.labels[i]]);
+                    if (d > fd) { fd = d; far = i; }
+                }
+                next[j] = x[far];
+            }
+            double shift = 0;
+            for (size_t j = 0; j < k; j++) shift += (next[j] - r.centers[j]) * (next[j] - r.centers[j]);
+            r.centers.swap(next);
+            if (shift <= tol_abs) break;
+        }
+        kmeans1d_assign(x, r.centers, r.labels);
+        return r;
+    }
+
+    inline bool allclose(const std::vector<double>& a, const std::vector<double>& b, double atol, double rtol = 1e-5) {
+        if (a.size() != b.size()) return false;
+        for (size_t i = 0; i < a.size(); i++)
+            if (!(std::fabs(a[i] - b[i]) <= atol + rtol * std::fabs(b[i]))) return false;
+        return true;
+    }
+
+    // UDFBench's loop around the fit: refit until two fits agree (allclose) or `max_fits`.
+    inline builtin::ref_ptr<std::vector<int64_t>> kmeans1d_labels(const std::vector<double>& x, int64_t k,
+                                                                  int64_t max_iter, double tol, int64_t max_fits) {
+        if (k <= 0 || static_cast<size_t>(k) > x.size()) {
+            // scikit-learn raises for fewer points than clusters
+            hipy_request_fallback();
+            return builtin::make_ref<std::vector<int64_t>>();
+        }
+        std::mt19937_64 rng(0x5EEDULL);
+        KMeans1D cur = kmeans1d_fit(x, static_cast<size_t>(k), max_iter, tol, rng);
+        for (int64_t f = 1; f < max_fits; f++) {
+            KMeans1D next = kmeans1d_fit(x, static_cast<size_t>(k), max_iter, tol, rng);
+            const bool same = allclose(cur.centers, next.centers, tol);
+            cur = std::move(next);
+            if (same) break;
+        }
+        return builtin::make_ref<std::vector<int64_t>>(std::move(cur.labels));
+    }
+}
+
+namespace builtin::phf {
+    inline constexpr uint64_t mix(uint64_t x) {
+        x ^= x >> 30; x *= 0xBF58476D1CE4E5B9ULL;
+        x ^= x >> 27; x *= 0x94D049BB133111EBULL;
+        x ^= x >> 31;
+        return x;
+    }
+
+    inline uint64_t hash_bytes(std::string_view s) {
+        uint64_t h = 0xCBF29CE484222325ULL;
+        for (unsigned char c : s) { h ^= c; h *= 0x100000001B3ULL; }
+        return mix(h ^ s.size());
+    }
+
+    // up to 7 bytes, little-endian, the length in the top byte (only s.size() bytes are read)
+    inline uint64_t pack7(std::string_view s) {
+        uint64_t k = 0;
+        std::memcpy(&k, s.data(), s.size());
+        return k | (static_cast<uint64_t>(s.size()) << 56);
+    }
+
+    template <class V>
+    struct Entry { V second; };
+
+    // What a value referring to a table is: a pointer to the process-lifetime constant. An alias, so
+    // that `const Ref<T>&` (a by-reference record member) stays well-formed.
+    template <class T>
+    using Ref = const T*;
+
+    // Every key at most 7 bytes: slot = (pack7(key) * mul) >> shift, collision-free over the keys.
+    // Empty slots hold ~0, which no packed key equals (its top byte is at most 7).
+    template <class V>
+    struct PackedTable {
+        const uint64_t* keys;
+        const Entry<V>* entries;        // nullptr for a set
+        uint64_t mul;
+        unsigned shift;
+        size_t maxlen;
+
+        int64_t index(std::string_view s) const {
+            if (s.size() > maxlen) return -1;
+            const uint64_t k = pack7(s);
+            const size_t i = static_cast<size_t>((k * mul) >> shift);
+            return keys[i] == k ? static_cast<int64_t>(i) : -1;
+        }
+        const Entry<V>* find(std::string_view s) const { int64_t i = index(s); return i < 0 ? nullptr : entries + i; }
+        const Entry<V>* end() const { return nullptr; }
+        bool contains(std::string_view s) const { return index(s) >= 0; }
+        size_t count(std::string_view s) const { return index(s) >= 0; }
+    };
+
+    // Any keys (PTHash-style): the hash's top bits pick a bucket, the bucket's pilot places it:
+    // slot = mix(h ^ pilot * C) & mask. A slot is confirmed by comparing length and bytes.
+    template <class V>
+    struct HashedTable {
+        const uint16_t* pilots;
+        const std::string_view* keys;   // empty slots: data() == nullptr, size() == SIZE_MAX never matches
+        const uint8_t* used;
+        const Entry<V>* entries;        // nullptr for a set
+        unsigned bucket_shift;          // 64 - bucket bits (64: one bucket)
+        uint64_t mask;
+
+        int64_t index(std::string_view s) const {
+            const uint64_t h = hash_bytes(s);
+            const uint64_t b = bucket_shift >= 64 ? 0 : h >> bucket_shift;
+            const size_t i = static_cast<size_t>(mix(h ^ (pilots[b] * 0x9E3779B97F4A7C15ULL)) & mask);
+            return used[i] && keys[i] == s ? static_cast<int64_t>(i) : -1;
+        }
+        const Entry<V>* find(std::string_view s) const { int64_t i = index(s); return i < 0 ? nullptr : entries + i; }
+        const Entry<V>* end() const { return nullptr; }
+        bool contains(std::string_view s) const { return index(s) >= 0; }
+        size_t count(std::string_view s) const { return index(s) >= 0; }
+    };
+
+    // One cache line per lookup (k-perfect, k = 4). Each key is a 16-byte entry -- its first 15
+    // bytes, zero-padded, and its length (capped at 255) in byte 15 -- and the entries are
+    // grouped 4 to a 64-byte line. The probe's 16 bytes are hashed; the hash's top bits pick a
+    // bucket, whose pilot (searched at compile time) picks the line: line = fastrange(mix(h ^
+    // pilot * C), lines). One load of that line and one 64-byte compare against the probe
+    // broadcast four times find the entry; a key longer than 15 bytes also compares the rest of
+    // its bytes (`tails`). Empty entries are all 0xFF, which no probe is (byte 15 of a probe is
+    // the length, and keys are shorter than 255 bytes).
+    struct alignas(64) Line { uint8_t bytes[64]; };
+
+    template <class V>
+    struct LineTable {
+        const uint16_t* pilots;
+        const Line* lines;
+        const std::string_view* tails;  // per entry: the key's bytes after the 15th (nullptr: no long keys)
+        const Entry<V>* entries;        // per entry (line * 4 + slot); nullptr for a set
+        unsigned bucket_shift;          // 64 - bucket bits (64: one bucket)
+        uint64_t nlines;
+
+        // Short dependency chains: a lookup is latency-bound (multiply, load the pilot, multiply,
+        // load the line), so two multiplies hash the probe and one places it.
+        static inline uint64_t hash16(uint64_t lo, uint64_t hi) {
+            uint64_t h = (lo ^ (hi * 0x632BE59BD9B4E019ULL)) * 0x9E3779B97F4A7C15ULL;
+            return h ^ (h >> 32);
+        }
+        static inline uint64_t place(uint64_t h, uint16_t pilot) {
+            return (h ^ (pilot * 0xD6E8FEB86659FD93ULL)) * 0xFF51AFD7ED558CCDULL;
+        }
+
+        int64_t index(std::string_view s) const {
+            const size_t n15 = s.size() < 15 ? s.size() : 15;
+            const uint8_t len = static_cast<uint8_t>(s.size() < 255 ? s.size() : 255);
+#if defined(__AVX512BW__) && defined(__AVX512VL__)
+            __m128i p = _mm_maskz_loadu_epi8(static_cast<__mmask16>((1u << n15) - 1u), s.data());
+            p = _mm_insert_epi8(p, len, 15);
+            const uint64_t lo = static_cast<uint64_t>(_mm_cvtsi128_si64(p));
+            const uint64_t hi = static_cast<uint64_t>(_mm_extract_epi64(p, 1));
+#else
+            alignas(16) uint8_t pb[16] = {0};
+            std::memcpy(pb, s.data(), n15);
+            pb[15] = len;
+            uint64_t lo, hi;
+            std::memcpy(&lo, pb, 8);
+            std::memcpy(&hi, pb + 8, 8);
+#endif
+            const uint64_t h = hash16(lo, hi);
+            const uint64_t b = bucket_shift >= 64 ? 0 : h >> bucket_shift;
+            const uint64_t x = place(h, pilots[b]);
+            const uint64_t line = static_cast<uint64_t>((static_cast<unsigned __int128>(x) * nlines) >> 64);
+            const Line& L = lines[line];
+#if defined(__AVX512BW__) && defined(__AVX512VL__)
+            // 64-bit halves equal -> 2 mask bits per 16-byte entry; an entry matches if both are set
+            const unsigned m8 = _mm512_cmpeq_epi64_mask(_mm512_load_si512(L.bytes), _mm512_broadcast_i32x4(p));
+            unsigned hits = m8 & (m8 >> 1) & 0x55u;
+            if (__builtin_expect(s.size() <= 15, 1)) {
+                // (short keys: at most one entry can equal the probe)
+                return hits ? static_cast<int64_t>(line * 4 + (__builtin_ctz(hits) >> 1)) : -1;
+            }
+            for (; hits; hits &= hits - 1) {
+                const int64_t e = static_cast<int64_t>(line * 4 + (__builtin_ctz(hits) >> 1));
+                if (tails != nullptr && tails[e] == s.substr(15)) return e;
+            }
+            return -1;
+#else
+            for (int slot = 0; slot < 4; slot++) {
+                if (std::memcmp(L.bytes + 16 * slot, pb, 16) != 0) continue;
+                const int64_t e = static_cast<int64_t>(line * 4 + slot);
+                if (s.size() > 15 && (tails == nullptr || tails[e] != s.substr(15))) continue;
+                return e;
+            }
+            return -1;
+#endif
+        }
+        const Entry<V>* find(std::string_view s) const { int64_t i = index(s); return i < 0 ? nullptr : entries + i; }
+        const Entry<V>* end() const { return nullptr; }
+        bool contains(std::string_view s) const { return index(s) >= 0; }
+        size_t count(std::string_view s) const { return index(s) >= 0; }
+    };
+}
+
 #endif //BUILTIN_H

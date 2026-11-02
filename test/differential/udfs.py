@@ -106,8 +106,7 @@ class Config:
 
 
 CONFIGS = {c.name: c for c in [
-    Config("jsonparse_list", jsonparse, ["VARCHAR", "VARCHAR"], "VARCHAR", "list[dict[str,str]]", ["doc", "key"]),
-    Config("jsonparse_dict", jsonparse, ["VARCHAR", "VARCHAR"], "VARCHAR", "dict[str,str]", ["doc", "key"]),
+    Config("jsonparse", jsonparse, ["VARCHAR", "VARCHAR"], "VARCHAR", "list[dict[str,str]]", ["doc", "key"]),
     Config("jsoncount", jsoncount, ["VARCHAR"], "BIGINT", "list[str]", ["doc"]),
     Config("jsort", jsort, ["VARCHAR"], "VARCHAR", "list[str]", ["doc"]),
     Config("jsortvalues", jsortvalues, ["VARCHAR"], "VARCHAR", "list[str]", ["doc"]),

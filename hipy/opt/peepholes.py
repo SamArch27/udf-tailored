@@ -28,6 +28,16 @@
 #       -> False, and an if/else on a constant condition becomes the branch it takes: `s[:k]`
 #          no longer tests and merges its start bound on every call.
 #
+#   sep.join(lst), json.dumps(lst)           (lst a list of str: the loop hipy/lib/builtins.py's
+#                                             join and hipy/lib/json.py's dumps are traced to)
+#       -> scalar.string.join_list(prefix, sep, lst): the result sized once and filled (for
+#          json.dumps, each element escaped onto it), instead of a loop whose body takes and
+#          returns the growing string as a record field on every element.
+#
+#   a + b + c + ...                          (each partial sum used nowhere else)
+#       -> scalar.string.concat_n(a, b, c, ...): the result sized once and filled, instead of
+#          one new string per `+` (cleandate's `y + "/" + m + "/" + d`).
+#
 # Runs after inlining (so a helper's code meets its caller's), before stream_producers.
 # ---------------------------------------------------------------------
 from hipy import ir
@@ -218,7 +228,155 @@ def apply(module: ir.Module):
                                 and uses.get(at_v, []) == [op] and p in block.ops
                                 and _only_pure_between(block, p, op)):
                             _replace(block, op, "scalar.string.at_eq", list(p.args),
-                                     {"char": c, "negate": op.name.endswith(".neq")})
+                                     {"char": c, "negate": op.name.endswith(".neq"),
+                                      "cp": bool((p.attributes or {}).get("cp"))})
                             block.ops.remove(p)
                             break
+    _fuse_join_loops(module, uses)
+    _fuse_concat_chains(module, uses)
     return module
+
+
+def _join_loop(op, uses):
+    """(prefix, sep, lst, escaped, result RecordGet) if `op` is a list.iter of the join shape:
+
+        acc, first = prefix, True
+        for v in lst:
+            if not first: acc = acc + sep
+            first = False
+            acc = acc + v                 (or acc + json.dumps(v): escaped)
+
+    with only `acc` read afterwards (by one RecordGet). None otherwise."""
+    if not (isinstance(op, ir.CallBuiltin) and op.name == "list.iter" and len(op.args) == 4
+            and not (op.attributes or {}).get("stop_unless")):
+        return None
+    ref, init = op.args[0].producer, op.args[2].producer
+    if not (isinstance(ref, ir.FunctionRef) and ref.closure is None and isinstance(init, ir.MakeRecord)):
+        return None
+    fn = ref.func
+    if len(fn.args) != 3:
+        return None
+    ro_p, st_p, el_p = fn.args
+    body = fn.body.ops
+    if not body or not isinstance(body[-1], ir.Return) or len(body[-1].values) != 1:
+        return None
+    mk = body[-1].values[0].producer
+    if not isinstance(mk, ir.MakeRecord) or len(mk.values) != 2 or mk not in body:
+        return None
+    flag = [k for k, v in mk.values.items() if isinstance(v.producer, ir.Constant) and v.producer.v is False]
+    if len(flag) != 1:
+        return None
+    f = flag[0]
+    a = next(k for k in mk.values if k != f)
+    x = mk.values[a].producer
+    if not (isinstance(x, ir.CallBuiltin) and not x.attributes and x.args[1] is el_p
+            and x.name in ("scalar.string.concatenate", "scalar.string.concatenate_json_escaped")):
+        return None
+    ifop = x.args[0].producer
+    if not (isinstance(ifop, ir.IfElse) and len(ifop.results) == 1 and x.args[0] is ifop.results[0]):
+        return None
+    neg = ifop.cond.producer
+    if not (isinstance(neg, ir.CallBuiltin) and neg.name == "scalar.bool.not"):
+        return None
+    flag_get = neg.args[0].producer
+    if not (isinstance(flag_get, ir.RecordGet) and flag_get.record is st_p and flag_get.member == f):
+        return None
+    els = ifop.elseBody.ops
+    if not (len(els) == 1 and isinstance(els[0], ir.Yield) and len(els[0].values) == 1):
+        return None
+    acc_get = els[0].values[0].producer
+    if not (isinstance(acc_get, ir.RecordGet) and acc_get.record is st_p and acc_get.member == a):
+        return None
+    ths = ifop.ifBody.ops
+    if not (ths and isinstance(ths[-1], ir.Yield) and len(ths[-1].values) == 1):
+        return None
+    cat = ths[-1].values[0].producer
+    if not (isinstance(cat, ir.CallBuiltin) and cat.name == "scalar.string.concatenate" and not cat.attributes
+            and cat.args[0] is acc_get.result):
+        return None
+    sep_p = cat.args[1].producer
+    allowed_then = {cat, ths[-1]}
+    allowed_body = {acc_get, flag_get, neg, ifop, x, mk.values[f].producer, mk, body[-1]}
+    if isinstance(sep_p, ir.Constant) and isinstance(sep_p.v, str):
+        sep = ("const", sep_p.v)
+        (allowed_then if sep_p in ths else allowed_body).add(sep_p)
+    elif isinstance(sep_p, ir.RecordGet) and sep_p.record is ro_p:
+        ro = op.args[1].producer
+        if not (isinstance(ro, ir.MakeRecord) and sep_p.member in ro.values):
+            return None
+        sep = ("value", ro.values[sep_p.member])
+        allowed_body.add(sep_p)
+    else:
+        return None
+    if set(ths) != allowed_then or set(body) != allowed_body:
+        return None
+    first = init.values.get(f)
+    if not (first is not None and isinstance(first.producer, ir.Constant) and first.producer.v is True
+            and a in init.values):
+        return None
+    lt = op.args[3].type
+    if not (isinstance(lt, ir.ListType) and isinstance(lt.element_type, ir.StringType)):
+        return None
+    users = uses.get(op.result, [])
+    if not (len(users) == 1 and isinstance(users[0], ir.RecordGet) and users[0].member == a):
+        return None
+    return init.values[a], sep, op.args[3], x.name.endswith("json_escaped"), users[0]
+
+
+def _fuse_join_loops(module, uses):
+    for fn in module.block.ops:
+        if not isinstance(fn, ir.Function):
+            continue
+        for block in _blocks(fn.body):
+            for op in list(block.ops):
+                m = _join_loop(op, uses)
+                if m is None:
+                    continue
+                prefix, sep, lst, escaped, rg = m
+                if rg not in block.ops or not _only_pure_between(block, op, rg):
+                    continue
+                i = block.ops.index(op)
+                if sep[0] == "const":
+                    c = ir.Constant(ir.Block(), sep[1], ir.string)
+                    block.ops.insert(i, c)
+                    sep_v = c.result
+                else:
+                    sep_v = sep[1]
+                new = ir.CallBuiltin(ir.Block(), "scalar.string.join_list", [prefix, sep_v, lst], rg.result.type,
+                                     attributes={"escaped": escaped})
+                new.result = rg.result
+                rg.result.producer = new
+                block.ops[block.ops.index(rg)] = new
+                block.ops.remove(op)
+                for v in (prefix, sep_v, lst):
+                    uses.setdefault(v, []).append(new)
+
+
+_CONCATS = ("scalar.string.concatenate", "scalar.string.concat_n")
+
+
+def _fuse_concat_chains(module, uses):
+    """(a + b) + c -> concat_n(a, b, c), and on along the chain, where every partial sum is used
+    only by the next `+` of the same block. Concatenation cannot fail, so the partial sums can be
+    folded into the last one wherever they stand in the block."""
+    for fn in module.block.ops:
+        if not isinstance(fn, ir.Function):
+            continue
+        for block in _blocks(fn.body):
+            for op in list(block.ops):
+                if not (isinstance(op, ir.CallBuiltin) and op.name in _CONCATS and not op.attributes):
+                    continue
+                args, merged = [], False
+                for v in op.args:
+                    p = v.producer
+                    if (isinstance(p, ir.CallBuiltin) and p.name in _CONCATS and not p.attributes
+                            and p.result is v and uses.get(v, []) == [op] and p in block.ops):
+                        args.extend(p.args)
+                        for a in p.args:
+                            uses[a] = [op if u is p else u for u in uses.get(a, [])]
+                        block.ops.remove(p)
+                        merged = True
+                    else:
+                        args.append(v)
+                if merged:
+                    _replace(block, op, "scalar.string.concat_n", args)

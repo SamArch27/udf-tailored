@@ -255,9 +255,17 @@ class int(Value):
         elif intrinsics.isa(val, float):
             return intrinsics.call_builtin("scalar.float.to_int", int, [val])
         elif intrinsics.isa(val, str):
-            return intrinsics.call_builtin("scalar.int.from_string", int, [val])
+            return int._from_str(val)
         else:
             return int._cast_to_int(val)
+
+    @staticmethod
+    @hipy.raw
+    def _from_str(val, _context):
+        # a str that knows its shape (hipy/lib/shaped.py) may compute int() without parsing
+        if hasattr(type(val.value), "__shaped_int__"):
+            return _context.perform_call(_context.get_attr(val, "__shaped_int__"))
+        return _context.wrap(_context.call_builtin("scalar.int.from_string", int.__hipy_create_type__(), [val]))
 
     @hipy.compiled_function
     def __topython__(self):
@@ -714,11 +722,9 @@ class str(Value):
 
     @hipy.compiled_function
     def strip(self):
-        self._ascii_only()
         return intrinsics.call_builtin("scalar.string.strip", str, [self])
     @hipy.compiled_function
     def rstrip(self):
-        self._ascii_only()
         return intrinsics.call_builtin("scalar.string.rstrip", str, [self])
     @hipy.compiled_function
     def __add__(self, other):
@@ -767,12 +773,11 @@ class str(Value):
 
     @hipy.compiled_function
     def lower(self):
-        self._ascii_only()
+        # any text: CPython's own case mappings, see builtin.h's string::lower
         return intrinsics.call_builtin("scalar.string.lower", str, [self])
 
     @hipy.compiled_function
     def upper(self):
-        self._ascii_only()
         return intrinsics.call_builtin("scalar.string.upper", str, [self])
 
     @hipy.compiled_function
@@ -831,7 +836,10 @@ class str(Value):
             # runtime even though it's valid, ordinary Python indexing.
             if item < 0:
                 item = len(self) + item
-            self._ascii_prefix(item + 1)
+            if intrinsics.fallback_enabled():
+                # len() above counts characters, so the index does too (builtin.h's at_cp):
+                # exact for any text, no fallback needed
+                return intrinsics.call_builtin("scalar.string.at", str, [self, item], attributes={"cp": True})
             return intrinsics.call_builtin("scalar.string.at", str, [self, item])
         elif intrinsics.isa(item, slice):
             length = len(self)
@@ -840,7 +848,9 @@ class str(Value):
             if stop < start:
                 stop = start
             if item.step is None:
-                self._ascii_prefix(stop)
+                if intrinsics.fallback_enabled():
+                    return intrinsics.call_builtin("scalar.string.substr", str, [self, start, stop],
+                                                   attributes={"cp": True})
                 return intrinsics.call_builtin("scalar.string.substr", str, [self, start, stop])
             else:
                 return "".join(_stepped_slice(self, item, length))
@@ -888,7 +898,6 @@ class str(Value):
     @hipy.compiled_function
     def split(self, pattern=None, maxsplit=-1):
         if pattern is None:
-            self._ascii_only()
             return intrinsics.call_builtin("scalar.string.split_whitespace", intrinsics.create_type(list, str),
                                            [self, maxsplit])
         else:

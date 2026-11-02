@@ -55,20 +55,64 @@ def _next_unique_id():
     return _unique_id_counter
 
 
-class _RewriteJsonLoadsToLoader(ast.NodeTransformer):
-    """json.loads(<expr>) -> <loader_name>(<expr>); counts the call sites."""
+_DUMPS_NAME = "__hipy_json_dumps_annotated"
+# the json.dumps argument types HiPy compiles (hipy/lib/json.py's dumps_list_str)
+DUMPS_TYPES = {"list[str]"}
 
-    def __init__(self, loader_name):
+
+class _RewriteJsonLoadsToLoader(ast.NodeTransformer):
+    """json.loads(<expr>) -> <loader_name>(<expr>) (if loader_name is given) and
+    json.dumps(<expr>) -> the annotated json.dumps (if dumps is True); counts the call sites.
+    Plain json.loads / json.dumps do not compile (hipy/lib/json.py): only these rewritten,
+    annotated calls do."""
+
+    def __init__(self, loader_name, dumps=True):
         self.loader_name = loader_name
+        self.dumps = dumps
         self.count = 0
+        self.dumps_count = 0
 
     def visit_Call(self, node):
         self.generic_visit(node)
         match node.func:
-            case ast.Attribute(value=ast.Name(id="json"), attr="loads") if len(node.args) == 1 and not node.keywords:
+            case ast.Attribute(value=ast.Name(id="json"), attr="loads") if (
+                    self.loader_name and len(node.args) == 1 and not node.keywords):
                 self.count += 1
                 node.func = ast.copy_location(ast.Name(id=self.loader_name, ctx=ast.Load()), node.func)
+            case ast.Attribute(value=ast.Name(id="json"), attr="dumps") if (
+                    self.dumps and len(node.args) == 1 and not node.keywords):
+                self.dumps_count += 1
+                node.func = ast.copy_location(ast.Name(id=_DUMPS_NAME, ctx=ast.Load()), node.func)
         return node
+
+
+def _bind_dumps(g):
+    import hipy.lib.json as hipy_json
+    g[_DUMPS_NAME] = hipy_json.dumps_list_str
+
+
+def compile_dumps_typed(pyfunc, dumps_type):
+    """An HLCFunction with `pyfunc`'s signature in which every `json.dumps(x)` is annotated: `x`
+    has type `dumps_type` (one of DUMPS_TYPES) -- for a UDF that serializes but never parses
+    JSON (UDFBench's jpack), whose json.dumps compile_typed has no json.loads type to go by.
+    The argument's type is static, so this needs no guard: an argument of another type is a
+    compile-time error."""
+    if dumps_type not in DUMPS_TYPES:
+        raise ValueError(f"json.dumps of {dumps_type!r} is not compiled (only {sorted(DUMPS_TYPES)})")
+    uid = _next_unique_id()
+    tree = ast.parse(textwrap.dedent(inspect.getsource(pyfunc)))
+    fn_def = tree.body[0]
+    fn_def.decorator_list = []
+    fn_def.name = f"{fn_def.name}__dumps_typed"
+    rewriter = _RewriteJsonLoadsToLoader(None)
+    rewriter.visit(fn_def)
+    if rewriter.dumps_count == 0:
+        raise ValueError(f"{pyfunc.__name__} has no json.dumps(...) call to annotate")
+    ast.fix_missing_locations(tree)
+    g = dict(pyfunc.__globals__)
+    _bind_dumps(g)
+    _exec_generated(ast.unparse(tree), f"<dumps-typed:{fn_def.name}:{uid}>", g)
+    return HLCFunction(g[fn_def.name])
 
 
 def compile_typed(pyfunc, shape):
@@ -105,8 +149,114 @@ def compile_typed(pyfunc, shape):
         raise ValueError(f"{pyfunc.__name__} has no json.loads(...) call for compile_typed to specialize")
     ast.fix_missing_locations(tree)
     g = dict(pyfunc.__globals__)
+    _bind_dumps(g)      # (json.dumps of what the typed json.loads results become)
     g[loader_name] = HLCFunction(loader_globals[loader_name])
     _exec_generated(ast.unparse(tree), f"<typed:{fn_def.name}:{uid}>", g)
     hlc = HLCFunction(g[fn_def.name])
+    hlc.python_fallback = pyfunc
+    return hlc
+
+
+def compile_typed_multi(pyfunc, shapes):
+    """compile_typed for several candidate types, most likely first (the LLM's top predictions):
+    one typed body per type, each following the flag protocol. The result calls the first body;
+    if that requests the fallback (its type did not fit the row), it discards the answer and
+    calls the next, and so on; only the last body's fallback request reaches the caller (and
+    with it CPython). A row costs one body when the first type fits -- the common case -- and
+    one failed parse per type skipped otherwise. Bodies whose type does not compile for this
+    UDF are dropped (`.dropped_types`); with one type left this is compile_typed itself."""
+    import hipy.intrinsics as intrinsics
+    if isinstance(shapes, str):
+        shapes = [shapes]
+    bodies, dropped = [], {}
+    for shape in shapes:
+        try:
+            bodies.append((shape, compile_typed(pyfunc, shape)))
+        except Exception as e:      # (a type the UDF's code cannot be traced with)
+            dropped[shape] = f"{type(e).__name__}: {e}"
+    if not bodies:
+        raise ValueError(f"{pyfunc.__name__}: none of the types {shapes} compiles: {dropped}")
+    if len(bodies) == 1:
+        hlc = bodies[0][1]
+        hlc.dropped_types = dropped
+        hlc.types = [bodies[0][0]]
+        return hlc
+    params = list(inspect.signature(pyfunc).parameters)
+    uid = _next_unique_id()
+    name = f"{pyfunc.__name__}__typed_multi{uid}"
+    g = {"__take_fallback": intrinsics.take_fallback_retry, "__take_null": intrinsics.take_null}
+    args = ", ".join(params)
+    lines = [f"def {name}({args}):"]
+    indent = "    "
+    for i, (_, body) in enumerate(bodies):
+        g[f"__t{i}"] = body
+        if i == 0:
+            lines.append(f"{indent}__hipy_returned = __t0({args})")
+        else:
+            lines.append(f"{indent}if __take_fallback():")
+            indent += "    "
+            lines.append(f"{indent}__take_null()")
+            lines.append(f"{indent}__hipy_returned = __t{i}({args})")
+    lines.append(f"    return __hipy_returned")
+    _exec_generated("\n".join(lines) + "\n", f"<typed-multi:{name}>", g)
+    hlc = HLCFunction(g[name])
+    hlc.python_fallback = pyfunc
+    hlc.dropped_types = dropped
+    hlc.types = [s for s, _ in bodies]
+    return hlc
+
+
+# ---------------------------------------------------------------------
+# Shape specialization: compile_shaped.
+#
+# compile_shaped(pyfunc, {"arg": r"\d{4}-\d{2}-\d{2}"}) returns a function with pyfunc's signature
+# that checks each predicted argument against its shape (hipy/lib/shaped.py: a fixed-length
+# regex) and calls
+#
+#   * the UDF traced with those arguments as shaped_str values -- the fast path, where every
+#     operation the shape decides is folded at compile time -- when they all match, and
+#   * the UDF compiled as usual -- the generic path -- otherwise.
+#
+# Both are compiled code; the fallback of a shape guard is the generic path, not CPython. The
+# result follows the flag protocol too (`python_fallback`), so a row the generic path cannot
+# answer exactly still goes to CPython, as in compile_typed.
+# ---------------------------------------------------------------------
+def compile_shaped(pyfunc, shapes, inner=None):
+    """`shapes`: {argument name: fixed-length regex, or a list of them -- tried in order, each
+    behind its own guard, e.g. a date column written two ways}. `inner`: the HLCFunction every
+    path calls (e.g. compile_typed's result, to combine a JSON type with a shape); default:
+    pyfunc itself. Each combination of one shape per shaped argument is a fast path; an
+    argument that matches none takes the generic path."""
+    import itertools
+    import hipy.lib.shaped as shaped
+    params = list(inspect.signature(pyfunc).parameters)
+    for a in shapes:
+        if a not in params:
+            raise ValueError(f"{pyfunc.__name__} has no argument {a!r}")
+    options = {a: [r] if isinstance(r, str) else list(r) for a, r in shapes.items()}
+    uid = _next_unique_id()
+    name = f"{pyfunc.__name__}__shaped{uid}"
+    g = {"__udf": inner if inner is not None else HLCFunction(pyfunc)}
+    shaped_params = [a for a in params if a in options]
+    lines = [f"def {name}({', '.join(params)}):"]
+    for combo in itertools.product(*(range(len(options[a])) for a in shaped_params)):
+        chosen = dict(zip(shaped_params, combo))
+        checks, fast_args = [], []
+        for a in params:
+            if a in chosen:
+                k = f"{a}_{chosen[a]}"
+                parsed = shaped.parse_shape(options[a][chosen[a]])
+                g[f"__ok_{k}"] = shaped.guard(parsed)          # (already HLCFunctions: hipy.raw)
+                g[f"__as_{k}"] = shaped.as_shaped(parsed)
+                checks.append(f"__ok_{k}({a})")
+                fast_args.append(f"__as_{k}({a})")
+            else:
+                fast_args.append(a)
+        lines.append(f"    if {' and '.join(checks)}:")
+        lines.append(f"        return __udf({', '.join(fast_args)})")
+    lines.append(f"    return __udf({', '.join(params)})")
+    src = "\n".join(lines) + "\n"
+    _exec_generated(src, f"<shaped:{name}>", g)
+    hlc = HLCFunction(g[name])
     hlc.python_fallback = pyfunc
     return hlc

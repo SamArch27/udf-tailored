@@ -1,0 +1,387 @@
+#!/usr/bin/env python3
+"""Builds hipy_udfbench.duckdb_extension: every UDFBench scalar UDF, compiled by HiPy in several
+variants, as one loadable DuckDB extension.
+
+    python benchmarking/UDFBench/extension/build_extension.py --udfbench <UDFBench repo> \\
+        [--out build-ext] [--predictions predictions.json] [--udf jsort --udf clean ...]
+
+For each scalar UDF UDFBench's DuckDB harness registers (engines/duckdb/queries/exec.py), taken
+from its own source (engines/duckdb/udfs/scalar/<name>.py, only the unused `self` dropped):
+
+    <name>_generic      HiPy as it was: no prediction, no structure specialization, no regex compilation
+    <name>_tailored     everything: the predicted JSON types (compile_typed_multi), the predicted
+                        argument shapes (compile_shaped), structure specialization, every
+                        optimization pass
+    <name>_no_type      _tailored without the predicted JSON types
+    <name>_top1_type    _tailored with only the most likely JSON type (one typed body)
+    <name>_no_shape     _tailored without the predicted shapes
+    <name>_no_<pass>    _tailored with one pass off (hipy/opt/__init__.py's PASSES)
+
+Every variant is built for every UDF (an ablation of something a UDF has no prediction for is
+the same code as _tailored), so that rewriting a query to one variant never leaves a UDF on
+CPython.
+
+UDFBench's own name (<name>, e.g. jsort) stays CPython: run_queries.py registers the original
+Python UDFs exactly as UDFBench does, so a query runs on CPython as written and on a compiled
+variant once its function names are rewritten. Every compiled variant follows the flag protocol:
+a row it cannot answer exactly (see builtin_commons.h's "fallback requested" flag) is answered by
+the original Python UDF, in-process; hipy_fallbacks() counts them.
+
+A UDF HiPy cannot compile, or whose types the DuckDB wrapper cannot carry, is skipped (listed at
+the end) and stays CPython-only.
+
+The extension is built against the vendored DuckDB (cppbackend/duckdb.hpp, v1.5.5), or with
+--duckdb-src / --duckdb-version against a DuckDB source tree (v2.0.0), and must be loaded into
+exactly that version: Python's duckdb==1.5.5 (or that version's), imported with its symbols global (see
+run_queries.py), with allow_unsigned_extensions.
+"""
+import argparse
+import ast
+import json
+import linecache
+import os
+import re
+import subprocess
+import sys
+import sysconfig
+import time
+import traceback
+import types
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+sys.path.insert(0, REPO)
+sys.path.insert(0, HERE)
+
+import hipy                                   # noqa: E402
+import hipy.compiler                          # noqa: E402
+import hipy.cppbackend as cppbackend          # noqa: E402
+import hipy.lib.builtins as hb                # noqa: E402
+import hipy.opt as hipy_opt                     # noqa: E402
+import hipy.opt.list_views as hipy_list_views   # noqa: E402
+# (the DuckDB wrapper writes a UDF's result before the next row overwrites its arguments)
+hipy_list_views.ENTRY_ARGS_OUTLIVE_RESULT = True
+import hipy.speculative as speculative        # noqa: E402
+from hipy.function import HLCFunction         # noqa: E402
+# HiPy's own versions of the standard modules the UDFs import (json, re, math, ...): registered
+# when imported, so import them all before compiling anything
+import pkgutil                                # noqa: E402
+import importlib                              # noqa: E402
+import hipy.lib                               # noqa: E402
+for _m in pkgutil.iter_modules(hipy.lib.__path__):
+    if _m.name not in ("numpy", "pandas", "sklearn"):
+        importlib.import_module(f"hipy.lib.{_m.name}")
+
+SQL_TYPES = {"VARCHAR": hb.str, "BIGINT": hb.int, "DOUBLE": hb.float}
+
+
+def sql_type(a):
+    """HiPy type of a SQL argument type ("DOUBLE[]": a list)."""
+    if a.endswith("[]"):
+        return hb.list.ListType(SQL_TYPES[a[:-2]].__hipy_create_type__())
+    return SQL_TYPES[a].__hipy_create_type__()
+EXTENSION = "hipy_udfbench"
+DUCKDB_VERSION = "v1.5.5"
+DUCKDB_SRC = None     # --duckdb-src: build against this DuckDB source tree instead of the vendored header
+PLATFORM = "linux_amd64"
+
+
+def scalar_udfs(udfbench):
+    """[(sql name, python function name, [arg SQL types], return SQL type)] from exec.py."""
+    src = open(os.path.join(udfbench, "engines", "duckdb", "queries", "exec.py")).read()
+    out = []
+    for m in re.finditer(r"con\.create_function\('(\w+)',\s*UDFs\.(\w+),\s*\[([^\]]*)\],\s*(\w+)\s*\)", src):
+        args = [a.strip() for a in m.group(3).split(",") if a.strip()]
+        out.append((m.group(1).lower(), m.group(2), args, m.group(4)))
+    return out
+
+
+def load_udf(udfbench, fn_name):
+    """The UDF as a plain function (its `self` parameter dropped), defined in a module of its own
+    whose source is registered with linecache, so HiPy's staging can read it back."""
+    path = os.path.join(udfbench, "engines", "duckdb", "udfs", "scalar", fn_name + ".py")
+    tree = ast.parse(open(path, encoding="utf-8").read())
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef) and node.name == fn_name and node.args.args \
+                and node.args.args[0].arg == "self":
+            node.args.args = node.args.args[1:]
+    src = ast.unparse(tree)
+    filename = f"<udfbench:{fn_name}>"
+    linecache.cache[filename] = (len(src), None, src.splitlines(keepends=True), filename)
+    mod = types.ModuleType(f"udfbench_{fn_name}")
+    mod.__file__ = filename
+    sys.modules[mod.__name__] = mod
+    exec(compile(src, filename, "exec"), mod.__dict__)
+    return getattr(mod, fn_name)
+
+
+def _compile(pyfunc, arg_types, json_types, shapes, disabled, fallback_fn, emit, dumps_type=None):
+    # (json.loads / json.dumps compile only with a type annotation, see hipy/lib/json.py: the
+    # predicted json.loads types, or for a UDF that only serializes, json.dumps's argument type)
+    if json_types:
+        fn = speculative.compile_typed_multi(pyfunc, json_types)
+    elif dumps_type:
+        fn = speculative.compile_dumps_typed(pyfunc, dumps_type)
+        fn.python_fallback = pyfunc
+    else:
+        fn = HLCFunction(pyfunc)
+        fn.python_fallback = pyfunc
+    if shapes:
+        fn = speculative.compile_shaped(pyfunc, shapes, inner=fn)
+    if fallback_fn is not None:
+        fn.python_fallback = fallback_fn        # (what answers a row compiled code hands over)
+    saved = set(hipy_opt.DISABLED)
+    hipy_opt.DISABLED.clear()
+    hipy_opt.DISABLED.update(disabled)
+    try:
+        module = hipy.compiler.compile(fn, [sql_type(a) for a in arg_types],
+                                       fallback=False, debug=False)
+    finally:
+        hipy_opt.DISABLED.clear()
+        hipy_opt.DISABLED.update(saved)
+    # (C++ generation refuses code that would call into Python: a type the UDF's code cannot
+    # be compiled for natively)
+    return emit(module, fn.get_name())
+
+
+def compile_variant(pyfunc, arg_types, json_types, shapes, disabled, fallback_fn, emit, dumps_type=None):
+    """(emit(module, entry)'s result, the JSON types compiled in) for one variant, or raises.
+    `json_types`: the predicted types, most likely first (each its own typed body, see
+    compile_typed_multi); a type the UDF's code cannot be compiled for is left out.
+    `shapes`: {argument name: fixed-length regex, or a list of them}."""
+    if isinstance(json_types, str):
+        json_types = [json_types]
+    try:
+        return _compile(pyfunc, arg_types, json_types, shapes, disabled, fallback_fn, emit, dumps_type), \
+            list(json_types or [])
+    except Exception:
+        if not json_types or len(json_types) == 1:
+            raise
+    usable = []
+    for t in json_types:
+        try:
+            _compile(pyfunc, arg_types, [t], shapes, disabled, fallback_fn, emit)
+            usable.append(t)
+        except Exception:
+            pass
+    if not usable:
+        raise ValueError(f"none of the predicted types {json_types} compiles for {pyfunc.__name__}")
+    return _compile(pyfunc, arg_types, usable, shapes, disabled, fallback_fn, emit), usable
+
+
+def logical_type(sql):
+    """C++ duckdb::LogicalType expression for "VARCHAR", "BIGINT", "DOUBLE", "<T>[]"."""
+    if sql.endswith("[]"):
+        return f"duckdb::LogicalType::LIST({logical_type(sql[:-2])})"
+    return f"duckdb::LogicalType(duckdb::LogicalTypeId::{sql})"
+
+
+def struct_type(fields):
+    return ("duckdb::LogicalType::STRUCT(duckdb::child_list_t<duckdb::LogicalType>{"
+            + ", ".join(f'{{"{n}", {logical_type(t)}}}' for n, t in fields) + "})")
+
+
+def variant_source(ns, module, entry, sql_name, ret_logical=None):
+    """C++ for one variant inside `namespace ns`, and its registration call."""
+    backend = cppbackend.CPPBackend(entry, module, True)
+    params = backend.run()
+    wrapper = backend.generate_duckdb_wrapper(sql_name=sql_name, extension=True, ret_logical=ret_logical)
+    code = (f"namespace {ns} {{\n{params['global_constants']}\n{params['global_py_decl']}\n"
+            f"{params['method_definitions']}\n{wrapper}\n}} // namespace {ns}\n")
+    return code, f"{ns}::register_{entry}(loader);"
+
+
+PRELUDE = """// Generated by benchmarking/UDFBench/extension/build_extension.py -- do not edit.
+#define PY_ENABLED 1
+#define ARROW_ENABLED 0
+#define NUMPY_ENABLED 0
+#include <pybind11/pybind11.h>
+#include <pybind11/stl.h>
+namespace py = pybind11;
+#include "builtin.h"
+#include "duckdb.hpp"
+#include "hipy_duckdb_values.h"
+#include <optional>
+"""
+
+
+def footer():
+    """DuckDB's extension metadata (scripts/append_metadata.cmake, v1.5.5): an unsigned C++-ABI
+    extension for this platform and DuckDB version."""
+    f = b"\x00" + bytes([147, 4, 16]) + b"duckdb_signature" + bytes([128, 4])
+    for field in reversed([b"4", PLATFORM.encode(), DUCKDB_VERSION.encode(), b"v0.1", b"CPP", b"", b"", b""]):
+        f += field.ljust(32, b"\0")[:32]
+    return f + b"\0" * 256
+
+
+def build(sources, out_dir, jobs):
+    """Compiles every translation unit (in parallel) and links the extension."""
+    cpp = os.path.join(REPO, "cppbackend")
+    import pybind11
+    import pyarrow      # builtin_date.h uses Arrow's vendored (header-only) date library
+    inc = [f"-I{cpp}", f"-I{pybind11.get_include()}", f"-I{sysconfig.get_paths()['include']}",
+           f"-I{pyarrow.get_include()}"]
+    if DUCKDB_SRC:
+        # a DuckDB source tree (from 2.0 on there is no single-header amalgamation): its headers,
+        # first, so that "duckdb.hpp" is that version's and not the vendored v1.5.5 one
+        sys.path.insert(0, os.path.join(DUCKDB_SRC, "scripts"))
+        import package_build
+        inc = [f"-I{os.path.join(DUCKDB_SRC, 'src', 'include')}"] + \
+              [f"-I{os.path.join(DUCKDB_SRC, d)}" for d in package_build.third_party_includes()] + inc
+    flags = ["-std=c++20", "-O3", "-march=native", "-fPIC", "-fvisibility=hidden", "-DNDEBUG", "-w"]
+    objs, procs = [], []
+    units = sources + [os.path.join(cpp, "simdjson.cpp")]
+    for src in units:
+        obj = os.path.join(out_dir, os.path.basename(src) + ".o")
+        objs.append(obj)
+        if os.path.exists(obj) and os.path.getmtime(obj) > os.path.getmtime(src) \
+                and all(os.path.getmtime(obj) > os.path.getmtime(os.path.join(cpp, h))
+                        for h in ("builtin.h", "builtin_commons.h", "hipy_duckdb_values.h")):
+            continue
+        while len([p for p in procs if p[0].poll() is None]) >= jobs:
+            time.sleep(0.5)
+        print(f"  compiling {os.path.basename(src)}", flush=True)
+        # (the compiler's messages go to a file: a pipe nobody reads until the end fills up and
+        # stops a compiler with many errors -- the build then never finishes)
+        log = open(obj + ".log", "w")
+        procs.append((subprocess.Popen(["g++", *flags, *inc, "-c", src, "-o", obj],
+                                       stderr=log, text=True), src, log))
+    failed = False
+    for p, src, log in procs:
+        p.wait()
+        log.close()
+        if p.returncode != 0:
+            failed = True
+            err = open(log.name).read()
+            print(f"FAILED {src}:\n{err[-4000:]}", file=sys.stderr)
+    if failed:
+        raise SystemExit(1)
+    ext = os.path.join(out_dir, f"{EXTENSION}.duckdb_extension")
+    # builtin.h defines a few non-inline functions (it is written for one translation unit per
+    # binary); every unit here includes the same header, so the duplicates are identical and the
+    # linker may keep any one of them.
+    subprocess.run(["g++", "-shared", "-Wl,--allow-multiple-definition", "-o", ext, *objs, "-lpcre2-8"], check=True)
+    with open(ext, "ab") as f:
+        f.write(footer())
+    return ext
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--udfbench", required=True, help="UDFBench repository")
+    ap.add_argument("--out", default=os.path.join(REPO, "cppbackend", "build-ext"))
+    ap.add_argument("--predictions", default=os.path.join(HERE, "predictions.json"))
+    ap.add_argument("--udf", action="append", help="only these UDFs (SQL names); default: all")
+    ap.add_argument("--jobs", type=int, default=os.cpu_count() or 1)
+    ap.add_argument("--duckdb-src", help="a DuckDB source checkout (e.g. v2.0.0) to build against; "
+                                         "the extension then loads into that version")
+    ap.add_argument("--duckdb-version", help="its version tag, e.g. v2.0.0 (with --duckdb-src)")
+    args = ap.parse_args()
+    global DUCKDB_SRC, DUCKDB_VERSION
+    if args.duckdb_src:
+        DUCKDB_SRC = os.path.abspath(args.duckdb_src)
+        DUCKDB_VERSION = args.duckdb_version or DUCKDB_VERSION
+    os.makedirs(args.out, exist_ok=True)
+    predictions = json.load(open(args.predictions))
+
+    # (name, predicted types to use: "all" | "top1" | None, use the predicted shapes?, passes off)
+    variants = [("generic", None, False, {"structure", "regex"}), ("tailored", "all", True, set()),
+                ("no_type", None, True, set()), ("top1_type", "top1", True, set()),
+                ("no_shape", "all", False, set())]
+    variants += [(f"no_{p}", "all", True, {p}) for p in hipy_opt.PASSES]
+
+    sources, registrations, skipped, manifest, notes = [], [], {}, {}, {}
+    import row_udfs
+    # (sql name, function, [arg SQL types], return SQL type, struct fields, CPython function or None)
+    entries = [(n, f, a, r, None, None) for n, f, a, r in scalar_udfs(args.udfbench)]
+    entries += [(n, f, a, r, fields, getattr(row_udfs, f + "_py")) for n, f, a, r, fields in row_udfs.ROW_UDFS]
+    for sql_name, fn_name, arg_types, ret, struct_fields, fallback_fn in entries:
+        if args.udf and sql_name not in args.udf:
+            continue
+        pred = predictions.get(sql_name, {})
+        try:
+            pyfunc = load_udf(args.udfbench, fn_name) if fallback_fn is None else getattr(row_udfs, fn_name)
+        except Exception as e:
+            skipped[sql_name] = f"cannot load: {e}"
+            continue
+        ret_logical = None if fallback_fn is None else \
+            (struct_type(struct_fields) if struct_fields else logical_type(ret))
+        code, regs, built = [], [], []
+        predicted = pred.get("types") or ([pred["type"]] if pred.get("type") else [])
+        for vname, use_types, use_shape, disabled in variants:
+            json_types = predicted if use_types == "all" else predicted[:1] if use_types == "top1" else None
+            shapes = pred.get("shapes") if use_shape else None
+            try:
+                emit = lambda module, entry, ns=f"hipy_{sql_name}_{vname}", sn=f"{sql_name}_{vname}": \
+                    variant_source(ns, module, entry, sn, ret_logical)
+                dumps_type = pred.get("dumps") if use_types else None
+                (c, r), compiled_types = compile_variant(pyfunc, arg_types, json_types, shapes, disabled,
+                                                         fallback_fn, emit, dumps_type)
+                if json_types and compiled_types != list(json_types):
+                    notes.setdefault(sql_name, {})[vname] = f"types compiled: {compiled_types} of {list(json_types)}"
+            except Exception as e:
+                skipped[f"{sql_name}_{vname}"] = f"{type(e).__name__}: {str(e).splitlines()[0][:200] if str(e) else ''}"
+                if os.environ.get("HIPY_EXT_DEBUG"):
+                    traceback.print_exc()
+                continue
+            code.append(c)
+            regs.append(r)
+            built.append(vname)
+        if not code:
+            continue
+        src = os.path.join(args.out, f"udf_{sql_name}.cpp")
+        body = PRELUDE + "\n".join(code) + f"\nvoid hipy_register_{sql_name}(duckdb::ExtensionLoader &loader) {{\n    " \
+            + "\n    ".join(regs) + "\n}\n"
+        if not os.path.exists(src) or open(src).read() != body:
+            with open(src, "w") as f:
+                f.write(body)
+        sources.append(src)
+        registrations.append(sql_name)
+        manifest[sql_name] = {"function": fn_name if fallback_fn is None else fallback_fn.__name__,
+                              "module": None if fallback_fn is None else "row_udfs", "args": arg_types, "returns": ret,
+                              "types": predicted, "shapes": pred.get("shapes"), "variants": built,
+                              "notes": notes.get(sql_name, {})}
+        print(f"{sql_name}: {', '.join(built)}", flush=True)
+
+    entry_src = os.path.join(args.out, "extension_entry.cpp")
+    body = PRELUDE + "".join(f"void hipy_register_{n}(duckdb::ExtensionLoader &loader);\n" for n in registrations) + f"""
+// Rows the compiled code handed to CPython since the extension was loaded (all variants).
+static void hipy_fallbacks(duckdb::DataChunk &args, duckdb::ExpressionState &, duckdb::Vector &result) {{
+    result.SetVectorType(duckdb::VectorType::CONSTANT_VECTOR);
+    duckdb::ConstantVector::GetData<int64_t>(result)[0] = static_cast<int64_t>(builtin::hipy_fallback_count.load());
+}}
+
+// Rows a typed body handed to the next predicted type (compile_typed_multi), all variants.
+static void hipy_retries(duckdb::DataChunk &args, duckdb::ExpressionState &, duckdb::Vector &result) {{
+    result.SetVectorType(duckdb::VectorType::CONSTANT_VECTOR);
+    duckdb::ConstantVector::GetData<int64_t>(result)[0] = static_cast<int64_t>(builtin::hipy_retry_count.load());
+}}
+
+extern "C" {{
+DUCKDB_CPP_EXTENSION_ENTRY({EXTENSION}, loader) {{
+    {chr(10).join(f'    hipy_register_{n}(loader);' for n in registrations).strip()}
+    duckdb::ScalarFunction fb("hipy_fallbacks", {{}}, duckdb::LogicalType::BIGINT, hipy_fallbacks);
+    fb.SetStability(duckdb::FunctionStability::VOLATILE);
+    loader.RegisterFunction(fb);
+    duckdb::ScalarFunction rt("hipy_retries", {{}}, duckdb::LogicalType::BIGINT, hipy_retries);
+    rt.SetStability(duckdb::FunctionStability::VOLATILE);
+    loader.RegisterFunction(rt);
+}}
+}}
+"""
+    if not os.path.exists(entry_src) or open(entry_src).read() != body:
+        with open(entry_src, "w") as f:
+            f.write(body)
+    with open(os.path.join(args.out, "manifest.json"), "w") as f:
+        json.dump({"udfs": manifest, "skipped": skipped, "passes": list(hipy_opt.PASSES), "duckdb_version": DUCKDB_VERSION,
+                   "variants": [v[0] for v in variants]}, f, indent=2)
+    ext = build(sources + [entry_src], args.out, args.jobs)
+    print(f"\nbuilt {ext}")
+    if skipped:
+        print("not compiled (these stay CPython-only):")
+        for k, v in skipped.items():
+            print(f"  {k}: {v}")
+
+
+if __name__ == "__main__":
+    main()

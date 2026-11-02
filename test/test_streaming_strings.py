@@ -12,7 +12,7 @@ import hipy
 import hipy.interpreter
 import hipy.lib.json
 import hipy.lib.re
-from hipy.test_utils import not_constant
+from hipy.test_utils import not_constant, same_as_python_annotated
 
 
 def _same_as_python(fn):
@@ -52,7 +52,7 @@ def fn_split_loops():
 
 
 def test_split_loops():
-    _same_as_python(fn_split_loops)
+    same_as_python_annotated(fn_split_loops)       # (json.dumps compiles only annotated)
 
 
 @hipy.compiled_function
@@ -105,3 +105,46 @@ def fn_char_compare():
 
 def test_char_compare():
     _same_as_python(fn_char_compare)
+
+
+@hipy.compiled_function
+def fn_join_lists():
+    s = not_constant('pear apple fig  "quoted" ta\tb back\\slash')
+    words = s.split(" ")
+    # sep.join / json.dumps of a materialized list[str]: peepholes' scalar.string.join_list
+    print(" ".join(sorted(words)))
+    print(json.dumps(sorted(words)))
+    sep = not_constant("--")
+    print(sep.join(words))
+    empty = s.split(" ")[0:0]
+    print("[" + ",".join(empty) + "]")
+    print(json.dumps(empty))
+    one = s.split(" ")[0:1]
+    print(", ".join(one))
+    print(json.dumps([w.upper() for w in words]))
+
+
+def test_join_lists():
+    same_as_python_annotated(fn_join_lists)
+
+
+@hipy.compiled_function
+def fn_split_views():
+    # splits whose pieces are only read: lists of std::string_view (hipy/opt/list_views.py)
+    s = not_constant("pear apple  fig banana apple")
+    print(" ".join(sorted(s.split(" "))))
+    parts = s.split()
+    print(len(parts))
+    print(parts[1])
+    n = 0
+    for p in s.split(" "):
+        if p.startswith("a"):
+            n = n + len(p)
+    print(n)
+    t = s.split(" ")
+    t.append("zz")      # (appended to: stays a list of strings)
+    print(" ".join(t))
+
+
+def test_split_views():
+    _same_as_python(fn_split_views)

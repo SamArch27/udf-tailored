@@ -94,11 +94,30 @@ import hipy.opt.escape_analysis as escape_analysis
 import hipy.opt.view_analysis as view_analysis
 import hipy.opt.record_by_ref as record_by_ref
 import hipy.opt.stream_producers as stream_producers
+import hipy.opt.list_views as list_views
+import hipy.opt.suffix_tries as suffix_tries
 import hipy.opt.peepholes as peepholes
+import hipy.opt.structure_specialization as structure_specialization
 from hipy import ir
+
+# Optimizations that can be switched off, for ablations (the DuckDB extension registers one
+# variant of a UDF per switched-off pass, see benchmarking/UDFBench/extension). The names are the
+# figure's passes:
+#   "pipelining"   -- list_patterns.fuse, peepholes, stream_producers.apply (producer/consumer
+#                     fusion: no intermediate list, string or record between two operations)
+#   "unboxing"     -- escape_analysis.apply_unboxing (containers that never escape live on the stack)
+#   "copy_elision" -- view_analysis, stream_producers.apply_views, record_by_ref (views and
+#                     references instead of copies)
+#   "structure"    -- structure_specialization (perfect hash tables for read-only constants) and
+#                     suffix_tries (endswith against constant suffix lists as one reversed trie)
+#   "regex"        -- regex compilation: re.* ops get a matcher generated for their pattern
+#                     (hipy/regex_scanner.py) for ASCII subjects, PCRE2 for the rest
+PASSES = ("pipelining", "unboxing", "copy_elision", "structure", "regex")
+DISABLED = set()
 
 
 def run_default_optimizations(module: "ir.Module", entry_fn_name: str):
+    on = lambda name: name not in DISABLED
     canonicalization.canonicalize(module)
     # Right after canonicalize, before anything else touches container
     # ops: folds a set.create + all-constant set.insert chain (the shape
@@ -113,7 +132,8 @@ def run_default_optimizations(module: "ir.Module", entry_fn_name: str):
     # (non-constant insert args), so it can't steal anything
     # list_patterns.fuse below would otherwise fuse.
     constant_container_folding.fold(module)
-    list_patterns.fuse(module)
+    if on("pipelining"):
+        list_patterns.fuse(module)
     array_patterns.canonicalize_array_ops(module)
     array_patterns.fuse_array_ops(module)
     inline.run(module)
@@ -123,8 +143,9 @@ def run_default_optimizations(module: "ir.Module", entry_fn_name: str):
     # After inlining (a split inside an inlined helper meets the loop that walks it only now) and
     # before the analyses below, which see the rewritten loops: a for-loop over s.split(...)/
     # findall(...) walks the pieces as they are found, without building the list.
-    peepholes.apply(module)
-    stream_producers.apply(module)
+    if on("pipelining"):
+        peepholes.apply(module)
+        stream_producers.apply(module)
     eliminate_dead_code.run(module)     # (constants only the rewritten ops used)
     # Last, deliberately: a full fresh scan of the final module rather
     # than an incremental worklist pass, so unlike list_patterns.fuse it
@@ -135,7 +156,8 @@ def run_default_optimizations(module: "ir.Module", entry_fn_name: str):
     # escape their function; see escape_analysis.py for the soundness
     # condition and cppbackend/__init__.py + builtin_commons.h's
     # fast_stack_ptr for what that changes in the generated C++.
-    escape_analysis.apply_unboxing(module)
+    if on("unboxing"):
+        escape_analysis.apply_unboxing(module)
     # Also last, and specifically after unboxing: an independent type
     # annotation (StringType.view, see ir.py) marking scalar.string.substr
     # results provably safe as a non-owning std::string_view instead of an
@@ -143,10 +165,28 @@ def run_default_optimizations(module: "ir.Module", entry_fn_name: str):
     # view's source string so cppbackend's move-on-last-use optimization
     # can never move it out from under a still-live view. See
     # view_analysis.py's module docstring for the soundness condition.
-    view_analysis.apply_view_specialization(module)
-    # ... and a streaming loop's body takes its piece as a std::string_view when it only reads it.
-    stream_producers.apply_views(module)
+    if on("copy_elision"):
+        view_analysis.apply_view_specialization(module)
+    # ... and a streaming loop's body takes its piece as a std::string_view when it only reads it,
+    # and a split whose pieces are only read gives a list of views (list_views.py).
+    if on("copy_elision"):
+        stream_producers.apply_views(module)
+        list_views.apply(module, entry_fn_name)
     # Last of all: only retypes records (and the parameters receiving them) and pins values, so
     # it sees the final shape of every loop and try/except. See record_by_ref.py.
-    record_by_ref.apply(module)
+    if on("copy_elision"):
+        record_by_ref.apply(module)
+    # Last of all: read-only constant dicts/sets with string keys become perfect hash tables
+    # built here, at compile time (see structure_specialization.py). It changes the C++ type of
+    # the constant and of every record field that carries it, so nothing may run after it that
+    # matches on types structurally.
+    if on("structure"):
+        structure_specialization.apply(module)
+        suffix_tries.apply(module)      # (constant suffix lists: one reversed trie, see suffix_tries.py)
+    if on("regex"):
+        for fn in module.block.ops:
+            if isinstance(fn, ir.Function):
+                for op in escape_analysis._all_ops(fn.body):
+                    if isinstance(op, ir.CallBuiltin) and op.name.startswith("re.") and (op.attributes or {}).get("pattern"):
+                        op.attributes = dict(op.attributes, scan=True)
     return module

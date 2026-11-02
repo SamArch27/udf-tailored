@@ -43,7 +43,7 @@ def test_speculative_jaccard():
         (('[1,2,3]', '[3,4,5]'), CPYTHON),                   # ints, not strs: 0.2 from CPython
         (('[["a","b"],"c"]', '[["a","b"],"d"]'), CPYTHON),   # nested lists (tuple(x)): 1/3 from CPython
         (('["a","b","c"]', '[["a","b"],"c"]'), CPYTHON),     # only the second document differs: 0.25
-        (('not valid json', '["x"]'), CPYTHON),              # CPython raises, as the original does
+        (('not valid json', '["x"]'), COMPILED),             # certainly not JSON: raises, as CPython does
         (('[]', '[]'), COMPILED),                            # ZeroDivisionError, compiled too
     ])
 
@@ -63,7 +63,7 @@ def test_speculative_jsoncount():
         (('["a","b","c"]',), COMPILED),      # 3
         (('[1,2,3,4]',), COMPILED),          # 4: the elements are never read, so their type does not matter
         (('hello',), COMPILED),              # 1, without json.loads
-        (('[1,',), CPYTHON),                 # malformed: CPython raises
+        (('[1,',), COMPILED),                # malformed: raises, compiled too (certainly not JSON)
         (('',), COMPILED),                   # IndexError, compiled too
     ])
 
@@ -143,7 +143,7 @@ def test_speculative_jsonparse():
         (('[7,{"a":"b"}]', 'a'), CPYTHON),                  # the element read is not a dict
         (('{"a":"b"}', 'a'), CPYTHON),                      # a dict, not a list: b from CPython
         (('42', 'a'), CPYTHON),                             # None from CPython
-        (('not json', 'a'), CPYTHON),                       # CPython raises
+        (('not json', 'a'), COMPILED),                      # certainly not JSON: raises, as CPython does
     ])
 
 

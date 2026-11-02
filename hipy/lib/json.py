@@ -12,80 +12,34 @@ hipy.register(sys.modules[__name__])
 original = raw_module(_json)
 
 
-@hipy.compiled_function
-def loads(s):
-    """Specialized compiled json.loads.
+# json.loads / json.dumps compile only with a type annotation: a UDF compiled by
+# hipy.speculative.compile_typed (the predicted type of every json.loads result; json.dumps
+# calls in it are rewritten to dumps_list_str below) or compile_dumps_typed (the annotated
+# type of json.dumps's argument, for a UDF without json.loads). Plain HiPy has no JSON
+# support: without an annotation both are a compile-time error (NotImplementedError), and a
+# UDF using them stays in CPython.
+@hipy.raw
+def loads(s, _context):
+    raise NotImplementedError("json.loads compiles only with a predicted type (hipy.speculative.compile_typed)")
 
-    Unlike real json.loads (which can return str/int/float/bool/None/list/dict
-    depending on content), this specialization always returns list[str] --
-    that's the only shape HiPy can give a static C++ type to without a much
-    larger type-inference/variant-based effort. At runtime it parses `s` and
-    raises if the JSON is malformed, if the top-level value isn't an array,
-    or if any element of the array isn't a string.
-    """
-    return intrinsics.call_builtin("json.loads_list_str", intrinsics.create_type(list, str), [s])
 
-@hipy.compiled_function
-def loads_dict_str_str(s):
-    """Specialized json.loads for a flat JSON object with string values,
-    e.g. {"a": "b"}. Companion to loads() above (which is specialized to
-    list[str]) -- not part of real json's API, this is HiPy's hardcoded
-    dict[str,str] shape, for UDFs (like jsonparse) that need an object
-    rather than an array. Raises (sets an error) if the JSON is malformed,
-    the top-level value isn't an object, or any value isn't a string.
-    """
-    return intrinsics.call_builtin("json.loads_dict_str_str", intrinsics.create_type(dict, str, str), [s])
+@hipy.raw
+def dumps(obj, _context):
+    raise NotImplementedError("json.dumps compiles only with a type annotation "
+                              "(hipy.speculative.compile_typed / compile_dumps_typed)")
 
 
 @hipy.compiled_function
-def loads_list_dict_str_str(s):
-    """Specialized json.loads for a JSON array of flat string-valued
-    objects, e.g. [{"a": "b"}, {"c": "d"}] -- i.e. list[dict[str,str]].
-    Companion to loads_dict_str_str above, for UDFs (like jsonparse) that
-    need to handle the array-of-objects shape real json.loads can
-    produce. Raises (sets an error) if the JSON is malformed, the
-    top-level value isn't an array, any element isn't an object, or any
-    element's value isn't a string.
-    """
-    return intrinsics.call_builtin("json.loads_list_dict_str_str",
-                                   intrinsics.create_type(list, intrinsics.create_type(dict, str, str)), [s])
+def dumps_list_str(obj):
+    """json.dumps for an annotated list[str] argument (what compile_typed / compile_dumps_typed
+    rewrite json.dumps(x) to): a JSON array string with Python's default escaping. Any other
+    argument type is a compile-time error (NotImplementedError).
 
-
-@hipy.compiled_function
-def loads_list_list_str(s):
-    """Specialized json.loads for a JSON array of arrays of strings, e.g.
-    [["a","1"],["b","2"]] -- i.e. list[list[str]]. Companion to
-    loads_list_str above, for UDFs (like jaccard) that need to handle
-    array elements that are themselves arrays. Raises (sets an error) if
-    the JSON is malformed, the top-level value isn't an array, any
-    element isn't an array, or any inner element isn't a string.
-    """
-    return intrinsics.call_builtin("json.loads_list_list_str",
-                                   intrinsics.create_type(list, intrinsics.create_type(list, str)), [s])
-
-
-@hipy.compiled_function
-def dumps(obj):
-    """Specialized compiled json.dumps.
-
-    Only supports list[str] input (the counterpart to the list[str]-only
-    loads() above) -- serializes it to a JSON array string with standard
-    JSON string escaping. Any other input type is a compile-time error
-    (NotImplementedError), not a runtime one, since the input's type is
-    already statically known at compile time.
-
-    Written as a plain traced for loop (mirroring str.join's own
-    implementation in hipy/lib/builtins.py) rather than a single opaque
-    bulk builtin, specifically so that when `obj` is itself the result of
-    a list comprehension/genexp feeding straight into this call, HiPy's
-    generic producer/consumer loop fusion (hipy/opt/list_patterns.py)
-    can fuse the two loops and skip materializing the intermediate list
-    entirely -- the same way it already does for str.join and
-    collections.Counter, which are traced loops for the same reason. The
-    only genuinely new C++ is the one-element `json.dumps_str_escape`
-    leaf builtin below (JSON-quote/escape a single string), not a whole
-    new streaming-append op.
-    """
+    Written as a plain traced for loop (mirroring str.join's own implementation in
+    hipy/lib/builtins.py) rather than a single opaque bulk builtin, so that when `obj` is the
+    result of a list comprehension feeding straight into this call, hipy/opt/list_patterns.py
+    can fuse the two loops and skip the intermediate list (and, for a materialized list,
+    hipy/opt/peepholes.py turns the loop into one sized json_join_list)."""
     if intrinsics.isoftype(obj, intrinsics.create_type(list, str)):
         result = "["
         first = True

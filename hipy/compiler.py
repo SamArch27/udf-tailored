@@ -760,6 +760,39 @@ def createTarget(target):
             raise NotImplementedError()
 
 
+def _mark_assigned_then_tested(func):
+    """`x = f(...)` directly followed by `if x:`, where x is read nowhere else in the function
+    but inside that if's body: what f returned is looked at only for its truth value, and inside
+    the body it is true -- so not None. The call is treated like `if f(...):` (`_hipy_truthy`,
+    see Context._settle_none): a None it returns needs no CPython fallback. (stem's
+    `attempt = step_2_helper(...)` / `if attempt: return attempt`.)"""
+    for node in ast.walk(func):
+        for field in ("body", "orelse", "finalbody"):
+            stmts = getattr(node, field, None)
+            if not isinstance(stmts, list):
+                continue
+            for first, second in zip(stmts, stmts[1:]):
+                match first, second:
+                    case (ast.Assign(targets=[ast.Name(id=x)], value=ast.Call() as call),
+                          ast.If(test=ast.Name(id=y)) as if_stmt) if x == y:
+                        skip = set(if_stmt.body) | {if_stmt.test}
+                        others = sum(1 for sub in _walk_skipping(func, skip)
+                                     if isinstance(sub, ast.Name) and sub.id == x and isinstance(sub.ctx, ast.Load))
+                        if others == 0:
+                            call._hipy_truthy = True
+
+
+def _walk_skipping(node, skip):
+    """ast.walk, not entering the nodes in `skip`."""
+    todo = [node]
+    while todo:
+        n = todo.pop()
+        if n in skip:
+            continue
+        yield n
+        todo.extend(ast.iter_child_nodes(n))
+
+
 class _MarkTestedValues(ast.NodeVisitor):
     """Marks the expressions of which only the truth value is used: the condition of an
     if / while / conditional expression / comprehension filter / assert, the operand of `not`,
@@ -804,6 +837,11 @@ class _MarkTestedValues(ast.NodeVisitor):
         self.generic_visit(node)
 
 
+# Generated code (hipy.speculative.compile_typed_multi) names a variable it assigns a call's
+# result to and only ever returns with this prefix: the call counts as `return f(...)`.
+RETURNED_PREFIX = "__hipy_returned"
+
+
 def _mark_tail_call(value):
     # The call in `return f(...)`: its result leaves the function untouched. Context.perform_call
     # needs to know (see Context._settle_none); rewrite_loop_return marks the same call when it
@@ -818,6 +856,10 @@ def stage_stmt(stmt, context: StageContext):
         case ast.Expr(value=expr, lineno=lineno, col_offset=col_offset):
             context.block.append(ast.Expr(value=stage_expr(expr, context), lineno=lineno, col_offset=col_offset))
         case ast.Assign(targets=[target], value=value, lineno=lineno, col_offset=col_offset):
+            if isinstance(target, ast.Name) and target.id.startswith(RETURNED_PREFIX):
+                # a variable generated code only ever returns (hipy.speculative's dispatchers):
+                # the call's result leaves the function as is, as in `return f(...)`
+                _mark_tail_call(value)
             createTarget(target).assign(stage_expr(value, context), context)
         case ast.AnnAssign(target=target, value=value, lineno=lineno, col_offset=col_offset):
             createTarget(target).assign(stage_expr(value, context), context)
@@ -1654,9 +1696,15 @@ def stage_function(func, globals, nested=False, outer_context=None):
         case ast.FunctionDef(name=name, args=args, body=body, decorator_list=decorators, returns=returns, lineno=lineno,
                              col_offset=col_offset):
             _MarkTestedValues().visit(func)
+            _mark_assigned_then_tested(func)
             body = rewrite_func(body)
             res_body = []
-            current_functions = (outer_context.current_functions | {name}) if outer_context is not None else {name}
+            # a name this function defines itself (a nested def, a parameter) shadows an outer
+            # function of the same name: a call to it is not a recursive call of that one
+            # (stem's porter2 defines its own `stem`)
+            shadowed = {n.name for n in ast.walk(func) if isinstance(n, ast.FunctionDef) and n is not func} \
+                | {a.arg for a in args.args}
+            current_functions = ((outer_context.current_functions - shadowed) | {name}) if outer_context is not None else {name}
             context = StageContext(res_body, globals, nested, current_functions)
             if outer_context and nested:
                 context.available_variables = copy.deepcopy(outer_context.available_variables)

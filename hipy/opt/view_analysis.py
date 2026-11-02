@@ -165,6 +165,8 @@ _VIEW_SAFE_ARG = {
     "scalar.string.endswith": {0},
     "scalar.string.contains": {0},
     "scalar.string.at": {0},
+    "shape.matches": {0},           # hipy/lib/shaped.py: the guard and int() of a digit run only read
+    "shape.digits_to_int": {0},
     "scalar.string.find": {0},
     "scalar.string.rfind": {0},
     "scalar.string.replace": {0},
@@ -177,6 +179,10 @@ _VIEW_SAFE_ARG = {
     "scalar.string.compare.lte": {0, 1},
     "scalar.string.compare.gte": {0, 1},
     "scalar.string.concatenate": {0, 1},
+    # (peepholes' fused a + b + c + ...: reads every part, like concatenate)
+    "scalar.string.concat_n": set(range(64)),
+    # (peepholes' fused join loop: prefix and separator only read)
+    "scalar.string.join_list": {0, 1},
     # re.* builtins (PCRE2-backed, cppbackend/builtin.h's
     # builtin::string::re_*): the subject string (op.args[0] in every
     # one of these -- see generate_re_builtin) is only ever read via
@@ -187,6 +193,7 @@ _VIEW_SAFE_ARG = {
     # std::string_view accordingly.
     "re.test": {0},
     "re.match_group1_start": {0},
+    "re.match_group1": {0},
     "re.sub_group1": {0},
     "re.findall_group1": {0},
     # dict/set membership and lookup: unlike dict.set (which needs a

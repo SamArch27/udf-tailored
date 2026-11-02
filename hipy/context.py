@@ -144,7 +144,9 @@ class Context:
 
     def handle_action(self, action):
         if action is None:
-            action = self.dyn_actions[-1].id()
+            # (outside every action -- e.g. a tuple abstracted for the function's return -- the
+            # current location stands)
+            action = self.dyn_actions[-1].id() if self.dyn_actions else self.location[-1]
         self.location[-1] = action
 
 

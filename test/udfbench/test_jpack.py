@@ -1,13 +1,18 @@
-import hipy
-import hipy.compiler
-import hipy.interpreter
-from hipy.test_utils import not_constant
-import hipy.lib.json
+# json.loads / json.dumps compile only with a type annotation (hipy/lib/json.py): the UDF is
+# compiled with hipy.speculative.compile_typed (the predicted json.loads type; its json.dumps
+# calls follow) and every case is checked against CPython -- or, where the document does not have
+# that type, the CPython fallback must be requested (hipy.test_utils.check_typed).
 import json
-# NOTE: except is unreachable for str-typed input: split()/json.dumps on a list[str] can't fail here.
-@hipy.compiled_function
-def jpack(input:str):
 
+import hipy
+import hipy.lib.json  # noqa: F401
+from hipy.test_utils import check_typed
+
+CPYTHON = True      # this case is handed to CPython (the fallback is requested)
+COMPILED = False    # the compiled code answers this case, exactly as CPython would
+
+
+def jpack(input: str):
     if input:
         try:
             string_split = input.split()
@@ -18,14 +23,19 @@ def jpack(input:str):
         return None
 
 
-@hipy.compiled_function
-def fn_with_except():
-    print(jpack('a  b   c'))
-    print(jpack(not_constant('a  b   c')))
-
-
 def test_jpack_with_except():
-    hipy.interpreter.check_prints(fn_with_except, """
-["a", "b", "c"]
-["a", "b", "c"]
-""", debug=False)
+    # no json.loads: json.dumps's argument type is the annotation (compile_dumps_typed)
+    check_typed(jpack, {"dumps": "list[str]"}, [
+        (('a  b   c',), COMPILED),
+        (('',), COMPILED),
+        (('é "q" \\ x',), COMPILED),
+    ])
+
+
+def test_untyped_json_does_not_compile():
+    import pytest
+    import hipy.compiler
+    from hipy.function import HLCFunction
+    with pytest.raises(NotImplementedError):
+        hipy.compiler.compile(HLCFunction(jpack), [hipy.lib.builtins.str.__hipy_create_type__()],
+                              fallback=False, debug=False)

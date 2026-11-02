@@ -37,7 +37,30 @@ PRODUCERS = {
     # heapq.nlargest(n, counts, key=counts.get) walked by a loop (frequentterms' join): the keys
     # in rank order, straight out of the dict
     "dict.top_n_keys_by_value": "dict.top_n_keys_by_value.iter",
+    # itertools.combinations(pool, r) walked by a loop: each combination generated into one
+    # reused buffer, handed to the loop body -- only when the body only reads it (_reads_only)
+    "itertools.combinations": "itertools.combinations.iter",
 }
+# loop element -> the producer whose loop may hand out one reused buffer, only if read-only
+_REUSED_ELEMENT = {"itertools.combinations"}
+# (scalar.string.join_list: peepholes' fused sep.join(lst) / json.dumps(lst), which only reads lst)
+_READ_ONLY_USES = {"list.iter": 3, "list.length": 0, "list.at": 0, "scalar.string.join_list": 2}
+
+
+def _reads_only(loop, uses):
+    """The loop function's element parameter is only read: iterated, measured, indexed (so a
+    buffer reused for the next element is never seen again)."""
+    ref = loop.args[0].producer
+    if not isinstance(ref, ir.FunctionRef) or len(ref.func.args) < 3:
+        return False
+    elem = ref.func.args[2]
+    for use in uses.get(elem, []):
+        if not (isinstance(use, ir.CallBuiltin) and use.name in _READ_ONLY_USES):
+            return False
+        pos = [i for i, a in enumerate(use.args) if a is elem]
+        if pos != [_READ_ONLY_USES[use.name]]:
+            return False
+    return True
 # loop builtins taking (fn, ro, iv, <producer args...>); the loop function's element (args[2]) is
 # a std::string_view into the producer's string while that function runs
 STREAM_ITERS = frozenset(PRODUCERS.values())
@@ -83,6 +106,8 @@ def apply(module: ir.Module):
                 if not (isinstance(producer, ir.CallBuiltin) and producer.name in PRODUCERS
                         and producer.result is src and uses.get(src, []) == [loop]
                         and producer in block.ops):
+                    continue
+                if producer.name in _REUSED_ELEMENT and not _reads_only(loop, uses):
                     continue
                 i, j = block.ops.index(producer), block.ops.index(loop)
                 if i > j or not all(is_pure(op) for op in block.ops[i + 1:j]):

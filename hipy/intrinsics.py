@@ -338,6 +338,20 @@ def take_fallback():
 
 
 @hipy.compiled_function
+def take_fallback_retry():
+    """take_fallback for hipy.speculative.compile_typed_multi's dispatcher: the row is not
+    handed to CPython but to the next typed body (counted as a retry, not a fallback)."""
+    return call_builtin("fallback.take_retry", bool, [])
+
+
+@hipy.compiled_function
+def request_fallback():
+    """Hand this row to CPython (the flag protocol's fallback): for a result compiled code
+    cannot represent, e.g. a list holding None."""
+    call_builtin("fallback.request", None, [])
+
+
+@hipy.compiled_function
 def take_null():
     """True iff a None was substituted by a default value (the null flag, which the DuckDB wrapper
     turns into SQL NULL) since the last call (clears it). For tests."""
