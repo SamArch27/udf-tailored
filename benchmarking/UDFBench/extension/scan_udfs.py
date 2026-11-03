@@ -27,6 +27,7 @@ import argparse
 import csv
 import json
 import os
+import re
 import statistics
 import sys
 import time
@@ -51,7 +52,8 @@ INPUTS = {
     "jsort": f"select jsortvalues{T}(removeshortterms{T}(lowerize{T}(authorlist))) as a0 from artifact_authorlists",
     "combinations": f"select clean{T}(authorlist) as a0, 2::BIGINT as a1 from artifact_authorlists "
                     f"where jsoncount{T}(authorlist) <= 50",
-    "cleandate": "select date as a0 from artifacts",
+    "cleandate": "select date as a0 from artifacts",                  # (YYYY-MM-DD: q14, q16, q20)
+    "cleandate_q12": "select date as a0 from views_stats",            # (YYYY/MM: q12's 89.9M rows, cleandate's second shape)
     "extractday": "select date as a0 from artifacts",
     "extractmonth": "select date as a0 from artifacts",
     "extractyear": "select date as a0 from artifacts",
@@ -78,6 +80,17 @@ INPUTS = {
     "jaccard_udf": f"select jpack{T}({TERMS}) as a0, lead(jpack{T}({TERMS})) over () as a1 from artifact_abstracts",
     "log_10": "select fundedamount::DOUBLE as a0 from projects",
 }
+# (an input named <udf>_q<N>: <udf> on the arguments query N gives it, where they differ from the
+# other queries' -- the scan reports it under that name)
+
+
+def udf_of(name, manifest=None):
+    """(an input that is a UDF of its own -- the extension's jsonparse_q14 -- keeps its name)"""
+    if manifest is not None and name in manifest["udfs"]:
+        return name
+    return re.sub(r"_q\d+$", "", name)
+
+
 # fewer rows for the UDFs CPython takes ~1 ms per row on
 ROWS = {"keywords": 50000, "filterstopwords": 50000, "stem": 20000, "strsplitv": 50000,
         "frequentterms": 50000, "jpack": 50000, "jaccard_udf": 50000}
@@ -119,7 +132,7 @@ def measure(args, manifest, harness, u, variant):
     con.execute(f"CREATE TABLE t AS SELECT * FROM read_parquet('{path}')")
     rows = con.execute("select count(*) from t").fetchone()[0]
     cols = [c[0] for c in con.execute("describe t").fetchall()]
-    fn = u if variant == "cpython" else f"{u}_{variant}"
+    fn = udf_of(u, manifest) if variant == "cpython" else f"{udf_of(u, manifest)}_{variant}"
     q = f"SELECT sum(hash({fn}({', '.join(cols)}))) FROM t"
     times, check = [], None
     fb0, rt0 = con.execute("select hipy_fallbacks(), hipy_retries()").fetchone()
@@ -151,7 +164,7 @@ def main():
     manifest = json.load(open(os.path.join(os.path.dirname(args.extension), "manifest.json")))
     rq.install_fallbacks(args.udfbench, manifest)
     harness = rq.udfbench_harness(args.udfbench)
-    udfs = args.udfs.split(",") if args.udfs else [u for u in INPUTS if u in manifest["udfs"]]
+    udfs = args.udfs.split(",") if args.udfs else [u for u in INPUTS if udf_of(u, manifest) in manifest["udfs"]]
     build_inputs(args, manifest, harness, udfs)
     variants = args.variants.split(",") if args.variants else ["cpython"] + manifest["variants"]
     with open(args.out, "w", newline="") as f:
@@ -160,7 +173,7 @@ def main():
         for u in udfs:
             ref = None
             for v in variants:
-                if v != "cpython" and v not in manifest["udfs"][u]["variants"]:
+                if v != "cpython" and v not in manifest["udfs"][udf_of(u, manifest)]["variants"]:
                     continue
                 try:
                     rows, secs, check, fb, rt = measure(args, manifest, harness, u, v)

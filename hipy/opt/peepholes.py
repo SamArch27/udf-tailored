@@ -34,6 +34,12 @@
 #          json.dumps, each element escaped onto it), instead of a loop whose body takes and
 #          returns the growing string as a record field on every element.
 #
+#   s[0].lower() + s[a:b]                    (the key only looked up: set/dict membership, dict.get)
+#       -> scalar.string.lower_first_concat(s, a, b), a std::string_view: s's own bytes when its
+#          first character is ASCII and not a capital and a is 1 (filterstopwords' key -- nearly
+#          every word), else built in a buffer local to the call site. No copy of the word, no
+#          one-character string, no concatenation.
+#
 #   a + b + c + ...                          (each partial sum used nowhere else)
 #       -> scalar.string.concat_n(a, b, c, ...): the result sized once and filled, instead of
 #          one new string per `+` (cleandate's `y + "/" + m + "/" + d`).
@@ -232,9 +238,76 @@ def apply(module: ir.Module):
                                       "cp": bool((p.attributes or {}).get("cp"))})
                             block.ops.remove(p)
                             break
+    _fuse_lower_first(module, uses)
     _fuse_join_loops(module, uses)
     _fuse_concat_chains(module, uses)
     return module
+
+
+# key uses lower_first_concat's view may have: lookups that only read the key (see view_analysis)
+_KEY_ONLY_READ = {"set.contains": 1, "dict.contains": 1, "dict.get": 1}
+# what may sit between s[0] and the concatenation (s[a:b]'s bounds): nothing that fails or acts
+_BOUNDS_OPS = {"scalar.string.char_length", "scalar.string.lower", "scalar.string.substr",
+               "scalar.int.compare.gt", "scalar.int.compare.lt", "scalar.int.compare.gte",
+               "scalar.int.compare.lte", "scalar.int.compare.eq", "scalar.int.compare.neq"}
+
+
+def _quiet(op):
+    if isinstance(op, ir.Constant):
+        return True
+    if isinstance(op, ir.CallBuiltin):
+        return op.name in _BOUNDS_OPS
+    if isinstance(op, ir.IfElse):
+        return all(isinstance(o, (ir.Yield, ir.Constant)) for b in op.get_nested_blocks() for o in b.ops)
+    return False
+
+
+def _fuse_lower_first(module, uses):
+    """s[0].lower() + s[a:b] -> scalar.string.lower_first_concat(s, a, b) (see above). s[0] raises
+    IndexError for an empty s; so does lower_first_concat, and everything between them (the slice's
+    bounds) can neither fail nor act, so the error is the same."""
+    for fn in module.block.ops:
+        if not isinstance(fn, ir.Function):
+            continue
+        for block in _blocks(fn.body):
+            for op in list(block.ops):
+                if not (isinstance(op, ir.CallBuiltin) and op.name == "scalar.string.concatenate"
+                        and len(op.args) == 2 and not op.attributes):
+                    continue
+                lo_v, sub_v = op.args
+                low, sub = lo_v.producer, sub_v.producer
+                if not (isinstance(low, ir.CallBuiltin) and low.name == "scalar.string.lower" and len(low.args) == 1
+                        and isinstance(sub, ir.CallBuiltin) and sub.name == "scalar.string.substr"
+                        and (sub.attributes or {}).get("cp") and len(sub.args) == 3):
+                    continue
+                at = low.args[0].producer
+                if not (isinstance(at, ir.CallBuiltin) and at.name == "scalar.string.at" and len(at.args) == 2
+                        and (at.attributes or {}).get("cp") and _const(at.args[1]) == 0):
+                    continue
+                s_v = at.args[0]
+                if sub.args[0] is not s_v:
+                    continue
+                if not (uses.get(at.result, []) == [low] and uses.get(low.result, []) == [op]
+                        and uses.get(sub.result, []) == [op]):
+                    continue
+                key_uses = uses.get(op.result, [])
+                if not key_uses or not all(isinstance(u, ir.CallBuiltin) and u.name in _KEY_ONLY_READ
+                                           and [i for i, a in enumerate(u.args) if a is op.result] == [_KEY_ONLY_READ[u.name]]
+                                           for u in key_uses):
+                    continue
+                if not all(x in block.ops for x in (at, low, sub)):
+                    continue
+                i, j = block.ops.index(at), block.ops.index(op)
+                if not all(_quiet(o) for o in block.ops[i + 1:j]):
+                    continue
+                _replace(block, op, "scalar.string.lower_first_concat", [s_v, sub.args[1], sub.args[2]])
+                op.result.type = ir.StringType(view=True)
+                op.ret_type = op.result.type
+                s_v.pinned_by_view = True
+                for dead in (sub, low, at):
+                    block.ops.remove(dead)
+                for v in (s_v, sub.args[1], sub.args[2]):
+                    uses.setdefault(v, []).append(op)
 
 
 def _join_loop(op, uses):

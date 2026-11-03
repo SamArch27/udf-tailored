@@ -1,5 +1,5 @@
 {
-  "_comment": "Hand-written stand-in for the LLM step, per UDFBench UDF (its SQL name): under \"types\", the three most likely types of its json.loads results, most likely first (hipy/json_shapes.py grammar; each becomes its own typed body, tried in order), and under \"shapes\", per string argument name, its predicted shape (a fixed-length regex, hipy/lib/shaped.py, or a list of them tried in order). The LLM will later write this same file from each UDF's source. \"dumps\" (for a UDF without json.loads) is the type of json.dumps's argument: json.loads and json.dumps compile only with these annotations.",
+  "_comment": "Hand-written stand-in for the LLM step, per UDFBench UDF (its SQL name): under \"types\", the three most likely types of its json.loads results, most likely first (hipy/json_shapes.py grammar; each becomes its own typed body, tried in order), and under \"shapes\", per string argument name, its predicted shape (a fixed-length regex, hipy/lib/shaped.py, or a list of them tried in order). The LLM will later write this same file from each UDF's source. \"dumps\" (for a UDF without json.loads) is the type of json.dumps's argument: json.loads and json.dumps compile only with these annotations. \"hot_keys\": the keys a UDF's constant set/dict lookups will mostly ask for, each with its predicted share of all lookups (filterstopwords: English function words; converttoeuro: the common currencies), predicted from the source, not the data: the compiler's cost model (structure_specialization.choose_hot) decides from the shares which of them go in a small table probed first, if any.",
   "clean": {
     "types": [
       "list[str]",
@@ -100,5 +100,71 @@
   },
   "jpack": {
     "dumps": "list[str]"
+  },
+  "filterstopwords": {
+    "hot_keys": {
+      "the": 0.06,
+      "of": 0.04,
+      "and": 0.033,
+      "in": 0.025,
+      "a": 0.018,
+      "to": 0.018,
+      "for": 0.01,
+      "is": 0.01,
+      "with": 0.009,
+      "that": 0.008,
+      "on": 0.006,
+      "by": 0.006,
+      "this": 0.006,
+      "as": 0.006,
+      "are": 0.006,
+      "we": 0.004,
+      "was": 0.004,
+      "from": 0.004,
+      "be": 0.004,
+      "which": 0.003,
+      "were": 0.003,
+      "an": 0.003,
+      "at": 0.003,
+      "these": 0.003,
+      "or": 0.003,
+      "it": 0.002,
+      "has": 0.002,
+      "have": 0.002,
+      "not": 0.002,
+      "between": 0.002,
+      "their": 0.002,
+      "its": 0.002,
+      "also": 0.002,
+      "been": 0.0015,
+      "than": 0.0015,
+      "but": 0.0015,
+      "our": 0.0015,
+      "more": 0.0015,
+      "both": 0.001,
+      "all": 0.001,
+      "after": 0.001,
+      "into": 0.001,
+      "such": 0.001,
+      "other": 0.001,
+      "during": 0.0008,
+      "through": 0.0008,
+      "there": 0.0007,
+      "only": 0.0006,
+      "while": 0.0006,
+      "under": 0.0005,
+      "about": 0.0005,
+      "how": 0.0005,
+      "here": 0.0004,
+      "each": 0.0004
+    }
+  },
+  "converttoeuro": {
+    "hot_keys": {
+      "EUR": 0.45,
+      "USD": 0.35,
+      "GBP": 0.08,
+      "$": 0.04
+    }
   }
 }

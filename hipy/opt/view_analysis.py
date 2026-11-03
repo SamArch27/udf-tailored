@@ -223,6 +223,10 @@ _VIEW_SAFE_ARG = {
     # peephole ops of peepholes.py: the accumulator of concatenate_json_escaped is copied
     # into the result (std::string(view)), the escaped one only read
     "scalar.string.char_length": {0},
+    # (peepholes' s[0].lower() + s[a:b]: s only read; its result views s or a local buffer)
+    "scalar.string.lower_first_concat": {0},
+    # (stream_producers.batch_filter_joins: the text, the separators and the prefix only read)
+    "scalar.string.split.filter_join_lookup": {0, 1, 3, 4},
     "json.dumps_str_escape": {0},
     "scalar.string.concatenate_json_escaped": {0, 1},
     "scalar.string.at_eq": {0},

@@ -751,6 +751,37 @@ namespace builtin {
         return out;
     }
 
+    // Every element quoted and escaped as json.dumps writes it, once (hipy/opt/stream_producers.py's
+    // hoist_json_escapes: combinations' pairs joined from these instead of escaping each name per pair).
+    // The escaped strings live in a recycling_strings (a function-local list): their buffers come
+    // from hipy_string_pool and go back to it when the list dies, so a warm thread allocates none.
+    struct recycling_strings : std::vector<std::string> {
+        ~recycling_strings() {
+            auto& pool = hipy_string_pool;
+            for (auto& s : *this)
+                if (s.capacity() > 15 && pool.size() < 1024) pool.push_back(std::move(s));
+        }
+    };
+    template <class Vec>
+    inline void json_escape_each_into(std::vector<std::string>& out, const Vec& v) {
+        auto& pool = hipy_string_pool;
+        out.reserve(v.size());
+        for (const auto& e : v) {
+            const std::string_view s(e);
+            std::string q;
+            if (!pool.empty()) { q = std::move(pool.back()); pool.pop_back(); q.clear(); }
+            q.reserve(s.size() + 2);
+            json_escape_string_into(q, s);
+            out.push_back(std::move(q));
+        }
+    }
+    template <class Vec>
+    inline builtin::ref_ptr<std::vector<std::string>> json_escape_each(const Vec& v) {
+        auto out = builtin::make_ref<std::vector<std::string>>();
+        json_escape_each_into(*out, v);
+        return out;
+    }
+
     // Specialized json.dumps: takes list[str] and serializes it to a JSON
     // array string, with standard JSON string escaping (quotes, backslashes,
     // control characters, etc.) handled by json_escape_string_into for each
@@ -852,7 +883,31 @@ namespace builtin {
         // len(s): the number of characters (code points), exact for any well-formed UTF-8.
         inline int64_t char_length(std::string_view s) {
             int64_t n = 0;
-            for (unsigned char c : s) n += (c & 0xC0) != 0x80;
+            size_t i = 0;
+#if defined(__AVX512BW__) && defined(__AVX512VL__)
+            // a character starts at every byte that is not a continuation byte (0x80..0xBF, as
+            // signed bytes -128..-65). Up to 32 bytes (most UDF arguments: a date, a word, a
+            // code) by one masked 128/256-bit load: zmm registers in a short per-row call can lower
+            // the core's clock for the code around it (cleandate: ~10% slower with them)
+            if (s.size() <= 16) {
+                const __mmask16 m = static_cast<__mmask16>(_bzhi_u32(0xFFFFu, static_cast<unsigned>(s.size())));
+                return __builtin_popcount(_mm_mask_cmpgt_epi8_mask(m, _mm_maskz_loadu_epi8(m, s.data()), _mm_set1_epi8(-65)));
+            }
+            if (s.size() <= 32) {
+                const __mmask32 m = _bzhi_u32(~0u, static_cast<unsigned>(s.size()));
+                return __builtin_popcount(_mm256_mask_cmpgt_epi8_mask(m, _mm256_maskz_loadu_epi8(m, s.data()), _mm256_set1_epi8(-65)));
+            }
+            // longer: 64 bytes at a time, the tail by one masked load
+            const __m512i cont_max = _mm512_set1_epi8(-65);
+            for (; i + 64 <= s.size(); i += 64)
+                n += __builtin_popcountll(_mm512_cmpgt_epi8_mask(_mm512_loadu_si512(s.data() + i), cont_max));
+            if (i < s.size()) {
+                const __mmask64 m = _bzhi_u64(~0ULL, static_cast<unsigned>(s.size() - i));
+                n += __builtin_popcountll(_mm512_mask_cmpgt_epi8_mask(m, _mm512_maskz_loadu_epi8(m, s.data() + i), cont_max));
+            }
+            return n;
+#endif
+            for (; i < s.size(); ++i) n += (static_cast<unsigned char>(s[i]) & 0xC0) != 0x80;
             return n;
         }
 
@@ -1037,6 +1092,18 @@ namespace builtin {
 
         // start <= end, both within [0, number of characters] (the caller normalizes them).
         inline std::string_view substr_cp_view(std::string_view s, int64_t start, int64_t end) {
+#if defined(__AVX512BW__) && defined(__AVX512VL__)
+            // a short all-ASCII string (one masked load tells): character offsets are byte offsets.
+            // (a 256-bit load: no zmm register in a short per-row call, see char_length)
+            if (s.size() <= 32) {
+                const __mmask32 m = _bzhi_u32(~0u, static_cast<unsigned>(s.size()));
+                if (_mm256_movepi8_mask(_mm256_maskz_loadu_epi8(m, s.data())) == 0) {
+                    const size_t b0 = std::min(static_cast<size_t>(start), s.size());
+                    const size_t b1 = std::min(static_cast<size_t>(end), s.size());
+                    return s.substr(b0, b1 > b0 ? b1 - b0 : 0);
+                }
+            }
+#endif
             const size_t b0 = std::min(char_offset(s, start), s.size());
             const size_t b1 = std::min(char_offset(s, end), s.size());
             return s.substr(b0, b1 > b0 ? b1 - b0 : 0);
@@ -1451,9 +1518,30 @@ namespace builtin {
         }
 
         inline std::string lower(std::string_view s) {
+            if (s.size() == 1 && static_cast<unsigned char>(s[0]) < 0x80) {   // (s[0].lower())
+                const unsigned char c = static_cast<unsigned char>(s[0]);
+                return std::string(1, static_cast<char>(c - 'A' < 26u ? c | 0x20 : c));
+            }
             std::string out;
             case_map_into(out, s, unicode_case::lower_cp, unicode_case::lower_at, unicode_case::lower_pool, true);
             return out;
+        }
+
+        // s[0].lower() + s[a:b] (hipy/opt/peepholes.py's _fuse_lower_first), only read: when s
+        // starts with an ASCII character that is not a capital and a is 1, that is s's own bytes up
+        // to character b -- no copy; otherwise built into `buf` (the call site's). An empty s
+        // raises IndexError, as s[0] does.
+        inline std::string_view lower_first_concat(std::string_view s, int64_t a, int64_t b, std::string& buf) {
+            if (!s.empty()) {
+                const unsigned char c = static_cast<unsigned char>(s[0]);
+                if (c < 0x80 && static_cast<unsigned char>(c - 'A') >= 26 && a == 1) {
+                    const std::string_view rest = substr_cp_view(s, a, b);     // (starts at byte 1)
+                    return s.substr(0, 1 + rest.size());
+                }
+            }
+            buf = lower(at_cp(s, 0));
+            buf.append(substr_cp_view(s, a, b));
+            return buf;
         }
 
         inline std::string upper(std::string_view s) {
@@ -1511,6 +1599,30 @@ namespace builtin {
             return result;
         }
 
+        // n <= 15 bytes from s to p without a call: two overlapping word moves (the bytes in
+        // between are covered by both), reading and writing only [s, s + n) and [p, p + n)
+        __attribute__((always_inline)) inline void small_copy(char* p, const char* s, size_t n) {
+#if defined(__AVX512BW__) && defined(__AVX512VL__)
+            // one masked load and store: no branch on n (word lengths vary from call to call, so
+            // a branch on them is mispredicted), and masked-off bytes are neither read nor written
+            const __mmask16 m = static_cast<__mmask16>(_bzhi_u32(0xFFFFu, static_cast<unsigned>(n)));
+            _mm_mask_storeu_epi8(p, m, _mm_maskz_loadu_epi8(m, s));
+            return;
+#endif
+            if (n >= 8) {
+                uint64_t a, b;
+                std::memcpy(&a, s, 8); std::memcpy(&b, s + n - 8, 8);
+                std::memcpy(p, &a, 8); std::memcpy(p + n - 8, &b, 8);
+            } else if (n >= 4) {
+                uint32_t a, b;
+                std::memcpy(&a, s, 4); std::memcpy(&b, s + n - 4, 4);
+                std::memcpy(p, &a, 4); std::memcpy(p + n - 4, &b, 4);
+            } else if (n) {
+                const char a = s[0], b = s[n / 2], c = s[n - 1];
+                p[0] = a; p[n / 2] = b; p[n - 1] = c;
+            }
+        }
+
         // Same result as concat(a, b), but takes `a` as an owned,
         // caller-proven-dead std::string&& and grows it in place with
         // operator+= instead of allocating a brand-new buffer --
@@ -1529,6 +1641,13 @@ namespace builtin {
         // to grow -- unlike concat() above, which must stay
         // view-tolerant on both sides.
         inline std::string concat_move(std::string&& a, std::string_view b) {
+            if (a.size() + b.size() <= 15) {
+                // (a short result: in the inline buffer, by small_copy -- no out-of-line append)
+                std::string out(a.size() + b.size(), '\0');
+                small_copy(out.data(), a.data(), a.size());
+                small_copy(out.data() + a.size(), b.data(), b.size());
+                return out;
+            }
             a.append(b);
             return std::move(a);
         }
@@ -1543,10 +1662,12 @@ namespace builtin {
             // short results (a date, a code): assembled on the stack and handed to the string's
             // own inline buffer in one copy -- no resize, no zero fill, no heap
             if (n <= 15) {
-                char buf[16];
-                char* p = buf;
-                for (auto v : views) { std::memcpy(p, v.data(), v.size()); p += v.size(); }
-                return std::string(buf, n);
+                // written straight into the string's inline buffer, each part by small_copy: a
+                // libc memcpy call per part of unknown size (cleandate's 5) cost more than the rest
+                std::string out(n, '\0');
+                char* p = out.data();
+                for (auto v : views) { small_copy(p, v.data(), v.size()); p += v.size(); }
+                return out;
             }
             std::string out;
             auto fill = [&](char* p, size_t) {
@@ -1566,8 +1687,9 @@ namespace builtin {
         inline std::string join_list(std::string_view prefix, std::string_view sep, const Vec& v) {
             size_t n = prefix.size() + (v.empty() ? 0 : sep.size() * (v.size() - 1));
             for (const auto& e : v) n += std::string_view(e).size();
-            std::string out;
-            out.reserve(n);
+            // (+2: room for a closing bracket json.dumps appends next, concat_move, without a
+            // reallocation)
+            std::string out = pooled_string(n + 2);
             out.append(prefix);
             bool first = true;
             for (const auto& e : v) {
@@ -2013,16 +2135,55 @@ namespace builtin::phf {
         return x;
     }
 
+    // (hipy/opt/structure_specialization.py's hash_bytes, which the tables are built with)
     inline uint64_t hash_bytes(std::string_view s) {
-        uint64_t h = 0xCBF29CE484222325ULL;
-        for (unsigned char c : s) { h ^= c; h *= 0x100000001B3ULL; }
-        return mix(h ^ s.size());
+        const size_t n = s.size();
+        uint64_t h = 0x9E3779B97F4A7C15ULL ^ (n * 0xC2B2AE3D27D4EB4FULL);
+        size_t i = 0;
+        for (; i + 8 <= n; i += 8) {
+            uint64_t c;
+            std::memcpy(&c, s.data() + i, 8);
+            h = (h ^ c) * 0xBF58476D1CE4E5B9ULL;
+            h ^= h >> 29;
+        }
+        if (i < n) {
+#if defined(__AVX512BW__) && defined(__AVX512VL__)
+            const uint64_t c = static_cast<uint64_t>(_mm_cvtsi128_si64(
+                _mm_maskz_loadu_epi8(static_cast<__mmask16>((1u << (n - i)) - 1u), s.data() + i)));
+#else
+            uint64_t c = 0;
+            std::memcpy(&c, s.data() + i, n - i);
+#endif
+            h = (h ^ c) * 0xBF58476D1CE4E5B9ULL;
+            h ^= h >> 29;
+        }
+        return mix(h);
+    }
+
+    // a == b for a table's key `a` (static storage) and a probe `b`: up to 16 bytes, one masked
+    // compare instead of a memcmp call
+    inline bool key_equal(std::string_view a, std::string_view b) {
+        if (a.size() != b.size()) return false;
+#if defined(__AVX512BW__) && defined(__AVX512VL__)
+        if (a.size() <= 16) {
+            const __mmask16 m = static_cast<__mmask16>(_bzhi_u32(0xFFFFu, static_cast<unsigned>(a.size())));
+            return _mm_mask_cmpneq_epi8_mask(m, _mm_maskz_loadu_epi8(m, a.data()), _mm_maskz_loadu_epi8(m, b.data())) == 0;
+        }
+#endif
+        return std::memcmp(a.data(), b.data(), a.size()) == 0;
     }
 
     // up to 7 bytes, little-endian, the length in the top byte (only s.size() bytes are read)
     inline uint64_t pack7(std::string_view s) {
+#if defined(__AVX512BW__) && defined(__AVX512VL__)
+        // one masked load of exactly s.size() bytes: a variable-length memcpy into k was a libc
+        // call and, read back right away as one 64-bit value, a failed store-to-load forward
+        const uint64_t k = static_cast<uint64_t>(_mm_cvtsi128_si64(
+            _mm_maskz_loadu_epi8(static_cast<__mmask16>((1u << s.size()) - 1u), s.data())));
+#else
         uint64_t k = 0;
         std::memcpy(&k, s.data(), s.size());
+#endif
         return k | (static_cast<uint64_t>(s.size()) << 56);
     }
 
@@ -2071,7 +2232,7 @@ namespace builtin::phf {
             const uint64_t h = hash_bytes(s);
             const uint64_t b = bucket_shift >= 64 ? 0 : h >> bucket_shift;
             const size_t i = static_cast<size_t>(mix(h ^ (pilots[b] * 0x9E3779B97F4A7C15ULL)) & mask);
-            return used[i] && keys[i] == s ? static_cast<int64_t>(i) : -1;
+            return used[i] && key_equal(keys[i], s) ? static_cast<int64_t>(i) : -1;
         }
         const Entry<V>* find(std::string_view s) const { int64_t i = index(s); return i < 0 ? nullptr : entries + i; }
         const Entry<V>* end() const { return nullptr; }
@@ -2079,84 +2240,259 @@ namespace builtin::phf {
         size_t count(std::string_view s) const { return index(s) >= 0; }
     };
 
-    // One cache line per lookup (k-perfect, k = 4). Each key is a 16-byte entry -- its first 15
-    // bytes, zero-padded, and its length (capped at 255) in byte 15 -- and the entries are
-    // grouped 4 to a 64-byte line. The probe's 16 bytes are hashed; the hash's top bits pick a
-    // bucket, whose pilot (searched at compile time) picks the line: line = fastrange(mix(h ^
-    // pilot * C), lines). One load of that line and one 64-byte compare against the probe
-    // broadcast four times find the entry; a key longer than 15 bytes also compares the rest of
-    // its bytes (`tails`). Empty entries are all 0xFF, which no probe is (byte 15 of a probe is
-    // the length, and keys are shorter than 255 bytes).
-    struct alignas(64) Line { uint8_t bytes[64]; };
-
-    template <class V>
-    struct LineTable {
-        const uint16_t* pilots;
-        const Line* lines;
-        const std::string_view* tails;  // per entry: the key's bytes after the 15th (nullptr: no long keys)
-        const Entry<V>* entries;        // per entry (line * 4 + slot); nullptr for a set
-        unsigned bucket_shift;          // 64 - bucket bits (64: one bucket)
-        uint64_t nlines;
-
-        // Short dependency chains: a lookup is latency-bound (multiply, load the pilot, multiply,
-        // load the line), so two multiplies hash the probe and one places it.
-        static inline uint64_t hash16(uint64_t lo, uint64_t hi) {
-            uint64_t h = (lo ^ (hi * 0x632BE59BD9B4E019ULL)) * 0x9E3779B97F4A7C15ULL;
-            return h ^ (h >> 32);
+    // Two tiers (hipy/opt/structure_specialization.py, with predicted hot keys): the keys the
+    // workload looks up most -- predicted, e.g. a stop list's English function words -- in a small
+    // table of their own, probed first, the rest behind it. A hot key is answered by the cheap
+    // small table (usually a PackedTable: one multiply, one load); any other key pays one extra
+    // probe of it. Both tiers are ordinary tables; `find` returns the entry of whichever has it.
+    template <class V, class Hot, class Cold>
+    struct Tiered {
+        const Hot* hot;
+        const Cold* cold;
+        const Entry<V>* find(std::string_view s) const {
+            const Entry<V>* e = hot->find(s);
+            return e != nullptr ? e : cold->find(s);
         }
-        static inline uint64_t place(uint64_t h, uint16_t pilot) {
-            return (h ^ (pilot * 0xD6E8FEB86659FD93ULL)) * 0xFF51AFD7ED558CCDULL;
-        }
-
-        int64_t index(std::string_view s) const {
-            const size_t n15 = s.size() < 15 ? s.size() : 15;
-            const uint8_t len = static_cast<uint8_t>(s.size() < 255 ? s.size() : 255);
-#if defined(__AVX512BW__) && defined(__AVX512VL__)
-            __m128i p = _mm_maskz_loadu_epi8(static_cast<__mmask16>((1u << n15) - 1u), s.data());
-            p = _mm_insert_epi8(p, len, 15);
-            const uint64_t lo = static_cast<uint64_t>(_mm_cvtsi128_si64(p));
-            const uint64_t hi = static_cast<uint64_t>(_mm_extract_epi64(p, 1));
-#else
-            alignas(16) uint8_t pb[16] = {0};
-            std::memcpy(pb, s.data(), n15);
-            pb[15] = len;
-            uint64_t lo, hi;
-            std::memcpy(&lo, pb, 8);
-            std::memcpy(&hi, pb + 8, 8);
-#endif
-            const uint64_t h = hash16(lo, hi);
-            const uint64_t b = bucket_shift >= 64 ? 0 : h >> bucket_shift;
-            const uint64_t x = place(h, pilots[b]);
-            const uint64_t line = static_cast<uint64_t>((static_cast<unsigned __int128>(x) * nlines) >> 64);
-            const Line& L = lines[line];
-#if defined(__AVX512BW__) && defined(__AVX512VL__)
-            // 64-bit halves equal -> 2 mask bits per 16-byte entry; an entry matches if both are set
-            const unsigned m8 = _mm512_cmpeq_epi64_mask(_mm512_load_si512(L.bytes), _mm512_broadcast_i32x4(p));
-            unsigned hits = m8 & (m8 >> 1) & 0x55u;
-            if (__builtin_expect(s.size() <= 15, 1)) {
-                // (short keys: at most one entry can equal the probe)
-                return hits ? static_cast<int64_t>(line * 4 + (__builtin_ctz(hits) >> 1)) : -1;
-            }
-            for (; hits; hits &= hits - 1) {
-                const int64_t e = static_cast<int64_t>(line * 4 + (__builtin_ctz(hits) >> 1));
-                if (tails != nullptr && tails[e] == s.substr(15)) return e;
-            }
-            return -1;
-#else
-            for (int slot = 0; slot < 4; slot++) {
-                if (std::memcmp(L.bytes + 16 * slot, pb, 16) != 0) continue;
-                const int64_t e = static_cast<int64_t>(line * 4 + slot);
-                if (s.size() > 15 && (tails == nullptr || tails[e] != s.substr(15))) continue;
-                return e;
-            }
-            return -1;
-#endif
-        }
-        const Entry<V>* find(std::string_view s) const { int64_t i = index(s); return i < 0 ? nullptr : entries + i; }
         const Entry<V>* end() const { return nullptr; }
-        bool contains(std::string_view s) const { return index(s) >= 0; }
-        size_t count(std::string_view s) const { return index(s) >= 0; }
+        bool contains(std::string_view s) const { return hot->contains(s) || cold->contains(s); }
+        size_t count(std::string_view s) const { return contains(s); }
     };
+
+
+    // A Bloom filter in front of a table (hipy/opt/structure_specialization.py's build_bloom): 1024
+    // 64-bit blocks; a key sets two bits of one block, all three chosen by bloom_hash of its first
+    // 8 bytes and its length. A key the filter rules out is in no table -- only misses are skipped,
+    // never answers changed. Tested 8 keys at a time by filter_join_lookup below.
+    inline uint64_t bloom_hash(uint64_t first8, uint64_t len) {
+        uint64_t h = (first8 ^ (len * 0x9E3779B97F4A7C15ULL)) * 0xD6E8FEB86659FD93ULL;
+        return h ^ (h >> 32);
+    }
+    template <class Inner>
+    struct Filtered {
+        const uint64_t* bloom;          // 1024 blocks
+        const Inner* inner;
+        bool maybe(std::string_view s) const {
+            uint64_t x = 0;
+            const size_t n = s.size() < 8 ? s.size() : 8;
+#if defined(__AVX512BW__) && defined(__AVX512VL__)
+            x = static_cast<uint64_t>(_mm_cvtsi128_si64(_mm_maskz_loadu_epi8(static_cast<__mmask16>((1u << n) - 1u), s.data())));
+#else
+            std::memcpy(&x, s.data(), n);
+#endif
+            const uint64_t h = bloom_hash(x, s.size());
+            const uint64_t need = (1ULL << (h & 63)) | (1ULL << ((h >> 6) & 63));
+            return (bloom[(h >> 54) & 1023] & need) == need;
+        }
+        auto find(std::string_view s) const -> decltype(inner->find(s)) { return maybe(s) ? inner->find(s) : nullptr; }
+        auto end() const -> decltype(inner->end()) { return inner->end(); }
+        bool contains(std::string_view s) const { return maybe(s) && inner->contains(s); }
+        size_t count(std::string_view s) const { return contains(s); }
+    };
+
+    template <class T> struct tiered_parts { static constexpr bool tiered = false; using Hot = void; using Cold = T; };
+    template <class V, class H, class C> struct tiered_parts<Tiered<V, H, C>> {
+        static constexpr bool tiered = true; using Hot = H; using Cold = C;
+    };
+    template <class T> struct filtered_parts { static constexpr bool filtered = false; };
+    template <class I> struct filtered_parts<Filtered<I>> { static constexpr bool filtered = true; using Inner = I; };
+    template <class T> struct is_packed : std::false_type {};
+    template <class V> struct is_packed<PackedTable<V>> : std::true_type {};
+}
+
+namespace builtin::string {
+    // sep_join.join(k for k in s.split(sep) if <k non-empty and> <k or k[0].lower() + k[1:]> (not) in T)
+    // (hipy/opt/stream_producers.py's batch_filter_joins): the whole split at once, then the
+    // lookups in batches of 8 --
+    //   1. the pieces: the separator's positions found 64 bytes at a time and packed out with a
+    //      compress, the pieces' starts and lengths computed from them 16 at a time;
+    //   2. per 8 pieces, by SIMD: each piece's first 8 bytes gathered (the first one lowered for
+    //      k[0].lower()), the hot tier of a two-tier table (T a builtin::phf::Tiered with a
+    //      PackedTable in front: the predicted hot keys) probed for all 8 at once, then the Bloom
+    //      filter of the table behind it, if it has one; the pieces neither answers go on a list;
+    //   3. the main table probed for the pieces on that list, one loop of known length;
+    //   4. the output written without a branch per piece: sep_join and the piece always copied,
+    //      the end advanced only if the piece is kept.
+    // A piece whose key cannot be formed by SIMD (k[0].lower() of a non-ASCII first character) is
+    // looked up the ordinary way, in the whole table. Returns ("no piece was kept", the result).
+    struct FilterJoinScratch {
+        std::string text, out, key;
+        std::vector<uint32_t> sp, start, len, list_cold, list_full;
+        std::vector<uint8_t> hit;
+    };
+    inline FilterJoinScratch& filter_join_scratch() { static thread_local FilterJoinScratch s; return s; }
+
+    template <class Table>
+    inline std::pair<bool, std::string> filter_join_lookup(std::string_view s_in, std::string_view split_sep, std::string_view join,
+                                                           std::string_view prefix, const Table& table,
+                                                           bool negate, bool nonempty, bool lower_first) {
+        using Parts = phf::tiered_parts<Table>;
+        FilterJoinScratch& w = filter_join_scratch();
+        // (a copy with 16 bytes of slack: the gathers below read 8 bytes at every piece's start)
+        w.text.assign(s_in.data(), s_in.size());
+        w.text.append(16, '\0');
+        const char* base = w.text.data();
+        const size_t n = s_in.size();
+        const size_t cap = n + 48;
+        if (w.sp.size() < cap) { w.sp.resize(cap); w.start.resize(cap); w.len.resize(cap); w.list_cold.resize(cap); w.list_full.resize(cap); w.hit.resize(cap); }
+        // 1. the separator's positions, then the pieces
+        uint32_t* sp = w.sp.data();
+        size_t ns = 0;
+        sp[ns++] = static_cast<uint32_t>(-1);
+        const char sc = split_sep[0];
+#if defined(__AVX512BW__) && defined(__AVX512VBMI2__)
+        const __m512i vsep = _mm512_set1_epi8(sc);
+        const __m512i iota = _mm512_set_epi8(63,62,61,60,59,58,57,56,55,54,53,52,51,50,49,48,47,46,45,44,43,42,41,40,39,38,37,36,35,34,33,32,
+                                             31,30,29,28,27,26,25,24,23,22,21,20,19,18,17,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0);
+        for (size_t i = 0; i < n; i += 64) {
+            const size_t m0 = n - i < 64 ? n - i : 64;
+            const __mmask64 lm = _bzhi_u64(~0ULL, static_cast<unsigned>(m0));
+            const __mmask64 m = _mm512_mask_cmpeq_epi8_mask(lm, _mm512_maskz_loadu_epi8(lm, base + i), vsep);
+            const __m512i pos8 = _mm512_maskz_compress_epi8(m, iota);
+            const unsigned cnt = static_cast<unsigned>(__builtin_popcountll(m));
+            const __m512i off = _mm512_set1_epi32(static_cast<int>(i));
+            for (unsigned q = 0; q < cnt; q += 16) {
+                const __m512i part = q < 16 ? pos8 : q < 32 ? _mm512_shuffle_i32x4(pos8, pos8, 0x55)
+                                   : q < 48 ? _mm512_shuffle_i32x4(pos8, pos8, 0xAA) : _mm512_shuffle_i32x4(pos8, pos8, 0xFF);
+                _mm512_storeu_si512(sp + ns + q, _mm512_add_epi32(off, _mm512_cvtepu8_epi32(_mm512_extracti32x4_epi32(part, 0))));
+            }
+            ns += cnt;
+        }
+#else
+        for (size_t i = 0; i < n; i++) if (base[i] == sc) sp[ns++] = static_cast<uint32_t>(i);
+#endif
+        sp[ns++] = static_cast<uint32_t>(n);
+        uint32_t* st = w.start.data();
+        uint32_t* ln = w.len.data();
+        size_t nw = 0;
+        for (size_t k = 0; k + 1 < ns; k++) {
+            const uint32_t a = sp[k] + 1, l = sp[k + 1] - a;
+            st[nw] = a; ln[nw] = l;
+            nw += !(nonempty && l == 0);            // (an empty piece is dropped when it is filtered out anyway)
+        }
+        for (size_t j = nw; j < nw + 8; j++) { st[j] = 0; ln[j] = 0; }
+        uint8_t* hit = w.hit.data();
+        std::memset(hit, 0, nw + 8);
+        // 2. per 8 pieces: hot tier, Bloom filter, the lists
+        size_t ncold = 0, nfull = 0;
+#if defined(__AVX512BW__) && defined(__AVX512VL__) && defined(__AVX512DQ__) && defined(__AVX512VBMI2__)
+        constexpr bool simd = true;
+#else
+        constexpr bool simd = false;
+#endif
+        if constexpr (simd) {
+            const __m512i lane = _mm512_setr_epi32(0, 1, 2, 3, 4, 5, 6, 7, 0, 0, 0, 0, 0, 0, 0, 0);
+            for (size_t b = 0; b < nw; b += 8) {
+                const unsigned valid = (1u << (nw - b < 8 ? nw - b : 8)) - 1;
+                const __m512i vst = _mm512_cvtepu32_epi64(_mm256_loadu_si256(reinterpret_cast<const __m256i*>(st + b)));
+                const __m512i vln = _mm512_cvtepu32_epi64(_mm256_loadu_si256(reinterpret_cast<const __m256i*>(ln + b)));
+                __m512i v = _mm512_i64gather_epi64(vst, reinterpret_cast<const long long*>(base), 1);
+                const __m512i bits = _mm512_slli_epi64(_mm512_min_epu64(vln, _mm512_set1_epi64(8)), 3);
+                v = _mm512_and_si512(v, _mm512_mask_blend_epi64(_mm512_cmpeq_epi64_mask(bits, _mm512_set1_epi64(64)),
+                    _mm512_sub_epi64(_mm512_sllv_epi64(_mm512_set1_epi64(1), bits), _mm512_set1_epi64(1)), _mm512_set1_epi64(-1)));
+                const __m512i c0 = _mm512_and_si512(v, _mm512_set1_epi64(0xFF));
+                // the key's first 8 bytes are v: always for k itself, for k[0].lower() + k[1:] when
+                // k starts with an ASCII character (the capital lowered)
+                __mmask8 simd_key = static_cast<__mmask8>(valid);
+                if (lower_first) {
+                    const __mmask8 cap = _mm512_cmplt_epu64_mask(_mm512_sub_epi64(c0, _mm512_set1_epi64('A')), _mm512_set1_epi64(26));
+                    v = _mm512_mask_or_epi64(v, cap, v, _mm512_set1_epi64(0x20));
+                    simd_key &= _mm512_cmplt_epu64_mask(c0, _mm512_set1_epi64(0x80)) | _mm512_cmpeq_epi64_mask(vln, _mm512_setzero_si512());
+                }
+                unsigned h = 0, cold = simd_key;
+                if constexpr (Parts::tiered) {
+                    if constexpr (phf::is_packed<typename Parts::Hot>::value) {
+                        const auto& hot = *table.hot;
+                        const __mmask8 ok = simd_key & _mm512_cmple_epu64_mask(vln, _mm512_set1_epi64(static_cast<long long>(hot.maxlen)));
+                        const __m512i K = _mm512_or_si512(v, _mm512_slli_epi64(vln, 56));
+                        const __m512i slot = _mm512_srl_epi64(_mm512_mullo_epi64(K, _mm512_set1_epi64(static_cast<long long>(hot.mul))),
+                                                              _mm_cvtsi32_si128(static_cast<int>(hot.shift)));
+                        h = _mm512_mask_cmpeq_epi64_mask(ok, _mm512_mask_i64gather_epi64(_mm512_set1_epi64(-1), ok, slot,
+                                                         reinterpret_cast<const long long*>(hot.keys), 8), K);
+                        _mm_storel_epi64(reinterpret_cast<__m128i*>(hit + b), _mm_maskz_set1_epi8(static_cast<__mmask16>(h), 1));
+                        cold &= ~h;
+                    }
+                }
+                using Behind = typename Parts::Cold;        // (the table itself when it has no tiers)
+                if constexpr (phf::filtered_parts<Behind>::filtered) {
+                    const uint64_t* bloom = [&]() { if constexpr (Parts::tiered) return table.cold->bloom; else return table.bloom; }();
+                    __m512i x = _mm512_xor_si512(v, _mm512_mullo_epi64(vln, _mm512_set1_epi64(static_cast<long long>(0x9E3779B97F4A7C15ULL))));
+                    x = _mm512_mullo_epi64(x, _mm512_set1_epi64(static_cast<long long>(0xD6E8FEB86659FD93ULL)));
+                    x = _mm512_xor_si512(x, _mm512_srli_epi64(x, 32));
+                    const __m512i blk = _mm512_i64gather_epi64(_mm512_and_si512(_mm512_srli_epi64(x, 54), _mm512_set1_epi64(1023)),
+                                                               reinterpret_cast<const long long*>(bloom), 8);
+                    const __m512i need = _mm512_or_si512(_mm512_sllv_epi64(_mm512_set1_epi64(1), _mm512_and_si512(x, _mm512_set1_epi64(63))),
+                                                         _mm512_sllv_epi64(_mm512_set1_epi64(1), _mm512_and_si512(_mm512_srli_epi64(x, 6), _mm512_set1_epi64(63))));
+                    cold &= _mm512_cmpeq_epi64_mask(_mm512_and_si512(blk, need), need);
+                }
+                const __m512i idx = _mm512_add_epi32(lane, _mm512_set1_epi32(static_cast<int>(b)));
+                _mm512_mask_compressstoreu_epi32(w.list_cold.data() + ncold, static_cast<__mmask16>(cold), idx);
+                ncold += static_cast<unsigned>(__builtin_popcount(cold));
+                const unsigned full = valid & ~simd_key;
+                _mm512_mask_compressstoreu_epi32(w.list_full.data() + nfull, static_cast<__mmask16>(full), idx);
+                nfull += static_cast<unsigned>(__builtin_popcount(full));
+            }
+        } else {
+            for (size_t j = 0; j < nw; j++) w.list_full[nfull++] = static_cast<uint32_t>(j);
+        }
+        // 3. the main table, for the pieces on the lists
+        char kbuf[40];
+        auto key_of = [&](uint32_t j) -> std::string_view {
+            const std::string_view k(base + st[j], ln[j]);
+            if (!lower_first) return k;
+            const unsigned char c = static_cast<unsigned char>(k[0]);
+            if (c >= 0x80) return lower_first_concat(k, 1, char_length(k), w.key);
+            if (static_cast<unsigned char>(c - 'A') >= 26) return k;
+            if (k.size() <= 32) {
+                std::memcpy(kbuf, k.data(), k.size());
+                kbuf[0] = static_cast<char>(c | 0x20);
+                return std::string_view(kbuf, k.size());
+            }
+            w.key.assign(k); w.key[0] = static_cast<char>(c | 0x20); return w.key;
+        };
+        if (ncold) {
+            const auto& behind = [&]() -> const auto& {
+                if constexpr (Parts::tiered) {
+                    if constexpr (phf::filtered_parts<typename Parts::Cold>::filtered) return *table.cold->inner;
+                    else return *table.cold;
+                } else {
+                    if constexpr (phf::filtered_parts<Table>::filtered) return *table.inner;
+                    else return table;
+                }
+            }();
+            for (size_t i = 0; i < ncold; i++) { const uint32_t j = w.list_cold[i]; hit[j] = behind.count(key_of(j)) > 0; }
+        }
+        for (size_t i = 0; i < nfull; i++) { const uint32_t j = w.list_full[i]; hit[j] = table.count(key_of(j)) > 0; }
+        // 4. the output: " piece" written for every piece, the end advanced only past kept ones
+        const size_t js = join.size();
+        w.out.resize(prefix.size() + n + nw * js + 64);
+        char* o = w.out.data();
+        std::memcpy(o, prefix.data(), prefix.size());
+        size_t pos = prefix.size();
+        for (size_t j = 0; j < nw; j++) {
+            const size_t l = ln[j];
+            const bool keep = (hit[j] != 0) != negate;
+            if (js == 1) o[pos] = join[0]; else std::memcpy(o + pos, join.data(), js);
+            if (l <= 32) {
+#if defined(__AVX512BW__) && defined(__AVX512VL__)
+                const __mmask32 m = _bzhi_u32(~0u, static_cast<unsigned>(l));
+                _mm256_mask_storeu_epi8(o + pos + js, m, _mm256_maskz_loadu_epi8(m, base + st[j]));
+#else
+                std::memcpy(o + pos + js, base + st[j], l);
+#endif
+            } else {
+                std::memcpy(o + pos + js, base + st[j], l);
+            }
+            pos += keep * (js + l);
+        }
+        // (the separator in front of the first kept piece is dropped)
+        if (pos == prefix.size()) return {true, std::string(prefix)};
+        std::string out;
+        out.reserve(pos - js);
+        out.append(prefix);
+        out.append(o + prefix.size() + js, pos - prefix.size() - js);
+        return {false, std::move(out)};
+    }
+
 }
 
 #endif //BUILTIN_H

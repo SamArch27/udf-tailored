@@ -112,7 +112,10 @@ from hipy import ir
 #                     suffix_tries (endswith against constant suffix lists as one reversed trie)
 #   "regex"        -- regex compilation: re.* ops get a matcher generated for their pattern
 #                     (hipy/regex_scanner.py) for ASCII subjects, PCRE2 for the rest
-PASSES = ("pipelining", "unboxing", "copy_elision", "structure", "regex")
+#   "batching"     -- stream_producers.batch_filter_joins: a filtered join whose filter is a lookup in
+#                     a constant set makes its lookups 8 at a time (builtin::string::filter_join_lookup)
+#   "bloom"        -- structure_specialization: a Bloom filter in front of a large set probed that way
+PASSES = ("pipelining", "unboxing", "copy_elision", "structure", "regex", "batching", "bloom")
 DISABLED = set()
 
 
@@ -146,7 +149,14 @@ def run_default_optimizations(module: "ir.Module", entry_fn_name: str):
     if on("pipelining"):
         peepholes.apply(module)
         stream_producers.apply(module)
+        stream_producers.hoist_json_escapes(module)     # (combinations' pairs: each name escaped once)
+        stream_producers.fuse_filter_joins(module)      # (sep.join(x for x in s.split() if p(x)): one loop)
+        if on("batching"):
+            stream_producers.batch_filter_joins(module) # (... if k not in STOP: lookups batched, SIMD)
     eliminate_dead_code.run(module)     # (constants only the rewritten ops used)
+    # (and helper functions they no longer call: e.g. a filter's predicate, once batch_filter_joins
+    # made its lookups itself -- else its constant tables would still be built and emitted)
+    eliminate_dead_symbols.run(module, entry_fn_name)
     # Last, deliberately: a full fresh scan of the final module rather
     # than an incremental worklist pass, so unlike list_patterns.fuse it
     # can't miss anything inside code another pass cloned -- but for the

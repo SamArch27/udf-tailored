@@ -8,6 +8,7 @@
 namespace py = pybind11;
 #include "builtin.h"
 #include "duckdb.hpp"
+#include "hipy_duckdb_values.h"   // (hipy_duck: how the generated wrapper reads arguments and writes results)
 #include <chrono>
 #include <cstdint>
 #include <iostream>

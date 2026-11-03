@@ -15,6 +15,9 @@ from its own source (engines/duckdb/udfs/scalar/<name>.py, only the unused `self
     <name>_no_type      _tailored without the predicted JSON types
     <name>_top1_type    _tailored with only the most likely JSON type (one typed body)
     <name>_no_shape     _tailored without the predicted shapes
+    <name>_no_hot_keys  _tailored without the predicted hot keys (one table per constant set/dict)
+    <name>_no_hot_keys_bloom  _tailored without the hot keys and without the Bloom filter (the
+                        batched lookups probe the one perfect hash table directly)
     <name>_no_<pass>    _tailored with one pass off (hipy/opt/__init__.py's PASSES)
 
 Every variant is built for every UDF (an ablation of something a UDF has no prediction for is
@@ -57,7 +60,8 @@ import hipy                                   # noqa: E402
 import hipy.compiler                          # noqa: E402
 import hipy.cppbackend as cppbackend          # noqa: E402
 import hipy.lib.builtins as hb                # noqa: E402
-import hipy.opt as hipy_opt                     # noqa: E402
+import hipy.opt as hipy_opt
+from hipy.opt import structure_specialization                     # noqa: E402
 import hipy.opt.list_views as hipy_list_views   # noqa: E402
 # (the DuckDB wrapper writes a UDF's result before the next row overwrites its arguments)
 hipy_list_views.ENTRY_ARGS_OUTLIVE_RESULT = True
@@ -115,7 +119,7 @@ def load_udf(udfbench, fn_name):
     return getattr(mod, fn_name)
 
 
-def _compile(pyfunc, arg_types, json_types, shapes, disabled, fallback_fn, emit, dumps_type=None):
+def _compile(pyfunc, arg_types, json_types, shapes, disabled, fallback_fn, emit, dumps_type=None, hot_keys=None):
     # (json.loads / json.dumps compile only with a type annotation, see hipy/lib/json.py: the
     # predicted json.loads types, or for a UDF that only serializes, json.dumps's argument type)
     if json_types:
@@ -133,18 +137,27 @@ def _compile(pyfunc, arg_types, json_types, shapes, disabled, fallback_fn, emit,
     saved = set(hipy_opt.DISABLED)
     hipy_opt.DISABLED.clear()
     hipy_opt.DISABLED.update(disabled)
+    # (the predicted hot keys of the UDF's constant sets/dicts with their predicted shares of the
+    # lookups: two-tier tables where the cost model says so, see structure_specialization.choose_hot;
+    # a plain list -- no shares -- puts every listed key that fits in the hot tier)
+    enc = lambda k: k.encode("utf-8", "surrogatepass")
+    structure_specialization.HOT_KEYS = {enc(k): float(p) for k, p in hot_keys.items()} if isinstance(hot_keys, dict) \
+        else frozenset(enc(k) for k in hot_keys or ())
+    structure_specialization.DECISIONS.clear()
     try:
         module = hipy.compiler.compile(fn, [sql_type(a) for a in arg_types],
                                        fallback=False, debug=False)
     finally:
         hipy_opt.DISABLED.clear()
         hipy_opt.DISABLED.update(saved)
+        structure_specialization.HOT_KEYS = frozenset()
     # (C++ generation refuses code that would call into Python: a type the UDF's code cannot
     # be compiled for natively)
     return emit(module, fn.get_name())
 
 
-def compile_variant(pyfunc, arg_types, json_types, shapes, disabled, fallback_fn, emit, dumps_type=None):
+def compile_variant(pyfunc, arg_types, json_types, shapes, disabled, fallback_fn, emit, dumps_type=None,
+                    hot_keys=None):
     """(emit(module, entry)'s result, the JSON types compiled in) for one variant, or raises.
     `json_types`: the predicted types, most likely first (each its own typed body, see
     compile_typed_multi); a type the UDF's code cannot be compiled for is left out.
@@ -152,7 +165,7 @@ def compile_variant(pyfunc, arg_types, json_types, shapes, disabled, fallback_fn
     if isinstance(json_types, str):
         json_types = [json_types]
     try:
-        return _compile(pyfunc, arg_types, json_types, shapes, disabled, fallback_fn, emit, dumps_type), \
+        return _compile(pyfunc, arg_types, json_types, shapes, disabled, fallback_fn, emit, dumps_type, hot_keys), \
             list(json_types or [])
     except Exception:
         if not json_types or len(json_types) == 1:
@@ -160,13 +173,13 @@ def compile_variant(pyfunc, arg_types, json_types, shapes, disabled, fallback_fn
     usable = []
     for t in json_types:
         try:
-            _compile(pyfunc, arg_types, [t], shapes, disabled, fallback_fn, emit)
+            _compile(pyfunc, arg_types, [t], shapes, disabled, fallback_fn, emit, hot_keys=hot_keys)
             usable.append(t)
         except Exception:
             pass
     if not usable:
         raise ValueError(f"none of the predicted types {json_types} compiles for {pyfunc.__name__}")
-    return _compile(pyfunc, arg_types, usable, shapes, disabled, fallback_fn, emit), usable
+    return _compile(pyfunc, arg_types, usable, shapes, disabled, fallback_fn, emit, hot_keys=hot_keys), usable
 
 
 def logical_type(sql):
@@ -284,11 +297,13 @@ def main():
     os.makedirs(args.out, exist_ok=True)
     predictions = json.load(open(args.predictions))
 
-    # (name, predicted types to use: "all" | "top1" | None, use the predicted shapes?, passes off)
-    variants = [("generic", None, False, {"structure", "regex"}), ("tailored", "all", True, set()),
-                ("no_type", None, True, set()), ("top1_type", "top1", True, set()),
-                ("no_shape", "all", False, set())]
-    variants += [(f"no_{p}", "all", True, {p}) for p in hipy_opt.PASSES]
+    # (name, predicted types to use: "all" | "top1" | None, use the predicted shapes?, passes off,
+    # use the predicted hot keys?)
+    variants = [("generic", None, False, {"structure", "regex"}, False), ("tailored", "all", True, set(), True),
+                ("no_type", None, True, set(), True), ("top1_type", "top1", True, set(), True),
+                ("no_shape", "all", False, set(), True), ("no_hot_keys", "all", True, set(), False),
+                ("no_hot_keys_bloom", "all", True, {"bloom"}, False)]
+    variants += [(f"no_{p}", "all", True, {p}, True) for p in hipy_opt.PASSES]
 
     sources, registrations, skipped, manifest, notes = [], [], {}, {}, {}
     import row_udfs
@@ -308,7 +323,7 @@ def main():
             (struct_type(struct_fields) if struct_fields else logical_type(ret))
         code, regs, built = [], [], []
         predicted = pred.get("types") or ([pred["type"]] if pred.get("type") else [])
-        for vname, use_types, use_shape, disabled in variants:
+        for vname, use_types, use_shape, disabled, use_hot in variants:
             json_types = predicted if use_types == "all" else predicted[:1] if use_types == "top1" else None
             shapes = pred.get("shapes") if use_shape else None
             try:
@@ -316,7 +331,12 @@ def main():
                     variant_source(ns, module, entry, sn, ret_logical)
                 dumps_type = pred.get("dumps") if use_types else None
                 (c, r), compiled_types = compile_variant(pyfunc, arg_types, json_types, shapes, disabled,
-                                                         fallback_fn, emit, dumps_type)
+                                                         fallback_fn, emit, dumps_type,
+                                                         pred.get("hot_keys") if use_hot else None)
+                if vname == "tailored" and structure_specialization.DECISIONS:
+                    # (the hot-tier cost model's decision per table: in the manifest's notes)
+                    notes.setdefault(sql_name, {})["hot_tier"] = [{k: v for k, v in d.items() if k != "trace"}
+                                                                  for d in structure_specialization.DECISIONS]
                 if json_types and compiled_types != list(json_types):
                     notes.setdefault(sql_name, {})[vname] = f"types compiled: {compiled_types} of {list(json_types)}"
             except Exception as e:

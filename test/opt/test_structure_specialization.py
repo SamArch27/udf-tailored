@@ -72,19 +72,10 @@ def fn_stop():
         print(_stop(not_constant(w)))
 
 
-def test_set_lines():
-    # the one-cache-line table, including keys longer than 15 bytes (compared past the entry)
-    assert set(_tables(fn_stop)) == {"lines"}
-    hipy.interpreter.check_prints(fn_stop, "\n" + "\n".join(str(stop(w)) for w in PROBES) + "\n", debug=False)
-
-
 def test_set_hashed():
-    ss.LINES = False
-    try:
-        assert set(_tables(fn_stop)) == {"hashed"}
-        hipy.interpreter.check_prints(fn_stop, "\n" + "\n".join(str(stop(w)) for w in PROBES) + "\n", debug=False)
-    finally:
-        ss.LINES = True
+    # keys longer than 7 bytes: the PTHash-style table over the whole string
+    assert set(_tables(fn_stop)) == {"hashed"}
+    hipy.interpreter.check_prints(fn_stop, "\n" + "\n".join(str(stop(w)) for w in PROBES) + "\n", debug=False)
 
 
 # --- not read-only: no table, same results as before ------------------------------------------
@@ -119,14 +110,3 @@ def test_builders_are_perfect():
     many = [f"key{i}".encode() for i in range(5000)]
     bucket_bits, slot_bits, pilots, slot_of = ss.build_hashed(many)
     assert len(set(slot_of)) == len(many) and max(slot_of) < (1 << slot_bits)
-
-
-def test_lines_builder():
-    many = [f"word{i}".encode() for i in range(5000)] + [b"", b"x" * 40, b"x" * 41, b"y" * 15 + b"a", b"y" * 15 + b"b"]
-    bucket_bits, nlines, pilots, entry_of = ss.build_lines(many)
-    assert len(set(entry_of)) == len(many) and max(entry_of) < 4 * nlines
-    for k, e in zip(many, entry_of):     # every key sits in the line its hash and pilot pick
-        h = ss.line_hash(ss.probe16(k))
-        b = h >> (64 - bucket_bits) if bucket_bits else 0
-        assert (ss.line_place(h, pilots[b]) * nlines) >> 64 == e // 4
-    assert len(many) / (4 * nlines) > 0.7          # lines mostly full

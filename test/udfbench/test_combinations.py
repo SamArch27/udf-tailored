@@ -30,7 +30,9 @@ def kept(doc: str) -> str:
     return json.dumps(flat)
 
 
-DOCS = ['["a","b","c","d"]', '["x"]', '[]', '["a","b"]', '["é","ü","ß","日本"]']
+DOCS = ['["a","b","c","d"]', '["x"]', '[]', '["a","b"]', '["é","ü","ß","日本"]',
+        # (escaped once per name, before the loop: stream_producers.hoist_json_escapes)
+        '["q\\"uote","back\\\\slash","tab\\tnl\\n","\\u0001ctl","emoji \\ud83d\\ude00","a long name of many bytes"]']
 COMPILED = False    # (every case: the compiled code answers exactly as CPython; json.loads is
                     # compiled for its predicted type, list[str], see hipy/lib/json.py)
 

@@ -120,10 +120,16 @@ class _SpecialNulls:
         self._con = con
 
     volatile = False      # (run_queries.py --volatile)
+    # UDFBench's file readers (file, file_q6, ..., file_q18b: a scalar function returning a whole
+    # file as one list) read a file, so they are volatile in fact. Registered as they are, a
+    # reader with constant arguments is constant-folded by DuckDB's optimizer -- q7 then spends
+    # 2.6 s in the expression rewriter turning its 25k-row result into a Value, in every variant
+    # alike, with --no-dictionary; volatile, it runs once in the UNNEST as under --volatile.
+    volatile_readers = False      # (run_queries.py --no-dictionary)
 
     def create_function(self, name, *a, **kw):
         kw.setdefault("null_handling", "special")
-        if self.volatile:
+        if self.volatile or (self.volatile_readers and re.fullmatch(r"file(_q\w+)?", name, re.I)):
             kw["side_effects"] = True
         return self._con.create_function(name, *a, **kw)
 
@@ -221,6 +227,7 @@ def main():
         # (DuckDB already calls a Python UDF on every row, side_effects or not: only the compiled
         # functions need it, see cppbackend's HIPY_UDF_NO_DICTIONARY)
         os.environ["HIPY_UDF_NO_DICTIONARY"] = "1"
+        _SpecialNulls.volatile_readers = True
     if args.volatile:
         _SpecialNulls.volatile = True
         os.environ["HIPY_UDF_VOLATILE"] = "1"

@@ -41,7 +41,14 @@ import hipy.ir as ir
 from hipy.opt.escape_analysis import (_ModuleIndex, _all_ops, _ascend_record_chain, _record_get_field,
                                       _ITER_FAMILY)
 
-_LOOKUP_ARG = {"dict.get": 0, "dict.contains": 0, "set.contains": 0}
+_LOOKUP_ARG = {"dict.get": 0, "dict.contains": 0, "set.contains": 0,
+               # (stream_producers.batch_filter_joins: the set the batched lookups probe)
+               "scalar.string.split.filter_join_lookup": 5,
+               "scalar.string.split_whitespace.filter_join_lookup": 5}
+# lookups made by builtin::string::filter_join_lookup (batched, SIMD): a table they probe gets a
+# Bloom filter (when large enough) and its hot tier must be a PackedTable
+_BATCHED = {"scalar.string.split.filter_join_lookup", "scalar.string.split_whitespace.filter_join_lookup"}
+MIN_BLOOM = 256
 _MASK = (1 << 64) - 1
 _PILOT_MUL = 0x9E3779B97F4A7C15
 
@@ -57,11 +64,17 @@ def _mix(x):
 
 
 def hash_bytes(b: bytes) -> int:
-    """builtin::phf::hash_bytes: FNV-1a over the bytes, finalized with splitmix64's mix."""
-    h = 0xCBF29CE484222325
-    for c in b:
-        h = ((h ^ c) * 0x100000001B3) & _MASK
-    return _mix(h ^ len(b))
+    """builtin::phf::hash_bytes: the bytes 8 at a time (little-endian, the last chunk zero-padded),
+    each folded in with one multiply and a shift, seeded with the length and finalized with
+    splitmix64's mix. (FNV-1a, a dependent multiply per byte, made a lookup of a 7-byte word cost
+    four times as much.)"""
+    n = len(b)
+    h = (0x9E3779B97F4A7C15 ^ (n * 0xC2B2AE3D27D4EB4F)) & _MASK
+    for i in range(0, n, 8):
+        c = int.from_bytes(b[i:i + 8].ljust(8, b"\0"), "little")
+        h = ((h ^ c) * 0xBF58476D1CE4E5B9) & _MASK
+        h ^= h >> 29
+    return _mix(h)
 
 
 def pack7(b: bytes) -> int:
@@ -117,72 +130,6 @@ def build_hashed(keys):
                 break
         if ok:
             return bucket_bits, slot_bits, pilots, slot_of
-    return None
-
-
-_LINE_HASH_ADD = 0x632BE59BD9B4E019
-
-
-def probe16(b: bytes) -> bytes:
-    """builtin::phf::LineTable's 16-byte entry / probe: the first 15 bytes, zero-padded, and the
-    length (capped at 255) in byte 15."""
-    head = b[:15]
-    return head + bytes(15 - len(head)) + bytes([min(len(b), 255)])
-
-
-def line_hash(p: bytes) -> int:
-    """LineTable::hash16 of a probe."""
-    lo = int.from_bytes(p[:8], "little")
-    hi = int.from_bytes(p[8:], "little")
-    h = ((lo ^ ((hi * _LINE_HASH_ADD) & _MASK)) * 0x9E3779B97F4A7C15) & _MASK
-    return h ^ (h >> 32)
-
-
-def line_place(h: int, pilot: int) -> int:
-    """LineTable::place: the 64-bit value whose fastrange picks the line."""
-    return ((h ^ ((pilot * 0xD6E8FEB86659FD93) & _MASK)) * 0xFF51AFD7ED558CCD) & _MASK
-
-
-def build_lines(keys, load=0.85, ways=4):
-    """(bucket_bits, nlines, pilots, entry_of_key) for the one-cache-line table, or None: every
-    key's line holds at most `ways` keys. Like build_hashed, but a pilot only has to find lines
-    with room left, so the lines can be filled to `load`."""
-    if not keys or any(len(k) >= 255 for k in keys):
-        return None
-    n = len(keys)
-    hashes = [line_hash(probe16(k)) for k in keys]
-    bucket_bits = max(0, (max(1, n // ways) - 1).bit_length())
-    buckets = [[] for _ in range(1 << bucket_bits)]
-    for i, h in enumerate(hashes):
-        buckets[h >> (64 - bucket_bits) if bucket_bits else 0].append(i)
-    order = sorted(range(len(buckets)), key=lambda b: -len(buckets[b]))
-    nlines = max(1, -(-n // int(ways * load)))
-    for _attempt in range(8):
-        fill = [0] * nlines
-        pilots = [0] * len(buckets)
-        line_of = [0] * n
-        ok = True
-        for b in order:
-            members = buckets[b]
-            if not members:
-                continue
-            for p in range(1 << 16):
-                lines = [(line_place(hashes[i], p) * nlines) >> 64 for i in members]
-                extra = {}
-                for ln in lines:
-                    extra[ln] = extra.get(ln, 0) + 1
-                if all(fill[ln] + c <= ways for ln, c in extra.items()):
-                    for i, ln in zip(members, lines):
-                        line_of[i] = ln * ways + fill[ln]
-                        fill[ln] += 1
-                    pilots[b] = p
-                    break
-            else:
-                ok = False
-                break
-        if ok:
-            return bucket_bits, nlines, pilots, line_of
-        nlines = int(nlines * 1.1) + 1
     return None
 
 
@@ -305,8 +252,112 @@ def _candidate(op):
     return None
 
 
-def build_table(keys, values):
-    """The table description cppbackend emits (see its ir.Constant case), or None."""
+# Predicted hot keys (an LLM's hint, benchmarking/UDFBench/extension/predictions.json's
+# "hot_keys"): the keys a table's lookups will mostly ask for, each with its predicted share of all
+# lookups (a dict key -> share). Set by the caller for one compilation. choose_hot decides from
+# the shares which of them -- if any -- go in a small table probed first (builtin::phf::Tiered),
+# the rest behind it. Only the speed of a lookup depends on the hint being right: every key is in
+# exactly one tier. (A set instead of a dict: no shares, every hinted key that fits goes in the hot
+# tier if at least MIN_HOT do -- for tests that need a tier whatever the costs.)
+HOT_KEYS = frozenset()
+MIN_HOT = 4
+MAX_HOT = 128           # (build_packed finds a collision-free multiplier for ~150 keys at most)
+# What choose_hot decided, per table it was asked about (for tests and the extension's manifest)
+DECISIONS = []
+
+
+def _packed_bits(n):
+    """The slot bits build_packed typically ends up with for n keys (its first tries, lo..lo+3, are
+    collision-free only with room to spare): for the cost estimate only."""
+    return max(1, (n - 1).bit_length()) + 2
+
+
+def choose_hot(keys, batched):
+    """The indices of `keys` (a table's keys) to put in its hot tier: [] for one table.
+
+    The cost model, per lookup. Every lookup pays the hot tier's probe h; a lookup the hot tier
+    answers no longer pays the main table's probe m. (A miss pays the Bloom filter, if any, either
+    way -- the batched lookups test it for all 8 keys at once -- so it cancels out.) With the hot
+    keys' predicted shares p sorted largest first, a hot tier of the top k saves
+
+        gain(k) = (p_1 + ... + p_k) * m  -  h(slots(k))
+
+    per lookup. h and m are measured once per machine (lookup_costs.py): h is the hot tier's
+    probe -- 8 keys at a time by SIMD for batched lookups, one PackedTable::index otherwise -- at
+    the size the top k need; m is the probe of the table behind it (a HashedTable of the remaining
+    keys, or a PackedTable if they all fit one). The k with the largest gain wins, if its gain is
+    positive. h grows only in steps (when the hot table outgrows a cache level), so k stops where
+    the next keys' shares no longer pay for the next step, or at the keys that cannot be in a
+    PackedTable (more than 7 bytes), or at MAX_HOT."""
+    if not HOT_KEYS:
+        return []
+    fits = [i for i, k in enumerate(keys) if k in HOT_KEYS and len(k) <= 7]
+    if not isinstance(HOT_KEYS, dict):
+        return fits if MIN_HOT <= len(fits) < len(keys) else []
+    from hipy.opt import lookup_costs
+    costs = lookup_costs.get()
+    simd = batched and costs["hot_simd"] and min(costs["hot_simd"].values()) > 0
+    h_tbl = costs["hot_simd"] if simd else costs["hot_scalar"]
+    fits.sort(key=lambda i: -HOT_KEYS[keys[i]])
+    best_k, best_gain, P, trace = 0, 0.0, 0.0, []
+    for k in range(1, min(len(fits), MAX_HOT, len(keys) - 1) + 1):
+        P += HOT_KEYS[keys[fits[k - 1]]]
+        n_rest = len(keys) - k
+        packed_rest = all(len(kk) <= 7 for kk in keys) and n_rest <= 4096
+        m = lookup_costs.by_bits(costs["hot_scalar"], _packed_bits(n_rest)) if packed_rest \
+            else lookup_costs.at(costs["hashed"], n_rest)
+        h = lookup_costs.by_bits(h_tbl, _packed_bits(k))
+        gain = P * m - h
+        trace.append((k, round(P, 4), round(h, 3), round(m, 3), round(gain, 3)))
+        if gain > best_gain + 1e-9:
+            best_k, best_gain = k, gain
+    DECISIONS.append({"keys": len(keys), "hinted_fit": len(fits), "batched": bool(batched), "chosen": best_k,
+                      "share": round(sum(HOT_KEYS[keys[i]] for i in fits[:best_k]), 4),
+                      "gain_ns": round(best_gain, 3), "trace": trace})
+    return fits[:best_k]
+
+
+def build_bloom(keys):
+    """builtin::phf::Filtered's filter: 1024 64-bit blocks, two bits of one block per key, from
+    builtin::phf::bloom_hash(first 8 bytes, little-endian and zero-padded; length)."""
+    bf = [0] * 1024
+    for k in keys:
+        x = int.from_bytes(k[:8].ljust(8, b"\0"), "little")
+        h = ((x ^ ((len(k) * 0x9E3779B97F4A7C15) & _MASK)) * 0xD6E8FEB86659FD93) & _MASK
+        h ^= h >> 32
+        bf[(h >> 54) & 1023] |= (1 << (h & 63)) | (1 << ((h >> 6) & 63))
+    return bf
+
+
+def _bloom_enabled():
+    import hipy.opt
+    return "bloom" not in hipy.opt.DISABLED
+
+
+def build_table(keys, values, bloom=False, batched=False):
+    """The table description cppbackend emits (see its ir.Constant case), or None. `batched`: the
+    table is probed by batched lookups (filter_join_lookup); `bloom`: put a Bloom filter in front
+    of its main table (or of the table behind its hot tier)."""
+    def filtered(t, ks):
+        if t is None or not bloom:
+            return t
+        return {"kind": "filtered", "inner": t, "bloom": build_bloom(ks), "keys": ks, "values": None}
+    # (hot keys of at most 7 bytes: the hot tier is a PackedTable, which the batched lookups probe
+    # 8 keys at a time; if no collision-free multiplier is found for the chosen keys, the ones with
+    # the smallest shares are dropped until one is)
+    hot = choose_hot(keys, batched)
+    while hot:
+        hot_set = set(hot)
+        cold = [i for i in range(len(keys)) if i not in hot_set]
+        pick = lambda idx: ([keys[i] for i in idx], None if values is None else [values[i] for i in idx])
+        t_hot, t_cold = _build_one(*pick(hot)), _build_one(*pick(cold))
+        if t_hot is not None and t_cold is not None and t_hot["kind"] == "packed":
+            return {"kind": "tiered", "hot": t_hot, "cold": filtered(t_cold, pick(cold)[0]), "keys": keys, "values": values}
+        hot = hot[:len(hot) * 3 // 4] if len(hot) > MIN_HOT else []
+    return filtered(_build_one(keys, values), keys)
+
+
+def _build_one(keys, values):
     if all(len(k) <= 7 for k in keys) and len(keys) <= 4096:
         found = build_packed(keys)
         if found is not None:
@@ -316,14 +367,6 @@ def build_table(keys, values):
                 slots[((pack7(k) * m) & _MASK) >> (64 - bits)] = i
             return {"kind": "packed", "mul": m, "bits": bits, "maxlen": max(len(k) for k in keys),
                     "slots": slots, "keys": keys, "values": values}
-    found = build_lines(keys) if LINES else None
-    if found is not None:
-        bucket_bits, nlines, pilots, entry_of = found
-        slots = [None] * (nlines * 4)
-        for i, e in enumerate(entry_of):
-            slots[e] = i
-        return {"kind": "lines", "bucket_bits": bucket_bits, "nlines": nlines, "pilots": pilots,
-                "slots": slots, "keys": keys, "values": values}
     found = build_hashed(keys)
     if found is None:
         return None
@@ -336,7 +379,6 @@ def build_table(keys, values):
 
 
 ENABLED = True
-LINES = True        # keys longer than 7 bytes: the one-cache-line table (else the PTHash-style one)
 
 
 def apply(module: ir.Module):
@@ -351,10 +393,13 @@ def apply(module: ir.Module):
                 continue
             # one table per distinct literal, however often it was traced (a module-level set is
             # one ir.Constant per reference, e.g. per inlined call)
+            # (a set probed by batched lookups: with a Bloom filter in front, if large enough)
+            batched = any(isinstance(u, ir.CallBuiltin) and u.name in _BATCHED for u in idx.uses_by_value.get(op.result, []))
+            bloom = cand[1] is None and len(cand[0]) >= MIN_BLOOM and _bloom_enabled() and batched
             key = (tuple(cand[0]), None if cand[1] is None else tuple(map(repr, cand[1])),
-                   str(getattr(op.result.type, "val_type", None)))
+                   str(getattr(op.result.type, "val_type", None)), bloom, batched)
             if key not in tables:
-                tables[key] = build_table(*cand)
+                tables[key] = build_table(*cand, bloom=bloom, batched=batched)
                 if tables[key] is not None:
                     tables[key]["val_type"] = None if cand[1] is None else op.result.type.val_type
             if tables[key] is not None:

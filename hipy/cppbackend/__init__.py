@@ -408,7 +408,8 @@ class CPPBackend:
     _OWNED_RESULT_BUILTINS = frozenset({
         "try_except", "try_or_default", "list.iter", "scalar.string.iter", "json.list_iter",
         "json.dict_iter_keys", "json.dict_iter_values", "json.dict_iter_items", "dict.iter_keys",
-        "dict.iter_items", "range.iter", "while.iter"}) | stream_producers.STREAM_ITERS
+        "dict.iter_items", "range.iter", "while.iter"}) | stream_producers.STREAM_ITERS \
+        | frozenset(stream_producers.FILTER_JOINS.values()) | frozenset(stream_producers.FILTER_JOIN_LOOKUPS.values())
 
     def _find_owned_records(self, fn: ir.Function):
         """The record values in `fn` that nothing else shares -- the result of a loop or a
@@ -617,7 +618,14 @@ class CPPBackend:
     # ---- perfect hash tables (hipy/opt/structure_specialization.py) ----------------------
     def phf_cpp_type(self, table):
         v = "bool" if table["val_type"] is None else self._phf_value_type(table["val_type"])
-        cls = {"packed": "PackedTable", "lines": "LineTable"}.get(table["kind"], "HashedTable")
+        if table["kind"] == "tiered":
+            for sub in (table["hot"], table["cold"]):
+                sub["val_type"] = table["val_type"]
+            return f"builtin::phf::Tiered<{v}, {self.phf_cpp_type(table['hot'])}, {self.phf_cpp_type(table['cold'])}>"
+        if table["kind"] == "filtered":
+            table["inner"]["val_type"] = table["val_type"]
+            return f"builtin::phf::Filtered<{self.phf_cpp_type(table['inner'])}>"
+        cls = {"packed": "PackedTable"}.get(table["kind"], "HashedTable")
         return f"builtin::phf::{cls}<{v}>"
 
     @staticmethod
@@ -664,6 +672,16 @@ class CPPBackend:
         table["cpp_name"] = name
         cls = self.phf_cpp_type(table)
         vt = table["val_type"]
+        if table["kind"] == "tiered":
+            hot, cold = self.generate_phf_constant(table["hot"]), self.generate_phf_constant(table["cold"])
+            self.global_constants += f"static const {cls} {name}{{&{hot}, &{cold}}};\n"
+            return name
+        if table["kind"] == "filtered":
+            inner = self.generate_phf_constant(table["inner"])
+            words = ", ".join(f"0x{b:x}ULL" for b in table["bloom"])
+            self.global_constants += (f"alignas(64) static const uint64_t {name}_bloom[{len(table['bloom'])}] = {{{words}}};\n"
+                                      f"static const {cls} {name}{{{name}_bloom, &{inner}}};\n")
+            return name
         slots = table["slots"]
         lines = []
         entries = "nullptr"
@@ -679,20 +697,6 @@ class CPPBackend:
             lines.append(f"static const uint64_t {name}_keys[{len(slots)}] = {{{keys}}};")
             lines.append(f"static const {cls} {name}{{{name}_keys, {entries}, 0x{table['mul']:x}ULL, "
                          f"{64 - table['bits']}u, {table['maxlen']}u}};")
-        elif table["kind"] == "lines":
-            from hipy.opt.structure_specialization import probe16
-            raw = b"".join(probe16(table["keys"][i]) if i is not None else b"\xff" * 16 for i in slots)
-            lines_init = ", ".join("{{" + ",".join(str(c) for c in raw[o:o + 64]) + "}}" for o in range(0, len(raw), 64))
-            lines.append(f"alignas(64) static const builtin::phf::Line {name}_lines[{table['nlines']}] = {{{lines_init}}};")
-            tails = "nullptr"
-            if any(i is not None and len(table["keys"][i]) > 15 for i in slots):
-                t = ", ".join(self._phf_bytes(table["keys"][i][15:]) if i is not None else "std::string_view()" for i in slots)
-                lines.append(f"static const std::string_view {name}_tails[{len(slots)}] = {{{t}}};")
-                tails = f"{name}_tails"
-            pilots = ", ".join(str(p) for p in table["pilots"])
-            lines.append(f"static const uint16_t {name}_pilots[{len(table['pilots'])}] = {{{pilots}}};")
-            lines.append(f"static const {cls} {name}{{{name}_pilots, {name}_lines, {tails}, {entries}, "
-                         f"{64 - table['bucket_bits']}u, {table['nlines']}ULL}};")
         else:
             keys = ", ".join(self._phf_bytes(table["keys"][i]) if i is not None else "std::string_view()" for i in slots)
             used = ", ".join("1" if i is not None else "0" for i in slots)
@@ -1282,6 +1286,12 @@ class CPPBackend:
                 prefix, sep, lst = (self.generate_value(x) for x in op.args)
                 fn = "builtin::json_join_list" if op.attributes.get("escaped") else "builtin::string::join_list"
                 return f"{self.generate_result(op.result)} = {fn}({prefix}, {sep}, *{lst});"
+            case "scalar.string.lower_first_concat":
+                # (peepholes._fuse_lower_first) a view of s, or of a buffer declared right here
+                s_, a_, b_ = (self.generate_value(x) for x in op.args)
+                buf = f"{self.generate_value(op.result)}_buf"
+                return (f"std::string {buf};\n"
+                        f"{self.generate_result(op.result)} = builtin::string::lower_first_concat({s_}, {a_}, {b_}, {buf});")
             case "scalar.string.concat_n":
                 # a + b + c + ...: one allocation of the total size (peepholes.fuse_concat_chains)
                 a = op.args[0]
@@ -1703,6 +1713,11 @@ class CPPBackend:
                 a = [self.generate_value(x) for x in op.args]
                 return (f"{self.generate_result(op.result)} = builtin::kmeans1d_labels(*{a[0]}, {a[1]}, {a[2]}, "
                         f"static_cast<double>({a[3]}), {a[4]});")
+            case "list.json_escape_each":
+                # (stream_producers.hoist_json_escapes) each element json.dumps-quoted, once
+                return self.generate_bulk_fill(
+                    op, "builtin::recycling_strings" if not op.result.type.boxed else "std::vector<std::string>",
+                    f"builtin::json_escape_each_into(__hipy_out, *{self.generate_value(op.args[0])});")
             case "itertools.combinations":
                 return (f"{self.generate_result(op.result)} = builtin::itertools_combinations("
                         f"*{self.generate_value(op.args[0])}, {self.generate_value(op.args[1])});")
@@ -1745,6 +1760,53 @@ class CPPBackend:
                 return f"""
     {self.generate_result(op.result)} = {self.generate_value(op.args[2])};
     {call}
+                """
+            case "scalar.string.split.filter_join_lookup":
+                # (stream_producers.batch_filter_joins) the split and its lookups batched, see
+                # builtin::string::filter_join_lookup; args = [s, d, maxsplit, sep, prefix, T]
+                s_, d_, _m, sep_, pre_, tbl = (self.generate_value(x) for x in op.args)
+                at = op.attributes
+                fields = ", ".join("__hipy_fj.first" if m == at["first"] else "std::move(__hipy_fj.second)"
+                                   for m, _ in op.result.type.members)
+                b = lambda k: "true" if at[k] else "false"
+                return f"""
+    {self.generate_result(op.result)};
+    {{
+        auto __hipy_fj = builtin::string::filter_join_lookup({s_}, {d_}, {sep_}, {pre_}, *{tbl}, {b("negate")}, {b("nonempty")}, {b("lower_first")});
+        {self.generate_value(op.result)} = std::make_tuple({fields});
+    }}
+                """
+            case "scalar.string.split.filter_join" | "scalar.string.split_whitespace.filter_join":
+                # (stream_producers.fuse_filter_joins) sep.join(x for x in s.split(d) if pred(x)):
+                # args = [pred, ro, iv, <the split's args>, sep]; the kept pieces appended to one
+                # string, which with the "first" flag becomes the record the loop used to return
+                pred_elem_t = self._loop_element_type(op)
+                elem = "__hipy_piece" if isinstance(pred_elem_t, ir.StringType) and pred_elem_t.view else "std::string(__hipy_piece)"
+                src, sep = op.args[3:-1], self.generate_value(op.args[-1])
+                f_m, a_m = op.attributes["first"], op.attributes["acc"]
+                init = op.args[2].producer
+                prefix = self.generate_value(init.values[a_m])
+                fn, ro = self.generate_value(op.args[0]), self.generate_value(op.args[1])
+                body = (f"[&](std::string_view __hipy_piece) {{ if ({fn}({ro}, std::tuple<>{{}}, {elem})) {{ "
+                        f"if (!__hipy_first) __hipy_out.append({sep}); __hipy_first = false; "
+                        f"__hipy_out.append(__hipy_piece); }} return true; }}")
+                if op.name == "scalar.string.split.filter_join":
+                    call = (f"builtin::string::split_for_each({self.generate_value(src[0])}, "
+                            f"{self.generate_value(src[1])}, {self.generate_value(src[2])}, {body});")
+                else:
+                    call = (f"builtin::string::split_whitespace_for_each({self.generate_value(src[0])}, "
+                            f"{self.generate_value(src[1])}, {body});")
+                fields = ", ".join("__hipy_first" if m == f_m else "std::move(__hipy_out)"
+                                   for m, _ in op.result.type.members)
+                return f"""
+    {self.generate_result(op.result)};
+    {{
+        std::string __hipy_out = builtin::pooled_string(std::string_view({prefix}).size() + std::string_view({self.generate_value(src[0])}).size());
+        __hipy_out.append({prefix});
+        bool __hipy_first = true;
+        {call}
+        {self.generate_value(op.result)} = std::make_tuple({fields});
+    }}
                 """
             case "list.length":
                 return f"{self.generate_result(op.result)} = {self.generate_value(op.args[0])}->size();"
@@ -1982,11 +2044,11 @@ class CPPBackend:
                 return f"""
     {self.generate_result(op.result)};
     {{
-        auto __hipy_i = {self.generate_value(op.args[0])}->index({self.generate_value(op.args[1])});
-        if (__hipy_i < 0) {{
+        auto __hipy_e = {self.generate_value(op.args[0])}->find({self.generate_value(op.args[1])});
+        if (__hipy_e == nullptr) {{
             {self._raise_or_fail("key not found")}
         }}
-        {self.generate_value(op.result)} = {self.generate_value(op.args[0])}->entries[__hipy_i].second;
+        {self.generate_value(op.result)} = __hipy_e->second;
     }}
     """
             case "dict.get":

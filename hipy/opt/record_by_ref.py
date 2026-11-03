@@ -36,6 +36,7 @@ _LOOPS = {
     "scalar.string.split.iter": ((0,), 1), "scalar.string.split_whitespace.iter": ((0,), 1),
     "re.findall_group1.iter": ((0,), 1), "dict.top_n_keys_by_value.iter": ((0,), 1),
     "itertools.combinations.iter": ((0,), 1),
+    "scalar.string.split.filter_join": ((0,), 1), "scalar.string.split_whitespace.filter_join": ((0,), 1),
 }
 _DIRECT_CALLERS = {"try_except"}    # call the function by name with its closure (see generate_builtin's call())
 
