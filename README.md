@@ -1,8 +1,6 @@
-# UDF Adaptivity
+# Tailored UDF Compilation
 
-Instead of compiling a single static version of a UDF which may be sub-optimal for its input data, we 
-instead choose to compiler multiple specializations for a given UDF and adapt between them at run-time.
-By tailoring the UDF code to the data at run-time, our approach can yield improved performance over static compilation approaches.
+Leverage a UDF's code, comments, and constants, to generate fast paths for Python UDFs.
 
 ## Building HiPy 
 
