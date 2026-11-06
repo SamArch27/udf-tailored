@@ -625,7 +625,7 @@ class CPPBackend:
         if table["kind"] == "filtered":
             table["inner"]["val_type"] = table["val_type"]
             return f"builtin::phf::Filtered<{self.phf_cpp_type(table['inner'])}>"
-        cls = {"packed": "PackedTable"}.get(table["kind"], "HashedTable")
+        cls = {"packed": "PackedTable", "hashset": "HashSetTable"}.get(table["kind"], "HashedTable")
         return f"builtin::phf::{cls}<{v}>"
 
     @staticmethod
@@ -681,6 +681,19 @@ class CPPBackend:
             words = ", ".join(f"0x{b:x}ULL" for b in table["bloom"])
             self.global_constants += (f"alignas(64) static const uint64_t {name}_bloom[{len(table['bloom'])}] = {{{words}}};\n"
                                       f"static const {cls} {name}{{{name}_bloom, &{inner}}};\n")
+            return name
+        if table["kind"] == "hashset":
+            # (keys and entries in key order; the hash set is built once, at load time)
+            n = len(table["keys"])
+            lines = [f"static const std::string_view {name}_keys[{n}] = {{{', '.join(self._phf_bytes(k) for k in table['keys'])}}};"]
+            entries = "nullptr"
+            if vt is not None:
+                v_cpp = self._phf_value_type(vt)
+                vals = ", ".join("{" + self._phf_value(vt, v) + "}" for v in table["values"])
+                lines.append(f"static const builtin::phf::Entry<{v_cpp}> {name}_entries[{n}] = {{{vals}}};")
+                entries = f"{name}_entries"
+            lines.append(f"static const {cls} {name}{{{name}_keys, {n}u, {entries}}};")
+            self.global_constants += "\n".join(lines) + "\n"
             return name
         slots = table["slots"]
         lines = []
@@ -888,6 +901,16 @@ class CPPBackend:
         (only valid inside one -- see self._in_try_fn): flags the failure
         for the enclosing try_except and returns a default result."""
         return f"{{ builtin::hipy_fail_try(); return {self._try_fn_ret}(); }}"
+
+    def _stop_on_fallback(self):
+        """Statement after a typed json.loads: if it asked for the CPython fallback (text that does
+        not fit the body's type), leave the function at once -- inside a try body through the
+        no-exception failure path -- rather than run the UDF on stand-in values until something
+        throws (a C++ exception costs microseconds). The answer is discarded either way: the flag
+        protocol hands the row to the next typed body or to CPython."""
+        if self._in_try_fn:
+            return f"if (builtin::hipy_fallback_pending()) {self._fail_try_stmt()}"
+        return f"if (builtin::hipy_fallback_pending()) return {self._try_fn_ret}();"
 
     def _loop_exit(self, op):
         """`if (!<flag>) break;` for a loop whose builtin carries a "stop_unless" attribute
@@ -1425,7 +1448,7 @@ class CPPBackend:
                 return self.generate_re_builtin(op)
             case "json.loads_list_str":
                 into = self._failable_loads_into("json_loads_list_str", self.generate_value(op.args[0]))
-                return self.generate_bulk_fill(op, "std::vector<std::string>", into)
+                return self.generate_bulk_fill(op, "std::vector<std::string>", into) + "\n" + self._stop_on_fallback()
             # ---- typed JSON handles: hipy/lib/json.py's json_list/json_dict, builtin.h's
             # "Typed JSON handles" block. Every one of these may request the CPython fallback.
             case "json.loads_handle":
@@ -1438,13 +1461,15 @@ class CPPBackend:
                 if self._in_try_fn:
                     # See _failable_loads_into: certainly-invalid text flags the try body failed,
                     # so the UDF's except body runs with no C++ exception thrown.
-                    return (f"static thread_local simdjson::dom::parser {parser};\n"
+                    return (f"struct {parser}_tag {{}}; simdjson::dom::parser& {parser} = builtin::hipy_site_parser<{parser}_tag>();\n"
                             f"{self.generate_result(op.result)};\n"
                             f"if (!builtin::json_loads_handle_try({parser}, {self.generate_value(op.args[0])}, "
-                            f"{root_is_list}, {self.generate_value(op.result)})) {self._fail_try_stmt()}")
-                return (f"static thread_local simdjson::dom::parser {parser};\n"
+                            f"{root_is_list}, {self.generate_value(op.result)})) {self._fail_try_stmt()}\n"
+                            f"{self._stop_on_fallback()}")
+                return (f"struct {parser}_tag {{}}; simdjson::dom::parser& {parser} = builtin::hipy_site_parser<{parser}_tag>();\n"
                         f"{self.generate_result(op.result)} = builtin::json_loads_handle({parser}, "
-                        f"{self.generate_value(op.args[0])}, {root_is_list});")
+                        f"{self.generate_value(op.args[0])}, {root_is_list});\n"
+                        f"{self._stop_on_fallback()}")
             case "json.null":
                 return f"{self.generate_result(op.result)} = builtin::json_null_element();"
             case "json.expect_list":
@@ -2032,6 +2057,8 @@ class CPPBackend:
                 return "if (builtin::hipy_take_null()) { builtin::hipy_request_fallback(); }"
             case "fallback.request":
                 return "builtin::hipy_request_fallback();"
+            case "guard.forced_miss":
+                return f"{self.generate_result(op.result)} = builtin::hipy_forced_miss();"
             case "fallback.take_retry":
                 return f"{self.generate_result(op.result)} = builtin::hipy_take_fallback_retry();"
             case "null.take":
@@ -2606,7 +2633,9 @@ class CPPBackend:
                     return ""
                 elem_t = self.generate_type(r.type.element_type)
                 set_t = self.generate_set_cpp_type(r.type.element_type)
-                elems = ", ".join(self.generate_constant(e) for e in v)
+                # (sorted: a Python set's iteration order varies between compilations, and the
+                # generated code would with it)
+                elems = ", ".join(self.generate_constant(e) for e in sorted(v, key=lambda e: (type(e).__name__, repr(e))))
                 init_list = f"std::initializer_list<{elem_t}>{{{elems}}}"
                 if not r.type.boxed:
                     # Proven by escape_analysis._is_container_producer's
@@ -2984,7 +3013,7 @@ class CPPBackend:
         for el in self.module.imports.items():
             python_init += f'mainModule.add_object("{el[0]}",py::module_::import("{el[1]}"));\n'
         for name, el in self.module.py_functions.items():
-            python_init += f'py::eval<pybind11::eval_single_statement>("{self.escape_for_cpp(el)}");\n'
+            python_init += f'py::exec("{self.escape_for_cpp(el)}");\n'   # (several statements: the fallback helper's defs and its slot)
         method_definitions = self.generate_module(self.module)
         self.enable_python |= self.enable_arrow
         self.enable_python |= self.enable_numpy
@@ -2998,6 +3027,22 @@ class CPPBackend:
                 "global_py_decl": "\n".join([f"py::object {name};" for name in self.global_py_constants.keys()]),
                 "global_py_init": "\n".join([f"{name} = {value};" for name, value in self.global_py_constants.items()]),
                 "global_py_deinit": "\n".join([f"{name} = {{}};" for name, value in self.global_py_constants.items()])}
+
+    def _module_has_typed_loads(self):
+        """Whether any function of the module parses JSON with a type (a typed json.loads)."""
+        for fn in self.module.block.ops:
+            if isinstance(fn, ir.Function):
+                for op in self._all_ops(fn.body):
+                    if isinstance(op, ir.CallBuiltin) and op.name in ("json.loads_handle", "json.loads_list_str"):
+                        return True
+        return False
+
+    @staticmethod
+    def _all_ops(block):
+        for op in block.ops:
+            yield op
+            for nested in op.get_nested_blocks():
+                yield from CPPBackend._all_ops(nested)
 
     def generate_duckdb_wrapper(self, sql_name=None, extension=False, ret_logical=None):
         """Emit a DuckDB vectorized-scalar-UDF wrapper around the entry function.
@@ -3015,6 +3060,10 @@ class CPPBackend:
         """
         func = self.module.func(self.fn_name)
         fallback = self.module.udf_fallback
+        # A typed json.loads in the UDF: a row it hands to CPython has had its JSON parsed already;
+        # the fallback then gets that document as Python objects (hipy_json_py.h) through
+        # _FALLBACK_HELPER's slot, read by the json.loads of the UDF's `<name>__hipy_reuse` copy.
+        reuse = bool(fallback) and self._module_has_typed_loads()
         if self.enable_python:
             raise NotImplementedError(
                 f"{self.fn_name}: DuckDB wrapper supports pure-C++ UDFs only (Python interop is required)")
@@ -3048,6 +3097,10 @@ class CPPBackend:
             # needs it. py_udf is declared after gil, so it is destroyed first.
             lines.append("    std::optional<py::gil_scoped_acquire> gil;")
             lines.append("    std::optional<py::object> py_udf;")
+            if reuse:
+                # (the fallback's json.loads slot, see below; None where the program has not
+                # installed it -- the UDF's own json.loads then parses as before)
+                lines.append("    std::optional<py::object> py_slot;")
         for i in range(n):
             lines.append(f"    duckdb::UnifiedVectorFormat in{i};")
             lines.append(f"    args.data[{i}].ToUnifiedFormat(count, in{i});")
@@ -3099,6 +3152,7 @@ class CPPBackend:
             else:
                 call_args.append(f"in{i}_data[idx{i}]")
         lines.append("        null_flag = false;")
+        lines.append("        builtin::hipy_next_row_guard();")    # (forced guard misses: off unless built for them)
         call = f"{self.fn_name}({', '.join(call_args)})"
         if not fallback:
             lines.append(f"        auto res = {call};")
@@ -3119,17 +3173,51 @@ class CPPBackend:
             lines.append("        } catch (...) {")
             lines.append("            if (!fallback_flag) throw;")
             lines.append("        }")
+            if reuse:
+                # (the sweep's forced misses, for a type-hinted UDF: a row made to miss goes to
+                # CPython even when it never reached a type guard -- an empty string, say -- as
+                # it would under HiPy, which hands every row to CPython; compiles away otherwise)
+                lines.append("        if (builtin::hipy_forced_miss()) fallback_flag = true;")
             lines.append("        if (builtin::hipy_take_fallback(fallback_flag)) {")
             lines.append("            null_flag = false;")
             lines.append("            if (!gil) gil.emplace();")
             lines.append("            if (!py_udf) {")
             lines.append("                py::module_ main = py::module_::import(\"__main__\");")
+            target = f'main.attr("{fallback}")'
+            if reuse:
+                lines.append(f"                const bool reuse = py::hasattr(main, \"_hipy_json_slot\") && py::hasattr(main, \"{fallback}__hipy_reuse\");")
+                lines.append("                py_slot.emplace(reuse ? py::object(main.attr(\"_hipy_json_slot\")) : py::object(py::none()));")
+                target = f'(reuse ? main.attr("{fallback}__hipy_reuse") : main.attr("{fallback}"))'
             if nested:
-                lines.append(f"                py_udf.emplace(main.attr(\"{fallback}\"));")
+                lines.append(f"                py_udf.emplace({target});")
             else:
-                lines.append(f"                py_udf.emplace(main.attr(\"_hipy_make_fallback\")(main.attr(\"{fallback}\"), \"{ret_sql}\"));")
+                lines.append(f"                py_udf.emplace(main.attr(\"_hipy_make_fallback\")({target}, \"{ret_sql}\"));")
             lines.append("            }")
-            lines.append(f"            py::object py_res = (*py_udf)({py_args});")
+            if reuse:
+                # the arguments as named objects: the slot names the very string object the UDF's
+                # json.loads must be called with to take the prebuilt document instead of parsing
+                for i, c in enumerate(call_args):
+                    cast = f"py::cast(*{c})" if isinstance(arg_phys[i], tuple) else f"py::cast({c})"
+                    lines.append(f"            py::object pa{i} = {cast};")
+                lines.append("            bool slot_set = false;")
+                lines.append("            if (!py_slot->is_none()) {")
+                lines.append("                PyObject* handed = nullptr;      // (one (str, result) tuple, or a list of them)")
+                for i, a in enumerate(func.args):
+                    if arg_phys[i] == "duckdb::string_t":
+                        lines.append(f"                if (const auto* doc = builtin::json_row_cache_doc(std::string_view(arg{i})))")
+                        lines.append("                    if (PyObject* built = builtin::json_to_py(*doc)) {")
+                        lines.append(f"                        PyObject* pair = PyTuple_Pack(2, pa{i}.ptr(), built);")
+                        lines.append("                        Py_DECREF(built);")
+                        lines.append("                        if (handed == nullptr) handed = pair;")
+                        lines.append("                        else { if (PyTuple_CheckExact(handed)) { PyObject* l = PyList_New(0); PyList_Append(l, handed); Py_DECREF(handed); handed = l; }")
+                        lines.append("                               PyList_Append(handed, pair); Py_DECREF(pair); }")
+                        lines.append("                    }")
+                lines.append("                if (handed != nullptr) { PyList_SetItem(py_slot->ptr(), 0, handed); slot_set = true; }   // (steals)")
+                lines.append("            }")
+                lines.append(f"            py::object py_res = (*py_udf)({', '.join(f'pa{i}' for i in range(len(call_args)))});")
+                lines.append("            if (slot_set) { Py_INCREF(Py_None); PyList_SetItem(py_slot->ptr(), 0, Py_None); }     // (not taken: not this row's)")
+            else:
+                lines.append(f"            py::object py_res = (*py_udf)({py_args});")
             lines.append("            if (py_res.is_none()) {")
             lines.append("                set_null(row);")
             lines.append("                continue;")

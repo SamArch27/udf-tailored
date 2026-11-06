@@ -161,3 +161,27 @@ def test_cost_model_no_tier_when_it_does_not_pay():
     assert _choose({"EUR": 0.45, "USD": 0.35, "GBP": 0.08, "$": 0.04}, eu, False, _FLAT) == []
     # tiny shares in front of a hashed table: 0.01 * 12 ns saved < 0.5 ns paid
     assert _choose({"the": 0.005, "of": 0.005}, ["the", "of"] + _LONG, True, _FLAT) == []
+
+
+# --- the progressive measurement's switches: ordinary hash-set tables (and tiers), scalar Bloom ---
+def _check_disabled(udf, hot, disabled):
+    import hipy.opt
+    saved = set(hipy.opt.DISABLED)
+    hipy.opt.DISABLED.update(disabled)
+    try:
+        _check(udf, hot)
+    finally:
+        hipy.opt.DISABLED.clear()
+        hipy.opt.DISABLED.update(saved)
+
+
+def test_hash_set_tables_and_tiers():
+    _check_disabled(tiers, ["the", "of", "and", "a", "in", "EUR", "USD", "GBP", "$"], ("perfect_hash",))
+    _check_disabled(lower_first, ["the", "of", "and", "a", "in"], ("perfect_hash",))
+
+
+def test_batched_hash_set_tiers_and_scalar_bloom():
+    _check_batched(filter_lower_first, ["the", "of", "and", "a", "in"], disabled=("perfect_hash",))
+    _check_batched(filter_lower_first, ["the", "of", "and", "a", "in"], disabled=("perfect_hash", "batching", "bloom"))
+    _check_batched(filter_lower_first, ["the", "of", "and", "a", "in"], disabled=("batching",))   # (Bloom, one key at a time)
+    _check_batched(filter_plain, ["the", "of", "a"], disabled=("perfect_hash", "batching"))

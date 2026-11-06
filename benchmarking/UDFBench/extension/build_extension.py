@@ -20,6 +20,36 @@ from its own source (engines/duckdb/udfs/scalar/<name>.py, only the unused `self
                         batched lookups probe the one perfect hash table directly)
     <name>_no_<pass>    _tailored with one pass off (hipy/opt/__init__.py's PASSES)
 
+With --variant-set progressive, instead the paper's cumulative steps, in the architecture
+figure's order; each adds one optimization to the one before:
+
+    <name>_hipy         every added optimization off, no prediction; a UDF that cannot be compiled
+                        without its JSON type hands every row to CPython (the fallback flag)
+    <name>_t_guard      + type specialization: the predicted JSON types, guarded       type
+                        (compile_typed_multi)                                          specialization
+    <name>_t_unbox      + object unboxing
+    <name>_t_copy       + copy elision
+    <name>_t_pipe       + operator pipelining
+    <name>_s_guard      + shape guards: the predicted shapes' guards, the fast path    shape
+                        on the plain string                                            specialization
+    <name>_s_fold       + constant folding of the shape's layout (compile_shaped)
+    <name>_x_phf        + perfect hash specialization of every hinted table            structure
+    <name>_x_bloom      + a Bloom filter in front of a large set                       specialization
+    <name>_x_simd       + SIMD/vectorization: lookups probed in batches
+    <name>_x_hotcold    + hot-cold key separation: the predicted hot keys in a tier
+                        of their own, where the cost model says so
+    <name>_x_regex      + regex compilation
+    <name>_x_tries      + suffix tries
+    <name>_tailored     everything (the same code as the UDF's last step)
+
+The hash-table passes (perfect hashing, Bloom filters, hot-cold tiers, batched probing) apply
+only to a UDF with a structure hint (predicted hot keys); one without keeps its constant sets
+and dicts as ordinary hash tables, in every variant.
+
+A UDF has one kind of hint (or none), so a step of another kind leaves its code unchanged: its
+progression is the steps that change it (the unboxing, copy elision and pipelining steps then
+being one "general passes" step for a UDF without a type).
+
 Every variant is built for every UDF (an ablation of something a UDF has no prediction for is
 the same code as _tailored), so that rewriting a query to one variant never leaves a UDF on
 CPython.
@@ -86,6 +116,7 @@ def sql_type(a):
     return SQL_TYPES[a].__hipy_create_type__()
 EXTENSION = "hipy_udfbench"
 DUCKDB_VERSION = "v1.5.5"
+FORCEABLE_GUARDS = False
 DUCKDB_SRC = None     # --duckdb-src: build against this DuckDB source tree instead of the vendored header
 PLATFORM = "linux_amd64"
 
@@ -119,6 +150,28 @@ def load_udf(udfbench, fn_name):
     return getattr(mod, fn_name)
 
 
+_DEFAULT = {"VARCHAR": '""', "BIGINT": "0", "DOUBLE": "0.0", "VARCHAR[]": '[""]', "BIGINT[]": "[0]", "DOUBLE[]": "[0.0]"}
+
+
+def fallback_stub(name, arg_types, ret, struct_fields=None):
+    """HiPy's baseline for a UDF it cannot compile (JSON without a type): a compiled function of
+    the same signature that hands every row to CPython -- the original UDF answers it, in-process,
+    through the same flag protocol as any other fallback."""
+    if ret == "STRUCT":
+        value = "(" + ", ".join(_DEFAULT[t] for _, t in struct_fields) + ("," if len(struct_fields) == 1 else "") + ")"
+    else:
+        value = _DEFAULT[ret]
+    params = ", ".join(f"a{i}" for i in range(len(arg_types)))
+    src = f"from hipy import intrinsics\n\n\ndef {name}({params}):\n    intrinsics.request_fallback()\n    return {value}\n"
+    filename = f"<hipy-fallback:{name}>"
+    linecache.cache[filename] = (len(src), None, src.splitlines(keepends=True), filename)
+    mod = types.ModuleType(f"hipy_fallback_{name}")
+    mod.__file__ = filename
+    sys.modules[mod.__name__] = mod
+    exec(compile(src, filename, "exec"), mod.__dict__)
+    return getattr(mod, name)
+
+
 def _compile(pyfunc, arg_types, json_types, shapes, disabled, fallback_fn, emit, dumps_type=None, hot_keys=None):
     # (json.loads / json.dumps compile only with a type annotation, see hipy/lib/json.py: the
     # predicted json.loads types, or for a UDF that only serializes, json.dumps's argument type)
@@ -131,7 +184,8 @@ def _compile(pyfunc, arg_types, json_types, shapes, disabled, fallback_fn, emit,
         fn = HLCFunction(pyfunc)
         fn.python_fallback = pyfunc
     if shapes:
-        fn = speculative.compile_shaped(pyfunc, shapes, inner=fn)
+        # ("shape_folding" off, the progressive measurement: the guards without the folded layout)
+        fn = speculative.compile_shaped(pyfunc, shapes, inner=fn, fold="shape_folding" not in disabled)
     if fallback_fn is not None:
         fn.python_fallback = fallback_fn        # (what answers a row compiled code hands over)
     saved = set(hipy_opt.DISABLED)
@@ -214,6 +268,7 @@ namespace py = pybind11;
 #include "builtin.h"
 #include "duckdb.hpp"
 #include "hipy_duckdb_values.h"
+#include "hipy_json_py.h"
 #include <optional>
 """
 
@@ -242,6 +297,8 @@ def build(sources, out_dir, jobs):
         inc = [f"-I{os.path.join(DUCKDB_SRC, 'src', 'include')}"] + \
               [f"-I{os.path.join(DUCKDB_SRC, d)}" for d in package_build.third_party_includes()] + inc
     flags = ["-std=c++20", "-O3", "-march=native", "-fPIC", "-fvisibility=hidden", "-DNDEBUG", "-w"]
+    if FORCEABLE_GUARDS:
+        flags.append("-DHIPY_FORCEABLE_GUARDS")     # (the hint-correctness sweep: see builtin_commons.h)
     objs, procs = [], []
     units = sources + [os.path.join(cpp, "simdjson.cpp")]
     for src in units:
@@ -289,8 +346,16 @@ def main():
     ap.add_argument("--duckdb-src", help="a DuckDB source checkout (e.g. v2.0.0) to build against; "
                                          "the extension then loads into that version")
     ap.add_argument("--duckdb-version", help="its version tag, e.g. v2.0.0 (with --duckdb-src)")
+    ap.add_argument("--variant-set", choices=("ablation", "progressive", "sweep"), default="ablation",
+                    help="ablation: generic, tailored and one-off variants; progressive: the cumulative steps; "
+                         "sweep: hipy, tailored and (shape and hot-key UDFs) nohint, for the hint-correctness sweep")
+    ap.add_argument("--sweep-hot-keys", help="JSON {udf: {pct: {key: share}}}: with --variant-set sweep, a variant "
+                                             "hk<pct> per entry, its hot tier built from those keys (paper_experiments.py)")
+    ap.add_argument("--forceable-guards", action="store_true",
+                    help="compile in the forced guard misses (HIPY_GUARD_FAIL_RATE at run time): the sweep only")
     args = ap.parse_args()
-    global DUCKDB_SRC, DUCKDB_VERSION
+    global DUCKDB_SRC, DUCKDB_VERSION, FORCEABLE_GUARDS
+    FORCEABLE_GUARDS = args.forceable_guards
     if args.duckdb_src:
         DUCKDB_SRC = os.path.abspath(args.duckdb_src)
         DUCKDB_VERSION = args.duckdb_version or DUCKDB_VERSION
@@ -304,6 +369,26 @@ def main():
                 ("no_shape", "all", False, set(), True), ("no_hot_keys", "all", True, set(), False),
                 ("no_hot_keys_bloom", "all", True, {"bloom"}, False)]
     variants += [(f"no_{p}", "all", True, {p}, True) for p in hipy_opt.PASSES]
+    if args.variant_set in ("progressive", "sweep"):
+        ALL = set(hipy_opt.PASSES) | set(hipy_opt.SUB_PASSES)
+        GENERAL = {"unboxing", "copy_elision", "pipelining"}
+        X = {"bloom", "batching", "regex", "tries"}         # (off at the first structure step)
+        variants = [("hipy", None, False, ALL, False),
+                    ("t_guard", "all", False, ALL, False),
+                    ("t_unbox", "all", False, ALL - {"unboxing"}, False),
+                    ("t_copy", "all", False, ALL - {"unboxing", "copy_elision"}, False),
+                    ("t_pipe", "all", False, ALL - GENERAL, False),
+                    ("s_guard", "all", True, ALL - GENERAL | {"shape_folding"}, False),
+                    ("s_fold", "all", True, ALL - GENERAL, False),
+                    ("x_phf", "all", True, X, False),
+                    ("x_bloom", "all", True, X - {"bloom"}, False),
+                    ("x_simd", "all", True, {"regex", "tries"}, False),
+                    ("x_hotcold", "all", True, {"regex", "tries"}, True),
+                    ("x_regex", "all", True, {"tries"}, True),
+                    ("x_tries", "all", True, set(), True),
+                    ("tailored", "all", True, set(), True)]
+        if args.variant_set == "sweep":
+            variants = [v for v in variants if v[0] in ("hipy", "tailored")]
 
     sources, registrations, skipped, manifest, notes = [], [], {}, {}, {}
     import row_udfs
@@ -323,7 +408,23 @@ def main():
             (struct_type(struct_fields) if struct_fields else logical_type(ret))
         code, regs, built = [], [], []
         predicted = pred.get("types") or ([pred["type"]] if pred.get("type") else [])
-        for vname, use_types, use_shape, disabled, use_hot in variants:
+        sweep_hk = json.load(open(args.sweep_hot_keys)).get(sql_name, {}) if args.sweep_hot_keys else {}
+        sweep_extra = []
+        if args.variant_set == "sweep":
+            # (the sweep's baseline: Tailored's own code without the hint -- every pass on, the
+            # predicted shapes or hot keys not used; a type-hinted UDF's is HiPy, which without
+            # its type hands every row to CPython)
+            if pred.get("shapes"):
+                sweep_extra = [("nohint", "all", False, set(), True, None)]
+            elif pred.get("hot_keys"):
+                sweep_extra = [("nohint", "all", True, set(), False, None)]
+        udf_variants = [v + (None,) for v in variants] + sweep_extra + \
+            [(f"hk{p}", "all", True, set(), True, hk) for p, hk in sorted(sweep_hk.items(), key=lambda kv: int(kv[0]))]
+        for vname, use_types, use_shape, disabled, use_hot, hot_override in udf_variants:
+            if not pred.get("hot_keys"):
+                # (the hash-table passes act on hinted tables only: without a structure hint a
+                # UDF's constant sets and dicts stay ordinary hash tables)
+                disabled = set(disabled) | {"structure", "perfect_hash", "bloom", "batching"}
             json_types = predicted if use_types == "all" else predicted[:1] if use_types == "top1" else None
             shapes = pred.get("shapes") if use_shape else None
             try:
@@ -332,7 +433,7 @@ def main():
                 dumps_type = pred.get("dumps") if use_types else None
                 (c, r), compiled_types = compile_variant(pyfunc, arg_types, json_types, shapes, disabled,
                                                          fallback_fn, emit, dumps_type,
-                                                         pred.get("hot_keys") if use_hot else None)
+                                                         (hot_override or pred.get("hot_keys")) if use_hot else None)
                 if vname == "tailored" and structure_specialization.DECISIONS:
                     # (the hot-tier cost model's decision per table: in the manifest's notes)
                     notes.setdefault(sql_name, {})["hot_tier"] = [{k: v for k, v in d.items() if k != "trace"}
@@ -340,6 +441,21 @@ def main():
                 if json_types and compiled_types != list(json_types):
                     notes.setdefault(sql_name, {})[vname] = f"types compiled: {compiled_types} of {list(json_types)}"
             except Exception as e:
+                if vname == "hipy" and args.variant_set in ("progressive", "sweep"):
+                    # (the baseline every UDF has: HiPy with its fallback flag -- CPython answers
+                    # each row a UDF HiPy cannot compile)
+                    try:
+                        stub = fallback_stub(fn_name, arg_types, ret, struct_fields)
+                        (c, r), _ = compile_variant(stub, arg_types, None, None, disabled,
+                                                    fallback_fn or pyfunc, emit)
+                        notes.setdefault(sql_name, {})["hipy"] = "CPython fallback for every row: " + \
+                            f"{type(e).__name__}: {str(e).splitlines()[0][:160] if str(e) else ''}"
+                        code.append(c)
+                        regs.append(r)
+                        built.append(vname)
+                        continue
+                    except Exception as e2:
+                        e = e2
                 skipped[f"{sql_name}_{vname}"] = f"{type(e).__name__}: {str(e).splitlines()[0][:200] if str(e) else ''}"
                 if os.environ.get("HIPY_EXT_DEBUG"):
                     traceback.print_exc()

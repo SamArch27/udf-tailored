@@ -73,8 +73,9 @@ def fn_stop():
 
 
 def test_set_hashed():
-    # keys longer than 7 bytes: the PTHash-style table over the whole string
-    assert set(_tables(fn_stop)) == {"hashed"}
+    # keys longer than 7 bytes: the PTHash-style table over the whole string (304 keys: with a Bloom
+    # filter in front, structure_specialization.MIN_BLOOM)
+    assert set(_tables(fn_stop)) == {"filtered"}
     hipy.interpreter.check_prints(fn_stop, "\n" + "\n".join(str(stop(w)) for w in PROBES) + "\n", debug=False)
 
 

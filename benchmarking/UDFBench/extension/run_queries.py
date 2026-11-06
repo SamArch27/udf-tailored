@@ -83,6 +83,9 @@ def install_fallbacks(udfbench, manifest):
         fn = getattr(row_udfs, info["function"]) if info.get("module") == "row_udfs" \
             else load_udf(udfbench, info["function"])
         setattr(__main__, info["function"], fn)
+        # (the compiled variants' fallback: a copy whose json.loads can take the row's document
+        # the typed code already parsed; HiPy's own fallback keeps calling the UDF as it is)
+        setattr(__main__, info["function"] + "__hipy_reuse", __main__._hipy_reuse_copy(fn))
 
 
 def statements(sql):

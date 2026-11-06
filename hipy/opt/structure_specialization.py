@@ -351,13 +351,21 @@ def build_table(keys, values, bloom=False, batched=False):
         cold = [i for i in range(len(keys)) if i not in hot_set]
         pick = lambda idx: ([keys[i] for i in idx], None if values is None else [values[i] for i in idx])
         t_hot, t_cold = _build_one(*pick(hot)), _build_one(*pick(cold))
-        if t_hot is not None and t_cold is not None and t_hot["kind"] == "packed":
+        if t_hot is not None and t_cold is not None and t_hot["kind"] in ("packed", "hashset"):
             return {"kind": "tiered", "hot": t_hot, "cold": filtered(t_cold, pick(cold)[0]), "keys": keys, "values": values}
         hot = hot[:len(hot) * 3 // 4] if len(hot) > MIN_HOT else []
     return filtered(_build_one(keys, values), keys)
 
 
+def _perfect_hash_enabled():
+    import hipy.opt
+    return "perfect_hash" not in hipy.opt.DISABLED
+
+
 def _build_one(keys, values):
+    if not _perfect_hash_enabled():
+        # (the progressive measurement's step before perfect hashing: an ordinary hash set)
+        return {"kind": "hashset", "keys": keys, "values": values}
     if all(len(k) <= 7 for k in keys) and len(keys) <= 4096:
         found = build_packed(keys)
         if found is not None:
@@ -395,7 +403,9 @@ def apply(module: ir.Module):
             # one ir.Constant per reference, e.g. per inlined call)
             # (a set probed by batched lookups: with a Bloom filter in front, if large enough)
             batched = any(isinstance(u, ir.CallBuiltin) and u.name in _BATCHED for u in idx.uses_by_value.get(op.result, []))
-            bloom = cand[1] is None and len(cand[0]) >= MIN_BLOOM and _bloom_enabled() and batched
+            # (a Bloom filter in front of a large set: tested 8 keys at a time by batched lookups,
+            # one key at a time otherwise -- only filterstopwords' 3,881 words reach MIN_BLOOM)
+            bloom = cand[1] is None and len(cand[0]) >= MIN_BLOOM and _bloom_enabled()
             key = (tuple(cand[0]), None if cand[1] is None else tuple(map(repr, cand[1])),
                    str(getattr(op.result.type, "val_type", None)), bloom, batched)
             if key not in tables:

@@ -1,6 +1,8 @@
 #ifndef BUILTIN_COMMONS_H
 #define BUILTIN_COMMONS_H
+#include <cstdlib>
 #include <atomic>
+#include <memory>
 #include<memory>
 #include <new>
 #include<vector>
@@ -33,6 +35,29 @@ namespace builtin {
     };
 
     // ---------------------------------------------------------------------
+    // Thread-local state, read cheaply. The UDFs are a shared library DuckDB dlopen()s, where a
+    // thread_local's default access is a call (__tls_get_addr) to find this thread's block. Small
+    // trivially-initialized ones are therefore initial-exec -- one fs-relative load -- and a large
+    // or constructed one is reached through hipy_tls<T, Tag>(): an initial-exec pointer to it on
+    // the heap, set the first time on each thread. Initial-exec places the library's whole TLS
+    // block in the static TLS a dlopen'ed library may use (glibc: 512 bytes spare by default),
+    // so nothing large may be thread_local itself.
+    // ---------------------------------------------------------------------
+#define HIPY_TLS_IE __attribute__((tls_model("initial-exec")))
+    template <class T, class Tag = T>
+    inline T& hipy_tls() {
+        HIPY_TLS_IE static thread_local T* p = nullptr;
+        if (__builtin_expect(p == nullptr, 0)) {
+            // (on the heap, owned by an 8-byte thread_local: initial-exec puts the library's whole
+            // TLS block in the static TLS, so the block itself must stay small)
+            static thread_local std::unique_ptr<T> owner;
+            owner.reset(new T());
+            p = owner.get();
+        }
+        return *p;
+    }
+
+    // ---------------------------------------------------------------------
     // Sticky "null" flag: set whenever a value that was conceptually
     // Python's `None` (e.g. a `return None` guard/sentinel branch such as
     // `attempt = helper(...); if attempt: ...`) gets merged with a real,
@@ -48,7 +73,7 @@ namespace builtin {
     // thread_local so it is safe if multiple UDF invocations ever run
     // concurrently on different threads.
     // ---------------------------------------------------------------------
-    inline thread_local bool hipy_null_flag = false;
+    HIPY_TLS_IE inline thread_local bool hipy_null_flag = false;
 
     inline void hipy_set_null() {
         hipy_null_flag = true;
@@ -79,10 +104,40 @@ namespace builtin {
     // Sticky and thread_local, like the null flag. Code compiled without a Python fallback
     // never reads it.
     // ---------------------------------------------------------------------
-    inline thread_local bool hipy_fallback_flag = false;
+    HIPY_TLS_IE inline thread_local bool hipy_fallback_flag = false;
     inline std::atomic<uint64_t> hipy_fallback_count{0};      // rows answered by CPython (statistics)
 
     inline void hipy_request_fallback() { hipy_fallback_flag = true; }
+
+    // Forced guard misses (the paper's hint-correctness sweep only): built with
+    // -DHIPY_FORCEABLE_GUARDS, a fraction HIPY_GUARD_FAIL_RATE (0..1, environment) of the rows
+    // fail every type and shape guard as a row that does not match its hint would -- spread
+    // evenly, the same rows every run; the DuckDB wrapper decides once per row. Without the macro
+    // the check is a constant false and compiles away.
+    // The DuckDB wrapper's row number on this thread (0: not in a wrapper's row loop): what lets
+    // the calls of one row share a parsed JSON document (builtin.h's JSON row cache).
+    HIPY_TLS_IE inline thread_local uint64_t hipy_row_epoch = 0;
+#ifdef HIPY_FORCEABLE_GUARDS
+    // (initial-exec: every guard reads this, and in a shared library a thread_local's default
+    // access is a __tls_get_addr call -- a cost of the test harness, not of a hint; one bool
+    // fits in the static TLS a dlopen'ed library may use)
+    HIPY_TLS_IE inline thread_local bool hipy_guard_miss = false;
+    inline double hipy_guard_fail_rate() {
+        static const double rate = [] { const char* v = std::getenv("HIPY_GUARD_FAIL_RATE"); return v ? std::atof(v) : 0.0; }();
+        return rate;
+    }
+    inline void hipy_next_row_guard() {
+        ++hipy_row_epoch;
+        HIPY_TLS_IE static thread_local double acc = 0.0;
+        acc += hipy_guard_fail_rate();
+        hipy_guard_miss = acc >= 1.0 - 1e-9;
+        if (hipy_guard_miss) acc -= 1.0;
+    }
+    inline bool hipy_forced_miss() { return hipy_guard_miss; }
+#else
+    inline void hipy_next_row_guard() { ++hipy_row_epoch; }
+    constexpr bool hipy_forced_miss() { return false; }
+#endif
     inline bool hipy_fallback_pending() { return hipy_fallback_flag; }
     inline void hipy_clear_fallback() { hipy_fallback_flag = false; }
     inline bool hipy_take_fallback() {
@@ -131,7 +186,7 @@ namespace builtin {
     // helper functions) keep going through the call site's catch(...).
     // thread_local for the same reason as hipy_null_flag.
     // ---------------------------------------------------------------------
-    inline thread_local bool hipy_try_failed_flag = false;
+    HIPY_TLS_IE inline thread_local bool hipy_try_failed_flag = false;
 
     inline void hipy_fail_try() {
         hipy_try_failed_flag = true;
@@ -353,9 +408,10 @@ namespace builtin {
     // json_join_list, concat_n) take one from here: no malloc/free per string once warm. Per
     // thread, bounded.
     // ---------------------------------------------------------------------
-    inline thread_local std::vector<std::string> hipy_string_pool;
+    struct StringPoolTag {};
+    inline std::vector<std::string>& hipy_string_pool() { return hipy_tls<std::vector<std::string>, StringPoolTag>(); }
     inline std::string pooled_string(size_t reserve) {
-        auto& pool = hipy_string_pool;
+        auto& pool = hipy_string_pool();
         if (!pool.empty()) {
             std::string s = std::move(pool.back());
             pool.pop_back();
@@ -368,7 +424,7 @@ namespace builtin {
         return s;
     }
     inline void recycle_string(std::string&& s) {
-        auto& pool = hipy_string_pool;
+        auto& pool = hipy_string_pool();
         if (s.capacity() > 15 && pool.size() < 1024) pool.push_back(std::move(s));
     }
 

@@ -368,7 +368,7 @@ def stage_expr(expr, context: StageContext):
             only_tested = getattr(expr, "_hipy_bool_ctx", False)
             analyzer = VariableAnalyzer()
             analyzer.visit(r)
-            required_variables = list(analyzer.read_variables.intersection(context.available_variables))
+            required_variables = sorted(analyzer.read_variables.intersection(context.available_variables))
             tmp_variable = get_tmp_name()
             right_fn = stage_tmp_function([ast.Assign(
                 targets=[ast.Name(id=tmp_variable, lineno=lineno, col_offset=col_offset, ctx=ast.Store())], value=r,
@@ -886,7 +886,7 @@ def stage_stmt(stmt, context: StageContext):
             new_if = body_analyzer.written_variables - available_variables
             changed_else = else_analyzer.written_variables.intersection(available_variables)
             new_else = else_analyzer.written_variables - available_variables
-            changed_variables = list(changed_if.union(changed_else).union(new_if.intersection(new_else)))
+            changed_variables = sorted(changed_if.union(changed_else).union(new_if.intersection(new_else)))
             required_variables = list(
                 (body_analyzer.read_variables.union(else_analyzer.read_variables)).intersection(available_variables))
             required_variables += [x for x in changed_variables if
@@ -942,8 +942,10 @@ def stage_stmt(stmt, context: StageContext):
             body_analyzer.visit(test)
             changed_variables = body_analyzer.written_variables.intersection(available_variables)
             read_variables = body_analyzer.read_variables.intersection(available_variables)
-            read_only_inputs = list(read_variables - changed_variables)
-            iter_vals = list(changed_variables)
+            # (sorted: a set's order follows the process's string hashing, and the generated code with it)
+            read_only_inputs = sorted(read_variables - changed_variables)
+            iter_vals = sorted(changed_variables)
+            changed_variables = iter_vals       # (the loop function returns them in this order too)
             required_variables = read_only_inputs + iter_vals
             body_fn = stage_tmp_function(body, required_variables, changed_variables, context, lineno, col_offset)
             test_fn = plain_function([ast.Return(test, lineno=lineno, col_offset=col_offset)], required_variables,
@@ -977,8 +979,10 @@ def stage_stmt(stmt, context: StageContext):
             target_names = {n.id for n in ast.walk(target) if isinstance(n, ast.Name)}
             changed_variables = (body_analyzer.written_variables | target_names).intersection(available_variables)
             read_variables = body_analyzer.read_variables.intersection(available_variables)
-            read_only_inputs = list(read_variables - changed_variables)
-            iter_vals = list(changed_variables)
+            # (sorted: a set's order follows the process's string hashing, and the generated code with it)
+            read_only_inputs = sorted(read_variables - changed_variables)
+            iter_vals = sorted(changed_variables)
+            changed_variables = iter_vals       # (the loop function returns them in this order too)
             required_variables = read_only_inputs + iter_vals
             targetname = get_tmp_name()
             bind_target = ast.Assign(targets=[target],
@@ -1032,7 +1036,7 @@ def stage_stmt(stmt, context: StageContext):
             new_try = body_analyzer.written_variables - available_variables
             changed_except = else_analyzer.written_variables.intersection(available_variables)
             new_except = else_analyzer.written_variables - available_variables
-            changed_variables = list(changed_try.union(changed_except).union(new_try.intersection(new_except)))
+            changed_variables = sorted(changed_try.union(changed_except).union(new_try.intersection(new_except)))
             try_binder = BindFreeVars(available_variables, new_try, lineno, col_offset)
             except_binder = BindFreeVars(available_variables, new_except, lineno, col_offset)
 
@@ -1941,7 +1945,52 @@ _FALLBACK_HELPER = '''def _hipy_make_fallback(fn, ret):
                 return v
         return convert(v)
 
-    return call'''
+    return call
+
+
+# The fallback of a UDF with a typed json.loads (cppbackend's generate_duckdb_wrapper): the row's
+# JSON, already parsed by the typed code, arrives as Python objects in _hipy_json_slot, as
+# (the argument's str object, its json.loads result). A copy of the UDF whose `json` is the shim
+# below takes it -- once, and only for that very string object; anything else is json.loads's.
+# (A list of such pairs: a UDF may parse several of its arguments.)
+_hipy_json_slot = [None]
+
+
+def _hipy_make_json_shim():
+    # (a module like json -- json.dumps and the rest are its own, found as fast as json's --
+    # whose loads takes the handed-over document: the slot holds one (str, result) pair, or a
+    # list of them when the wrapper handed over several arguments)
+    import json as real
+    import types
+    shim = types.ModuleType("json")
+    shim.__dict__.update(real.__dict__)
+    real_loads = real.loads
+
+    def loads(s, *args, **kwargs):
+        handed = _hipy_json_slot[0]
+        if handed is not None and not args and not kwargs:
+            if type(handed) is tuple:
+                if s is handed[0]:
+                    _hipy_json_slot[0] = None
+                    return handed[1]
+            else:
+                for i, pair in enumerate(handed):
+                    if s is pair[0]:
+                        del handed[i]
+                        return pair[1]
+        return real_loads(s, *args, **kwargs)
+    shim.loads = loads
+    return shim
+
+
+_hipy_json_shim = _hipy_make_json_shim()
+
+
+def _hipy_reuse_copy(fn):
+    import types
+    g = dict(fn.__globals__)
+    g["json"] = _hipy_json_shim
+    return types.FunctionType(fn.__code__, g, fn.__name__, fn.__defaults__, fn.__closure__)'''
 
 
 def _register_udf_fallback(fn, module):

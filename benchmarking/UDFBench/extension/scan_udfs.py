@@ -117,9 +117,10 @@ def build_inputs(args, manifest, harness, udfs):
             continue
         if con is None:
             con = connect(args, manifest, harness, args.db, read_only=True)
-        n = ROWS.get(u, args.rows)
+        n = None if args.full_inputs else ROWS.get(u, args.rows)
         t0 = time.perf_counter()
-        con.execute(f"COPY (select * from ({INPUTS[u]}) limit {n}) TO '{path}' (FORMAT parquet)")
+        limit = "" if n is None else f" limit {n}"
+        con.execute(f"COPY (select * from ({INPUTS[u]}){limit}) TO '{path}' (FORMAT parquet)")
         print(f"  inputs {u}: {con.execute(f'select count(*) from read_parquet(?)', [path]).fetchone()[0]} rows "
               f"({time.perf_counter() - t0:.1f} s)", flush=True)
     if con is not None:
@@ -152,7 +153,9 @@ def main():
     ap.add_argument("--external", required=True)
     ap.add_argument("--extension", default=os.path.join(rq.REPO, "cppbackend", "build-ext", "hipy_udfbench.duckdb_extension"))
     ap.add_argument("--inputs", default="scan_inputs")
-    ap.add_argument("--rows", type=int, default=200000)
+    ap.add_argument("--rows", type=int, default=200000, help="rows per input (fewer for the slowest UDFs, see ROWS)")
+    ap.add_argument("--full-inputs", action="store_true",
+                    help="each UDF's whole input on the dataset (use its own --inputs directory)")
     ap.add_argument("--udfs")
     ap.add_argument("--variants")
     ap.add_argument("--repeat", type=int, default=3)
@@ -169,7 +172,8 @@ def main():
     variants = args.variants.split(",") if args.variants else ["cpython"] + manifest["variants"]
     with open(args.out, "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["udf", "variant", "rows", "seconds", "ns_per_row", "fallbacks", "type_retries", "matches_cpython"])
+        w.writerow(["udf", "variant", "rows", "seconds", "ns_per_row", "fallbacks", "type_retries", "matches_cpython",
+                    "result_hash"])
         for u in udfs:
             ref = None
             for v in variants:
@@ -185,7 +189,7 @@ def main():
                 ok = "" if ref is None else check == ref
                 print(f"{u:17s} {v:16s} {rows:8d} rows {secs:9.3f} s {1e9 * secs / max(rows, 1):10.0f} ns/row  "
                       f"fallbacks={fb} retries={rt} matches_cpython={ok}", flush=True)
-                w.writerow([u, v, rows, f"{secs:.6f}", f"{1e9 * secs / max(rows, 1):.1f}", fb, rt, ok])
+                w.writerow([u, v, rows, f"{secs:.6f}", f"{1e9 * secs / max(rows, 1):.1f}", fb, rt, ok, check])
                 f.flush()
 
 

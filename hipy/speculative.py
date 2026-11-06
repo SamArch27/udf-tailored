@@ -221,12 +221,14 @@ def compile_typed_multi(pyfunc, shapes):
 # result follows the flag protocol too (`python_fallback`), so a row the generic path cannot
 # answer exactly still goes to CPython, as in compile_typed.
 # ---------------------------------------------------------------------
-def compile_shaped(pyfunc, shapes, inner=None):
+def compile_shaped(pyfunc, shapes, inner=None, fold=True):
     """`shapes`: {argument name: fixed-length regex, or a list of them -- tried in order, each
     behind its own guard, e.g. a date column written two ways}. `inner`: the HLCFunction every
     path calls (e.g. compile_typed's result, to combine a JSON type with a shape); default:
     pyfunc itself. Each combination of one shape per shaped argument is a fast path; an
-    argument that matches none takes the generic path."""
+    argument that matches none takes the generic path. `fold=False` (the paper's progressive
+    measurement only): the guards, but the fast path gets the plain string -- nothing about its
+    layout is folded into the code."""
     import itertools
     import hipy.lib.shaped as shaped
     params = list(inspect.signature(pyfunc).parameters)
@@ -236,7 +238,8 @@ def compile_shaped(pyfunc, shapes, inner=None):
     options = {a: [r] if isinstance(r, str) else list(r) for a, r in shapes.items()}
     uid = _next_unique_id()
     name = f"{pyfunc.__name__}__shaped{uid}"
-    g = {"__udf": inner if inner is not None else HLCFunction(pyfunc)}
+    import hipy.intrinsics as intrinsics
+    g = {"__udf": inner if inner is not None else HLCFunction(pyfunc), "__miss": intrinsics.forced_guard_miss}
     shaped_params = [a for a in params if a in options]
     lines = [f"def {name}({', '.join(params)}):"]
     for combo in itertools.product(*(range(len(options[a])) for a in shaped_params)):
@@ -249,10 +252,11 @@ def compile_shaped(pyfunc, shapes, inner=None):
                 g[f"__ok_{k}"] = shaped.guard(parsed)          # (already HLCFunctions: hipy.raw)
                 g[f"__as_{k}"] = shaped.as_shaped(parsed)
                 checks.append(f"__ok_{k}({a})")
-                fast_args.append(f"__as_{k}({a})")
+                fast_args.append(f"__as_{k}({a})" if fold else a)
             else:
                 fast_args.append(a)
-        lines.append(f"    if {' and '.join(checks)}:")
+        # (the guard runs first: a forced miss -- the sweep only -- pays for it, then fails)
+        lines.append(f"    if {' and '.join(checks)} and not __miss():")
         lines.append(f"        return __udf({', '.join(fast_args)})")
     lines.append(f"    return __udf({', '.join(params)})")
     src = "\n".join(lines) + "\n"

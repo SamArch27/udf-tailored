@@ -170,11 +170,12 @@ namespace builtin {
     // A single process-wide (thread_local, so still safe under threading)
     // RNG, matching how random.gauss() is normally used: seeded once,
     // reused across many calls, not reseeded per call.
-    inline thread_local std::mt19937_64 hipy_rng{std::random_device{}()};
+    struct RngState { std::mt19937_64 g{std::random_device{}()}; };
+    inline std::mt19937_64& hipy_rng() { return hipy_tls<RngState>().g; }
 
     inline double random_gauss(double mu, double sigma) {
         std::normal_distribution<double> dist(mu, sigma);
-        return dist(hipy_rng);
+        return dist(hipy_rng());
     }
 
     // Fills `result` (assumed empty) in place -- shared by the
@@ -402,24 +403,95 @@ namespace builtin {
     // The non-throwing core: false for text that is certainly not JSON (the caller raises, or
     // inside a try body flags it failed); otherwise true with `out` set (a null handle and a
     // fallback request for text only CPython can settle).
-    inline bool json_loads_handle_try(simdjson::dom::parser& parser, const std::string& s, bool root_is_list,
-                                      simdjson::dom::element& out) {
+    // The JSON row cache: the documents parsed in the current row (hipy_row_epoch), each in a
+    // parser of its own, so that the calls of one row that parse the same text -- the typed bodies
+    // compile_typed_multi tries in turn, one per predicted type -- share one parse: a row whose
+    // JSON fits none of the predicted types costs one parse and a root check per type before
+    // CPython, not one parse per type. Keyed by the text's buffer and length within the row (the
+    // wrapper's argument, the same buffer for every body); at most four texts a row, past that a
+    // call parses on its own. Off outside the DuckDB wrapper's row loop (epoch 0).
+    struct JsonRowCacheSlot {
+        uint64_t epoch = 0;
+        const char* data = nullptr;
+        size_t size = 0;
+        int status = 0;                 // 1 a document, 2 for CPython, 3 certainly not JSON
+        std::string text;               // (a copy: what json_row_cache_doc matches, whatever buffer it came in)
+        simdjson::dom::parser parser;
         simdjson::dom::element doc;
+    };
+    // A call site's own JSON parser, per thread. Sites are many (every UDF and variant of an
+    // extension), so they are not one initial-exec pointer each -- the static TLS a dlopen'ed
+    // library may use is small -- but slots of one per-thread table, found by a per-site index.
+    struct SiteParsers { std::vector<std::unique_ptr<simdjson::dom::parser>> v; };
+    inline size_t hipy_next_site_id() { static std::atomic<size_t> n{0}; return n.fetch_add(1); }
+    template <class Tag>
+    inline simdjson::dom::parser& hipy_site_parser() {
+        static const size_t id = hipy_next_site_id();
+        auto& v = hipy_tls<SiteParsers>().v;
+        if (__builtin_expect(id >= v.size() || !v[id], 0)) {
+            if (id >= v.size()) v.resize(id + 1);
+            v[id] = std::make_unique<simdjson::dom::parser>();
+        }
+        return *v[id];
+    }
+
+    struct JsonRowCache { JsonRowCacheSlot slot[4]; };
+    inline JsonRowCacheSlot (&hipy_json_row_cache())[4] { return hipy_tls<JsonRowCache>().slot; }
+
+    // The row's slot for `s` (`fresh`: just claimed, not parsed yet), or nullptr (no cache).
+    inline JsonRowCacheSlot* json_row_cache_slot(const std::string& s, bool& fresh) {
+        const uint64_t ep = hipy_row_epoch;
+        if (ep == 0) return nullptr;
+        for (auto& c : hipy_json_row_cache())
+            if (c.epoch == ep && c.data == s.data() && c.size == s.size()) { fresh = false; return &c; }
+        for (auto& c : hipy_json_row_cache())
+            if (c.epoch != ep) { c.epoch = ep; c.data = s.data(); c.size = s.size(); c.status = 0; fresh = true; return &c; }
+        return nullptr;
+    }
+
+    // Parses `s` (status as JsonRowCacheSlot's), through the row cache when there is one.
+    inline int json_parse_row(simdjson::dom::parser& own, const std::string& s, simdjson::dom::element& doc) {
+        bool fresh = true;
+        JsonRowCacheSlot* c = json_row_cache_slot(s, fresh);
+        if (c != nullptr && !fresh) { doc = c->doc; return c->status; }
+        simdjson::dom::parser& parser = c != nullptr ? c->parser : own;
         bool bom = s.size() >= 3 && static_cast<unsigned char>(s[0]) == 0xEF && static_cast<unsigned char>(s[1]) == 0xBB
                    && static_cast<unsigned char>(s[2]) == 0xBF;
         if (!bom && parser.max_depth() != hipy_json_max_depth) {
             bom = parser.allocate(std::max<size_t>(s.size(), 64), hipy_json_max_depth) != simdjson::SUCCESS;   // (once per parser)
         }
-        if (bom || parser.parse(s).get(doc)) {
+        int status = 1;
+        if (bom || parser.parse(s).get(doc)) status = json_certainly_invalid(s) ? 3 : 2;
+        if (c != nullptr) { c->doc = doc; c->status = status; if (status == 1) c->text.assign(s.data(), s.size()); }
+        return status;
+    }
+
+    // The document the current row parsed from `s` (the same buffer and length), or nullptr: what
+    // the DuckDB wrapper hands to the CPython fallback (hipy_json_py.h), so that a row the typed
+    // code gave up on is not parsed a second time by the UDF's own json.loads.
+    inline const simdjson::dom::element* json_row_cache_doc(std::string_view s) {
+        const uint64_t ep = hipy_row_epoch;
+        if (ep == 0) return nullptr;
+        for (auto& c : hipy_json_row_cache())
+            if (c.epoch == ep && c.status == 1 && c.text.size() == s.size() && std::memcmp(c.text.data(), s.data(), s.size()) == 0)
+                return &c.doc;
+        return nullptr;
+    }
+
+    inline bool json_loads_handle_try(simdjson::dom::parser& parser, const std::string& s, bool root_is_list,
+                                      simdjson::dom::element& out) {
+        simdjson::dom::element doc;
+        const int status = json_parse_row(parser, s, doc);
+        if (status != 1) {
             // Text no JSON parser accepts -- Python's included -- raises here, as json.loads does,
             // so the UDF's own except clause answers it; only text Python might still accept goes
             // to CPython.
-            if (json_certainly_invalid(s)) return false;
+            if (status == 3) return false;
             hipy_request_fallback();
             out = json_null_element();
             return true;
         }
-        if (root_is_list ? !doc.is_array() : !doc.is_object()) {
+        if ((root_is_list ? !doc.is_array() : !doc.is_object()) || hipy_forced_miss()) {
             hipy_request_fallback();
         }
         out = doc;
@@ -572,16 +644,15 @@ namespace builtin {
         // json_certainly_invalid; simdjson also skips a byte-order mark Python refuses). Text it
         // might accept, and JSON that is not a list of strings -- which Python returns as is --
         // is a row for CPython (the fallback flag; in a UDF without a fallback the error stands).
-        simdjson::dom::parser parser;
+        struct ParserTag {};
+        simdjson::dom::parser& parser = hipy_site_parser<ParserTag>();
         simdjson::dom::element doc;
-        const bool bom = s.size() >= 3 && static_cast<unsigned char>(s[0]) == 0xEF
-                         && static_cast<unsigned char>(s[1]) == 0xBB && static_cast<unsigned char>(s[2]) == 0xBF;
-        if (bom || parser.parse(s).get(doc)) {
-            if (!json_certainly_invalid(s)) hipy_request_fallback();
+        if (const int status = json_parse_row(parser, s, doc); status != 1) {
+            if (status == 2) hipy_request_fallback();
             return "json.loads: malformed JSON";
         }
         simdjson::dom::array arr;
-        if (doc.get_array().get(arr)) {
+        if (doc.get_array().get(arr) || hipy_forced_miss()) {
             hipy_request_fallback();
             return "json.loads: expected a JSON array, got a different JSON type";
         }
@@ -757,14 +828,14 @@ namespace builtin {
     // from hipy_string_pool and go back to it when the list dies, so a warm thread allocates none.
     struct recycling_strings : std::vector<std::string> {
         ~recycling_strings() {
-            auto& pool = hipy_string_pool;
+            auto& pool = hipy_string_pool();
             for (auto& s : *this)
                 if (s.capacity() > 15 && pool.size() < 1024) pool.push_back(std::move(s));
         }
     };
     template <class Vec>
     inline void json_escape_each_into(std::vector<std::string>& out, const Vec& v) {
-        auto& pool = hipy_string_pool;
+        auto& pool = hipy_string_pool();
         out.reserve(v.size());
         for (const auto& e : v) {
             const std::string_view s(e);
@@ -1191,7 +1262,8 @@ namespace builtin {
                 pcre2_match_data* md;
                 bool owned;
                 explicit ScopedMatchData(const pcre2_code* code) {
-                    static thread_local pcre2_match_data* shared = pcre2_match_data_create(16, nullptr);
+                    HIPY_TLS_IE static thread_local pcre2_match_data* shared = nullptr;
+                    if (__builtin_expect(shared == nullptr, 0)) shared = pcre2_match_data_create(16, nullptr);
                     uint32_t groups = 0;
                     pcre2_pattern_info(code, PCRE2_INFO_CAPTURECOUNT, &groups);
                     owned = groups + 1 > 16;
@@ -2240,6 +2312,28 @@ namespace builtin::phf {
         size_t count(std::string_view s) const { return index(s) >= 0; }
     };
 
+    // An ordinary hash set (builtin::string_set: open addressing, each key's hash beside it) as a
+    // table: what a table is with perfect hashing switched off ("perfect_hash", the paper's
+    // progressive measurement), alone or as a tier. Keys and entries in key order; the set is
+    // built once, when the constant is initialized.
+    template <class V>
+    struct HashSetTable {
+        builtin::string_set set;
+        const Entry<V>* entries;        // nullptr for a set
+        HashSetTable(const std::string_view* keys, size_t n, const Entry<V>* e) : entries(e) {
+            set.reserve(n);
+            for (size_t i = 0; i < n; i++) set.insert(keys[i]);
+        }
+        int64_t index(std::string_view s) const {
+            auto it = set.find(s);
+            return it == set.end() ? -1 : static_cast<int64_t>(it - set.begin());
+        }
+        const Entry<V>* find(std::string_view s) const { int64_t i = index(s); return i < 0 ? nullptr : entries + i; }
+        const Entry<V>* end() const { return nullptr; }
+        bool contains(std::string_view s) const { return set.contains(s); }
+        size_t count(std::string_view s) const { return set.contains(s) ? 1 : 0; }
+    };
+
     // Two tiers (hipy/opt/structure_specialization.py, with predicted hot keys): the keys the
     // workload looks up most -- predicted, e.g. a stop list's English function words -- in a small
     // table of their own, probed first, the rest behind it. A hot key is answered by the cheap
@@ -2319,7 +2413,7 @@ namespace builtin::string {
         std::vector<uint32_t> sp, start, len, list_cold, list_full;
         std::vector<uint8_t> hit;
     };
-    inline FilterJoinScratch& filter_join_scratch() { static thread_local FilterJoinScratch s; return s; }
+    inline FilterJoinScratch& filter_join_scratch() { return hipy_tls<FilterJoinScratch>(); }
 
     template <class Table>
     inline std::pair<bool, std::string> filter_join_lookup(std::string_view s_in, std::string_view split_sep, std::string_view join,
@@ -2374,8 +2468,10 @@ namespace builtin::string {
         std::memset(hit, 0, nw + 8);
         // 2. per 8 pieces: hot tier, Bloom filter, the lists
         size_t ncold = 0, nfull = 0;
+        // (a hot tier the SIMD test cannot probe -- not a PackedTable -- : every piece the whole way)
+        constexpr bool hot_ok = !Parts::tiered || phf::is_packed<typename Parts::Hot>::value;
 #if defined(__AVX512BW__) && defined(__AVX512VL__) && defined(__AVX512DQ__) && defined(__AVX512VBMI2__)
-        constexpr bool simd = true;
+        constexpr bool simd = hot_ok;
 #else
         constexpr bool simd = false;
 #endif

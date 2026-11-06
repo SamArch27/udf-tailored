@@ -114,8 +114,13 @@ from hipy import ir
 #                     (hipy/regex_scanner.py) for ASCII subjects, PCRE2 for the rest
 #   "batching"     -- stream_producers.batch_filter_joins: a filtered join whose filter is a lookup in
 #                     a constant set makes its lookups 8 at a time (builtin::string::filter_join_lookup)
-#   "bloom"        -- structure_specialization: a Bloom filter in front of a large set probed that way
+#   "bloom"        -- structure_specialization: a Bloom filter in front of a large set (MIN_BLOOM keys)
 PASSES = ("pipelining", "unboxing", "copy_elision", "structure", "regex", "batching", "bloom")
+# Finer switches within "structure", for the paper's progressive measurement only (no ablation
+# variant of their own): "perfect_hash" off -- the tables (and a hot tier) are ordinary hash sets
+# (builtin::phf::HashSetTable over string_set) instead of perfect hashes; "tries" off -- no suffix
+# tries. (benchmarking/UDFBench/extension/build_extension.py --variant-set progressive)
+SUB_PASSES = ("perfect_hash", "tries")
 DISABLED = set()
 
 
@@ -192,6 +197,7 @@ def run_default_optimizations(module: "ir.Module", entry_fn_name: str):
     # matches on types structurally.
     if on("structure"):
         structure_specialization.apply(module)
+    if on("tries"):
         suffix_tries.apply(module)      # (constant suffix lists: one reversed trie, see suffix_tries.py)
     if on("regex"):
         for fn in module.block.ops:

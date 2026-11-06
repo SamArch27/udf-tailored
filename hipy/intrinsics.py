@@ -345,6 +345,13 @@ def take_fallback_retry():
 
 
 @hipy.compiled_function
+def forced_guard_miss():
+    """True for a row the hint-correctness sweep makes fail its guards (builtin_commons.h's
+    "Forced guard misses"; always false in an ordinary build)."""
+    return call_builtin("guard.forced_miss", bool, [])
+
+
+@hipy.compiled_function
 def request_fallback():
     """Hand this row to CPython (the flag protocol's fallback): for a result compiled code
     cannot represent, e.g. a list holding None."""

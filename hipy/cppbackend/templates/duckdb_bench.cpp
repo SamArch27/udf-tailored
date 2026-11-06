@@ -9,6 +9,7 @@ namespace py = pybind11;
 #include "builtin.h"
 #include "duckdb.hpp"
 #include "hipy_duckdb_values.h"   // (hipy_duck: how the generated wrapper reads arguments and writes results)
+#include "hipy_json_py.h"         // (a typed UDF's fallback: the row's parsed JSON as Python objects)
 #include <chrono>
 #include <cstdint>
 #include <iostream>

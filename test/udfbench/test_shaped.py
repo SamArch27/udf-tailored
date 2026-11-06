@@ -113,3 +113,19 @@ def test_cleandate_two_shapes():
         r = cleandate(x)
         want.append("<null>" if r is None else str(r))
     assert got == want
+
+
+# The guards alone (fold=False, the paper's progressive measurement): the fast path gets the plain
+# string, so every answer is the generic code's -- still Python's.
+@pytest.mark.parametrize("udf", [extractday, cleandate])
+def test_guards_without_folding(udf):
+    inputs = ["2020-06-15", "1999-12-01", "2020-6-15", "2020/06/15", "", "x", "2020-06-1x"]
+    got = observe_typed_fn(compile_shaped(udf, {list(udf.__code__.co_varnames)[0]: DATE}, fold=False), [(x,) for x in inputs])
+    want = []
+    for x in inputs:
+        try:
+            r = udf(x)
+            want.append("<null>" if r is None else str(r))
+        except Exception:
+            want.append("<raised>")
+    assert got == want, list(zip(inputs, got, want))
