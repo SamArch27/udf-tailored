@@ -1949,11 +1949,21 @@ _FALLBACK_HELPER = '''def _hipy_make_fallback(fn, ret):
 
 
 # The fallback of a UDF with a typed json.loads (cppbackend's generate_duckdb_wrapper): the row's
-# JSON, already parsed by the typed code, arrives as Python objects in _hipy_json_slot, as
-# (the argument's str object, its json.loads result). A copy of the UDF whose `json` is the shim
-# below takes it -- once, and only for that very string object; anything else is json.loads's.
-# (A list of such pairs: a UDF may parse several of its arguments.)
-_hipy_json_slot = [None]
+# JSON, already parsed by the typed code, arrives as Python objects in this thread's slot
+# (_hipy_json_slot_of_thread()), as (the argument's str object, its json.loads result). A copy of
+# the UDF whose `json` is the shim below takes it -- once, and only for that very string object;
+# anything else is json.loads's. (A list of such pairs: a UDF may parse several of its arguments.)
+# One slot per thread: DuckDB's worker threads each hand rows over, and the interpreter may switch
+# threads while a fallback runs.
+import threading as _hipy_threading
+_hipy_json_tls = _hipy_threading.local()
+
+
+def _hipy_json_slot_of_thread():
+    slot = getattr(_hipy_json_tls, "slot", None)
+    if slot is None:
+        slot = _hipy_json_tls.slot = [None]
+    return slot
 
 
 def _hipy_make_json_shim():
@@ -1967,11 +1977,12 @@ def _hipy_make_json_shim():
     real_loads = real.loads
 
     def loads(s, *args, **kwargs):
-        handed = _hipy_json_slot[0]
+        slot = getattr(_hipy_json_tls, "slot", None)
+        handed = slot[0] if slot is not None else None
         if handed is not None and not args and not kwargs:
             if type(handed) is tuple:
                 if s is handed[0]:
-                    _hipy_json_slot[0] = None
+                    slot[0] = None
                     return handed[1]
             else:
                 for i, pair in enumerate(handed):

@@ -3101,6 +3101,11 @@ class CPPBackend:
                 # (the fallback's json.loads slot, see below; None where the program has not
                 # installed it -- the UDF's own json.loads then parses as before)
                 lines.append("    std::optional<py::object> py_slot;")
+            # Between rows handed to CPython the GIL is let go (other threads' fallbacks run while
+            # this one runs compiled rows), keeping this thread's Python thread state: released at
+            # the top of the row after a fallback, taken back by the next one. Declared after the
+            # Python objects, so destroyed -- the GIL taken back -- before they are.
+            lines.append("    std::optional<py::gil_scoped_release> gil_off;")
         for i in range(n):
             lines.append(f"    duckdb::UnifiedVectorFormat in{i};")
             lines.append(f"    args.data[{i}].ToUnifiedFormat(count, in{i});")
@@ -3121,6 +3126,8 @@ class CPPBackend:
             lines.append("    bool &fallback_flag = builtin::hipy_fallback_flag;")
         loop_at = len(lines)      # (where per-call buffers are declared, see below)
         lines.append("    for (duckdb::idx_t row = 0; row < count; row++) {")
+        if fallback:
+            lines.append("        if (gil && !gil_off) gil_off.emplace();")
         for i in range(n):
             lines.append(f"        const duckdb::idx_t idx{i} = in{i}.sel->get_index(row);")
         if n:
@@ -3180,13 +3187,14 @@ class CPPBackend:
                 lines.append("        if (builtin::hipy_forced_miss()) fallback_flag = true;")
             lines.append("        if (builtin::hipy_take_fallback(fallback_flag)) {")
             lines.append("            null_flag = false;")
-            lines.append("            if (!gil) gil.emplace();")
+            lines.append("            if (!gil) gil.emplace(); else gil_off.reset();")
             lines.append("            if (!py_udf) {")
             lines.append("                py::module_ main = py::module_::import(\"__main__\");")
             target = f'main.attr("{fallback}")'
             if reuse:
-                lines.append(f"                const bool reuse = py::hasattr(main, \"_hipy_json_slot\") && py::hasattr(main, \"{fallback}__hipy_reuse\");")
-                lines.append("                py_slot.emplace(reuse ? py::object(main.attr(\"_hipy_json_slot\")) : py::object(py::none()));")
+                # (this thread's slot, for this chunk: the GIL, once taken, is held to the chunk's end)
+                lines.append(f"                const bool reuse = py::hasattr(main, \"_hipy_json_slot_of_thread\") && py::hasattr(main, \"{fallback}__hipy_reuse\");")
+                lines.append("                py_slot.emplace(reuse ? py::object(main.attr(\"_hipy_json_slot_of_thread\")()) : py::object(py::none()));")
                 target = f'(reuse ? main.attr("{fallback}__hipy_reuse") : main.attr("{fallback}"))'
             if nested:
                 lines.append(f"                py_udf.emplace({target});")

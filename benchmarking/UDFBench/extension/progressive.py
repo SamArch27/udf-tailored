@@ -15,7 +15,8 @@ compiler's numbered identifiers), each measured once. Its lane is the kind of sp
 steps belong to; a UDF without a type gets the unboxing, copy elision and pipelining steps as one
 "general passes" step. A query's progression is the steps that change any of its UDFs. HiPy compiles
 every UDF: one it cannot compile (JSON without a type) hands every row to CPython (the fallback
-flag). A step's time is a scan's total seconds over its input and the same per row.
+flag). A step's time is a scan's total seconds over its input and the same per row. --threads n:
+SET threads = n for scans and queries (without it, DuckDB's default: every core).
 """
 import argparse
 import csv
@@ -115,7 +116,8 @@ def query_steps(steps, udfs):
 def _scan(args, udf, variants, out):
     cmd = [sys.executable, os.path.join(HERE, "scan_udfs.py"), "--udfbench", args.udfbench, "--db", args.db,
            "--external", args.external, "--inputs", args.inputs, "--extension", args.extension,
-           "--udfs", udf, "--variants", ",".join(variants), "--repeat", str(args.repeat), "--out", out] + \
+           "--udfs", udf, "--variants", ",".join(variants), "--repeat", str(args.repeat), "--cold", str(args.cold),
+           "--out", out] + (["--threads", str(args.threads)] if args.threads else []) + \
         (["--full-inputs"] if args.full_inputs else [])
     subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
     return list(csv.DictReader(open(out)))
@@ -135,7 +137,9 @@ def main():
     ap.add_argument("--rounds", type=int, default=3, help="rounds, variant order reversed every other round")
     ap.add_argument("--only", help="queries: run only these variants (e.g. cpython: more CPython runs)")
     ap.add_argument("--first-round", type=int, default=0, help="number the rounds from here (to resume, or to run one round at a time)")
-    ap.add_argument("--repeat", type=int, default=3, help="runs per variant per round (scans: their median)")
+    ap.add_argument("--repeat", type=int, default=7, help="runs per variant per round, one after the other")
+    ap.add_argument("--cold", type=int, default=2, help="how many of a variant's first runs are labelled cold")
+    ap.add_argument("--threads", type=int, help="SET threads = this (default: DuckDB's own, every core)")
     ap.add_argument("--out", default="progressive.csv")
     args = ap.parse_args()
     args.extension = os.path.abspath(args.extension)
@@ -151,7 +155,8 @@ def main():
     out_f = open(args.out, "w", newline="")
     w = csv.writer(out_f)
     if args.what == "scans":
-        w.writerow(["udf", "lane", "step", "variant", "round", "rows", "seconds", "ns_per_row", "fallbacks", "matches_cpython"])
+        w.writerow(["udf", "lane", "step", "step_label", "variant", "round", "run", "run_kind", "rows", "seconds",
+                    "ns_per_row", "fallbacks", "type_retries", "matches_cpython"])
         inputs = args.udfs.split(",") if args.udfs else \
             [u for u in scan_udfs.INPUTS if scan_udfs.udf_of(u, manifest) in steps]
         tmp = args.out + ".tmp.csv"
@@ -161,17 +166,21 @@ def main():
                 variants = ["cpython"] + sorted({v for _, v in kept if v != "cpython"}, key=CHAIN.index)
                 if r % 2:
                     variants = variants[::-1]
-                res = {row["variant"]: row for row in _scan(args, inp, variants, tmp)}
+                res = {}
+                for row in _scan(args, inp, variants, tmp):
+                    res.setdefault(row["variant"], []).append(row)
                 for s, v in [("cpython", "cpython")] + kept:
-                    row = res.get(v)
-                    if row:
-                        w.writerow([inp, lane, s, v, r, row["rows"], row["seconds"], row["ns_per_row"], row["fallbacks"],
-                                    row["matches_cpython"]])
+                    for row in res.get(v, []):
+                        w.writerow([inp, lane, s, LABEL[s], v, r, row["run"], row["run_kind"], row["rows"], row["seconds"],
+                                    row["ns_per_row"], row["fallbacks"], row["type_retries"], row["matches_cpython"]])
                 out_f.flush()
-                print(f"round {r} {inp}: " + ", ".join(f"{v}={float(res[v]['ns_per_row']):.0f}" for v in variants if v in res), flush=True)
+                print(f"round {r} {inp}: " + ", ".join(
+                    f"{v}={sum(float(x['ns_per_row']) for x in res[v] if x['run_kind'] == 'hot') / max(1, sum(x['run_kind'] == 'hot' for x in res[v])):.0f}"
+                    for v in variants if v in res) + " ns/row (hot mean)", flush=True)
         os.remove(tmp)
     else:
-        w.writerow(["query", "udfs", "step", "variant", "round", "run", "seconds", "rows", "fallbacks", "matches_cpython"])
+        w.writerow(["query", "udfs", "step", "step_label", "variant", "round", "run", "run_kind", "seconds", "rows",
+                    "fallbacks", "type_retries", "matches_cpython"])
         qdir = os.path.join(args.udfbench, "engines", "duckdb", "queries")
         queries = args.queries.split(",") if args.queries else \
             sorted((f[:-4] for f in os.listdir(qdir) if f.endswith(".sql") and query_udfs(args.udfbench, manifest, f[:-4])),
@@ -192,15 +201,16 @@ def main():
                     variants = variants[::-1]
                 cmd = [sys.executable, os.path.join(HERE, "run_queries.py"), "--udfbench", args.udfbench, "--db", args.db,
                        "--external", args.external, "--extension", args.extension, "--queries", q,
-                       "--variants", ",".join(variants), "--repeat", str(args.repeat), "--threads", "1",
+                       "--variants", ",".join(variants), "--repeat", str(args.repeat), "--cold", str(args.cold),
+                       *(["--threads", str(args.threads)] if args.threads else []),
                        "--no-dictionary", "--out", tmp]
                 subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
                 rows = list(csv.DictReader(open(tmp)))
                 for s, v in [("cpython", "cpython")] + kept:
                     for row in rows:
                         if row["variant"] == v:
-                            w.writerow([q, "+".join(udfs), s, v, r, row["run"], row["seconds"], row["rows"],
-                                        row["fallbacks"], row["matches_cpython"]])
+                            w.writerow([q, "+".join(udfs), s, LABEL[s], v, r, row["run"], row["run_kind"], row["seconds"],
+                                        row["rows"], row["fallbacks"], row["type_retries"], row["matches_cpython"]])
                 out_f.flush()
                 best = {}
                 for row in rows:

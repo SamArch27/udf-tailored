@@ -6,14 +6,21 @@
 
   1. build     the progressive extension (build_extension.py --variant-set progressive)
   2. steps     each UDF's progression (progressive.py steps); --expected-steps stops on a difference
-  3. scans     each UDF alone over its input, --scan-rounds rounds of --scan-repeat runs
-  4. queries   the UDFBench queries, --query-rounds rounds of --query-repeat runs, then an extra
-               CPython round (CPython runs only in a round's first invocation)
+  3. scans     each UDF alone over its input: CPython and every step of its progression
+  4. queries   the UDFBench queries: CPython and every step of the query's progression
   5. sweep     the hint-correctness sweep: the same scan inputs, with a share of the rows made to
                fail their type and shape guards (HIPY_GUARD_FAIL_RATE, an extension built with
                --forceable-guards), and for hot keys a hot tier whose keys are, in that share, the
-               coldest keys of the data instead of the predicted ones; 0 to 100% correct in 10% steps
-  6. figures   the tables and figures (paper_figures.py) into <dir>/results
+               coldest keys of the data instead of the predicted ones; 0 to 100% correct in 10% steps,
+               against CPython and the same code without the hint
+  6. tables    CSV files into <dir>/results: every run of every experiment (raw_scans.csv,
+               raw_queries.csv, raw_sweep.csv) and the means (scans.csv, queries.csv, sweep.csv,
+               sweep_break_even.csv)
+
+Every measurement is --runs runs (7) one after the other in one process: the first --cold-runs (2)
+are labelled cold, the rest hot, and a mean is of the hot runs. Stages 3-5 run once per --threads
+setting -- default: once with SET threads = 1, once with DuckDB's default (every core) -- each into
+<dir>/threads_<1|default>/; the tables have a threads column.
 
 Every measurement is a file of its own, written when complete: run the same command again to
 continue after an interruption (--only runs some stages). Scans use a sample of each UDF's input
@@ -30,7 +37,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 sys.path.insert(0, HERE)
-STAGES = ("build", "steps", "scans", "queries", "sweep", "figures")
+STAGES = ("build", "steps", "scans", "queries", "sweep", "tables")
 RATES = [i / 10 for i in range(11)]
 
 
@@ -145,19 +152,16 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--duckdb-src", help="DuckDB source tree to build against (v2.0.0)")
     ap.add_argument("--duckdb-version", default="v2.0.0")
-    ap.add_argument("--python", default=sys.executable,
-                    help="the Python with the matching duckdb module (and matplotlib, for the figures)")
+    ap.add_argument("--python", default=sys.executable, help="the Python with the matching duckdb module")
     ap.add_argument("--full-inputs", action="store_true", help="scans and sweep over each UDF's whole input")
     ap.add_argument("--udfs", help="scan inputs (default: all)")
     ap.add_argument("--queries", help="default: every UDFBench query that calls a compiled UDF and returns rows")
-    ap.add_argument("--scan-rounds", type=int, default=3)
-    ap.add_argument("--scan-repeat", type=int, default=3)
-    ap.add_argument("--query-rounds", type=int, default=2)
-    ap.add_argument("--query-repeat", type=int, default=2)
-    ap.add_argument("--cpython-repeat", type=int, default=3, help="the extra CPython round's runs (first is a warm-up)")
-    ap.add_argument("--sweep-rounds", type=int, default=3)
-    ap.add_argument("--sweep-repeat", type=int, default=3)
+    ap.add_argument("--runs", type=int, default=7, help="runs per measurement, one after the other (default 7)")
+    ap.add_argument("--cold-runs", type=int, default=2, help="how many of them are cold; the rest are averaged (default 2)")
     ap.add_argument("--expected-steps", help="stop unless progressive.py steps gives exactly these lines")
+    ap.add_argument("--threads", default="1,default",
+                    help="thread settings, each a whole run of scans, queries and sweep: a number runs SET threads = "
+                         "it, `default` sets nothing (DuckDB's default, every core); default: 1,default")
     ap.add_argument("--only", help="comma-separated stages: " + ",".join(STAGES))
     ap.add_argument("--allow-machine-change", action="store_true",
                     help="continue although this machine's calibration differs from the first run's by over 5%%")
@@ -166,6 +170,7 @@ def main():
         if getattr(a, k):
             setattr(a, k, os.path.abspath(getattr(a, k)))
     stages = a.only.split(",") if a.only else STAGES
+    a.threads = a.threads.split(",")
     O = a.out
     os.makedirs(O, exist_ok=True)
     prog, sweep_ext = os.path.join(O, "ext_progressive"), os.path.join(O, "ext_sweep")
@@ -195,99 +200,190 @@ def main():
     lanes_by_udf = {l.split()[0]: l.split()[1] for l in open(steps_txt) if l.strip()}
     lanes = {u: lanes_by_udf.get(scan_udfs.udf_of(u, manifest)) for u in scan_udfs.INPUTS}
 
-    # 3
-    S = os.path.join(O, "scans")
-    os.makedirs(S, exist_ok=True)
-    if "scans" in stages:
-        for u in udfs:
-            unit_on_one_machine(O, f"scans/{u}", [os.path.join(S, f"r{r}_{u}.csv") for r in range(a.scan_rounds)])
-            for r in range(a.scan_rounds):
-                if once(os.path.join(S, f"r{r}_{u}.csv"), lambda tmp: run(progressive + [
-                        "scans", "--extension", ext, *data, "--inputs", inputs, *full, "--udfs", u, "--rounds", "1",
-                        "--first-round", str(r), "--repeat", str(a.scan_repeat), "--out", tmp])):
-                    print(f"scan round {r} {u}", flush=True)
-
-    # 4
-    Q = os.path.join(O, "queries")
-    os.makedirs(Q, exist_ok=True)
-    qdir = os.path.join(a.udfbench, "engines", "duckdb", "queries")
     import progressive as prog_mod
+    qdir = os.path.join(a.udfbench, "engines", "duckdb", "queries")
     queries = a.queries.split(",") if a.queries else sorted(
         (f[:-4] for f in os.listdir(qdir) if f.endswith(".sql") and prog_mod.query_udfs(a.udfbench, manifest, f[:-4])
          and f[:-4] != "q17"),          # (q17 returns no rows on UDFBench's data)
         key=lambda q: int(q[1:]))
-    if "queries" in stages:
-        for q in queries:
-            unit_on_one_machine(O, f"queries/{q}", [os.path.join(Q, f"r{r}_{q}.csv") for r in range(a.query_rounds)]
-                                + [os.path.join(Q, f"cpython_{q}.csv")])
-            for r in range(a.query_rounds):
-                if once(os.path.join(Q, f"r{r}_{q}.csv"), lambda tmp: run(progressive + [
-                        "queries", "--extension", ext, *data, "--queries", q, "--rounds", "1", "--first-round", str(r),
-                        "--repeat", str(a.query_repeat), "--out", tmp])):
-                    print(f"query round {r} {q}", flush=True)
-            once(os.path.join(Q, f"cpython_{q}.csv"), lambda tmp: run(progressive + [
-                "queries", "--extension", ext, *data, "--queries", q, "--only", "cpython", "--rounds", "1",
-                "--first-round", str(a.query_rounds), "--repeat", str(a.cpython_repeat), "--out", tmp]))
-
-    # 5
-    W = os.path.join(O, "sweep")
-    os.makedirs(W, exist_ok=True)
     guarded = [u for u in udfs if lanes.get(u) in ("type", "shape")]
     hot = [u for u in udfs if manifest["udfs"].get(scan_udfs.udf_of(u, manifest), {}).get("notes", {}).get("hot_tier")]
     hot = [u for u in hot if any(d.get("chosen") for d in manifest["udfs"][scan_udfs.udf_of(u, manifest)]["notes"]["hot_tier"])]
-    if "sweep" in stages:
-        hk_file = os.path.join(O, "sweep_hot_keys.json")
-        if not os.path.exists(hk_file):
-            json.dump({scan_udfs.udf_of(u, manifest): sweep_hot_keys(a, u, inputs) for u in hot}, open(hk_file, "w"), indent=1)
-        build(a, sweep_ext, ["--variant-set", "sweep", "--forceable-guards", "--sweep-hot-keys", hk_file]
-              + sum((["--udf", scan_udfs.udf_of(u, manifest)] for u in guarded + hot), []))
-        sx = os.path.join(sweep_ext, "hipy_udfbench.duckdb_extension")
-        scan = [a.python, os.path.join(HERE, "scan_udfs.py"), *data, "--inputs", inputs, *full, "--extension", sx,
-                "--repeat", str(a.sweep_repeat)]
-        for u in guarded + hot:
-            files = [os.path.join(W, f"r{r}_{u}_base.csv") for r in range(a.sweep_rounds)]
-            files += [os.path.join(W, f"r{r}_{u}_rate{rate:.1f}.csv") for r in range(a.sweep_rounds) for rate in RATES] \
-                if u in guarded else [os.path.join(W, f"r{r}_{u}_hot{p}.csv") for r in range(a.sweep_rounds)
-                                      for p in range(0, 101, 10)]
-            unit_on_one_machine(O, f"sweep/{u}", files)
-            # (the baseline the hint is measured against: the same code without the hint -- a type
-            # hint's is HiPy itself, which without its type hands every row to CPython)
-            base_variants = ["cpython", "hipy"] + ([] if lanes.get(u) == "type" else ["nohint"])
-            for r in range(a.sweep_rounds):
-                once(os.path.join(W, f"r{r}_{u}_base.csv"),
-                     lambda tmp: run(scan + ["--udfs", u, "--variants", ",".join(base_variants if r % 2 == 0 else
-                                                                               base_variants[::-1]), "--out", tmp]))
+    sx = os.path.join(sweep_ext, "hipy_udfbench.duckdb_extension")
+
+    # 3-5, once per thread count: <out>/threads_<n>/{scans,queries,sweep}; 6: <out>/results
+    reps = ["--repeat", str(a.runs), "--cold", str(a.cold_runs)]
+    for T in a.threads:
+        TD = os.path.join(O, f"threads_{T}")
+        th = [] if T == "default" else ["--threads", T]
+        print(f"== threads: {T}", flush=True)
+
+        # 3: each UDF's input, every variant of its progression and CPython, in one process
+        S = os.path.join(TD, "scans")
+        os.makedirs(S, exist_ok=True)
+        if "scans" in stages:
+            for u in udfs:
+                unit_on_one_machine(O, f"threads_{T}/scans/{u}", [os.path.join(S, f"{u}.csv")])
+                if once(os.path.join(S, f"{u}.csv"), lambda tmp: run(progressive + [
+                        "scans", "--extension", ext, *data, "--inputs", inputs, *full, *th, "--udfs", u, "--rounds", "1",
+                        *reps, "--out", tmp])):
+                    print(f"threads {T}: scans {u}", flush=True)
+
+        # 4: each query, CPython and every step of its progression, in one process
+        Q = os.path.join(TD, "queries")
+        os.makedirs(Q, exist_ok=True)
+        if "queries" in stages:
+            for q in queries:
+                unit_on_one_machine(O, f"threads_{T}/queries/{q}", [os.path.join(Q, f"{q}.csv")])
+                if once(os.path.join(Q, f"{q}.csv"), lambda tmp: run(progressive + [
+                        "queries", "--extension", ext, *data, *th, "--queries", q, "--rounds", "1", *reps, "--out", tmp])):
+                    print(f"threads {T}: query {q}", flush=True)
+
+        # 5: per UDF, its baselines in one process, and Tailored at each share of correct hints in
+        # a process of its own (the share is set when the process starts)
+        W = os.path.join(TD, "sweep")
+        os.makedirs(W, exist_ok=True)
+        if "sweep" in stages:
+            # (the sweep's extension, once: its hot-key sets come from the scan inputs)
+            hk_file = os.path.join(O, "sweep_hot_keys.json")
+            if not os.path.exists(hk_file):
+                json.dump({scan_udfs.udf_of(u, manifest): sweep_hot_keys(a, u, inputs) for u in hot}, open(hk_file, "w"), indent=1)
+            build(a, sweep_ext, ["--variant-set", "sweep", "--forceable-guards", "--sweep-hot-keys", hk_file]
+                  + sum((["--udf", scan_udfs.udf_of(u, manifest)] for u in guarded + hot), []))
+            scan = [a.python, os.path.join(HERE, "scan_udfs.py"), *data, "--inputs", inputs, *full, *th, "--extension", sx,
+                    *reps]
+            for u in guarded + hot:
+                files = [os.path.join(W, f"{u}_base.csv")]
+                files += [os.path.join(W, f"{u}_rate{rate:.1f}.csv") for rate in RATES] if u in guarded else \
+                    [os.path.join(W, f"{u}_hot{p}.csv") for p in range(0, 101, 10)]
+                unit_on_one_machine(O, f"threads_{T}/sweep/{u}", files)
+                # (the baseline the hint is measured against: the same code without the hint -- a type
+                # hint's is HiPy itself, which without its type hands every row to CPython)
+                base_variants = ["cpython", "hipy"] + ([] if lanes.get(u) == "type" else ["nohint"])
+                once(os.path.join(W, f"{u}_base.csv"),
+                     lambda tmp: run(scan + ["--udfs", u, "--variants", ",".join(base_variants), "--out", tmp]))
                 if u in guarded:
-                    for rate in (RATES if r % 2 == 0 else RATES[::-1]):
+                    for rate in RATES:
                         env = dict(os.environ, HIPY_GUARD_FAIL_RATE=str(rate))
-                        once(os.path.join(W, f"r{r}_{u}_rate{rate:.1f}.csv"),
+                        once(os.path.join(W, f"{u}_rate{rate:.1f}.csv"),
                              lambda tmp: run(scan + ["--udfs", u, "--variants", "tailored", "--out", tmp], env=env))
                 else:
-                    # (each hot-key set in a process of its own, as each guard rate)
-                    for p in (range(0, 101, 10) if r % 2 == 0 else range(100, -1, -10)):
-                        once(os.path.join(W, f"r{r}_{u}_hot{p}.csv"),
+                    for p in range(0, 101, 10):
+                        once(os.path.join(W, f"{u}_hot{p}.csv"),
                              lambda tmp: run(scan + ["--udfs", u, "--variants", f"hk{p}", "--out", tmp]))
-                print(f"sweep round {r} {u}", flush=True)
+                print(f"threads {T}: sweep {u}", flush=True)
 
     # 6
-    if "figures" in stages:
-        R = os.path.join(O, "results")
-        os.makedirs(R, exist_ok=True)
-        srows = rows_of(os.path.join(S, f) for f in sorted(os.listdir(S)) if f.endswith(".csv"))
-        qrows = rows_of(os.path.join(Q, f) for f in sorted(os.listdir(Q)) if f.endswith(".csv"))
-        cmd = [a.python, os.path.join(HERE, "paper_figures.py"), "--out", R, "--extension-dir", prog]
-        if srows:
-            write_rows(os.path.join(R, "raw_scans.csv"), srows)
-            cmd += ["--scans", os.path.join(R, "raw_scans.csv")]
-        if qrows:
-            write_rows(os.path.join(R, "raw_queries.csv"), qrows)
-            cmd += ["--queries", os.path.join(R, "raw_queries.csv")]
-        wrows = sweep_rows(W, lanes, manifest)
-        if wrows:
-            write_rows(os.path.join(R, "raw_sweep.csv"), wrows)
-            cmd += ["--sweep", os.path.join(R, "raw_sweep.csv")]
-        subprocess.run(cmd, check=True, cwd=REPO)
-        print("results in", R, flush=True)
+    if "tables" in stages:
+        write_tables(O, a.threads, lanes, manifest)
+
+
+HOT = "hot"
+
+
+def _mean_hot(rows, col):
+    xs = [float(r[col]) for r in rows if r["run_kind"] == HOT and r[col] not in ("", None)]
+    return sum(xs) / len(xs) if xs else None
+
+
+def _f(x, nd=6):
+    return "" if x is None else f"{x:.{nd}f}"
+
+
+def write_tables(O, threads, lanes, manifest):
+    """<out>/results: for each experiment, every run (raw_*.csv, each run labelled cold or hot) and
+    the mean of its hot runs (the rest)."""
+    R = os.path.join(O, "results")
+    os.makedirs(R, exist_ok=True)
+    raw = {"scans": [], "queries": [], "sweep": []}
+    for T in threads:
+        TD = os.path.join(O, f"threads_{T}")
+        for what in ("scans", "queries"):
+            d = os.path.join(TD, what)
+            for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+                if f.endswith(".csv"):
+                    for r in csv.DictReader(open(os.path.join(d, f))):
+                        r.pop("round", None)
+                        raw[what].append({"threads": T, **r})
+        raw["sweep"] += [{"threads": T, **r} for r in sweep_rows(os.path.join(TD, "sweep"), lanes, manifest)]
+    problems = []
+    for what, rows in raw.items():
+        if rows:
+            write_rows(os.path.join(R, f"raw_{what}.csv"), rows)
+            bad = [r for r in rows if r.get("matches_cpython") in ("False",) or str(r.get("matches_cpython", "")).startswith("error")]
+            problems += [f"{what}: {len(bad)} runs differ from CPython or failed"] if bad else []
+
+    # scans / queries: per item and step, the mean of the hot runs, and speedups
+    for what, key, tcol in (("scans", "udf", "seconds"), ("queries", "query", "seconds")):
+        rows = raw[what]
+        if not rows:
+            continue
+        groups = collections.OrderedDict()
+        for r in rows:
+            groups.setdefault((r["threads"], r[key], r["step"]), []).append(r)
+        out = []
+        for (T, it, step), rs in groups.items():
+            out.append({"threads": T, key: it, **({"lane": rs[0]["lane"]} if what == "scans" else {"udfs": rs[0]["udfs"]}),
+                        "step": step, "step_label": rs[0]["step_label"], "variant": rs[0]["variant"],
+                        **({"rows": rs[0]["rows"]} if what == "scans" else {}),
+                        "hot_runs": sum(r["run_kind"] == HOT for r in rs),
+                        "mean_hot_seconds": _f(_mean_hot(rs, tcol)),
+                        **({"mean_hot_ns_per_row": _f(_mean_hot(rs, "ns_per_row"), 1)} if what == "scans" else {})})
+        by = collections.defaultdict(dict)
+        for o in out:
+            by[(o["threads"], o[key])][o["step"]] = o
+        for (T, it), steps in by.items():
+            order = list(steps)
+            ref = lambda s: float(steps[s]["mean_hot_seconds"]) if s in steps and steps[s]["mean_hot_seconds"] else None
+            prev = None
+            for s in order:
+                t = ref(s)
+                o = steps[s]
+                o["speedup_over_cpython"] = _f(ref("cpython") / t, 3) if t and ref("cpython") else ""
+                o["speedup_over_hipy"] = _f(ref("hipy") / t, 3) if t and ref("hipy") else ""
+                o["speedup_over_previous_step"] = _f(ref(prev) / t, 3) if t and prev not in (None, "cpython") and ref(prev) else ""
+                prev = s
+        write_rows(os.path.join(R, f"{what}.csv"), out)
+
+    # sweep: per UDF and share of correct hints, the mean of the hot runs; overhead and break-even
+    rows = raw["sweep"]
+    if rows:
+        groups = collections.OrderedDict()
+        for r in rows:
+            groups.setdefault((r["threads"], r["udf"], r["variant"], r["hint_correct_pct"]), []).append(r)
+        mean = {k: _mean_hot(rs, "ns_per_row") for k, rs in groups.items()}
+        missed = collections.Counter()
+        for r in rows:
+            if r["variant"] == "tailored" and r["lane"] == "type":
+                missed[(r["threads"], r["udf"])] += int(r["fallbacks"] or 0) + int(r["type_retries"] or 0)
+        out, even_rows = [], []
+        for T in threads:
+            us = list(dict.fromkeys(r["udf"] for r in rows if r["threads"] == T))
+            for u in us:
+                lane = next(r["lane"] for r in rows if r["udf"] == u)
+                if lane == "type" and missed[(T, u)] == 0:
+                    problems.append(f"sweep: {u} has no guard to fail (no row ever missed): left out of sweep.csv")
+                    continue
+                base_v = "nohint" if (T, u, "nohint", "100") in mean else "hipy"
+                base = mean.get((T, u, base_v, "100"))
+                cpy = mean.get((T, u, "cpython", "100"))
+                pcts = sorted({int(k[3]) for k in mean if k[:3] == (T, u, "tailored")})
+                for pc in pcts:
+                    t = mean[(T, u, "tailored", str(pc))]
+                    out.append({"threads": T, "udf": u, "lane": lane, "hint_correct_pct": pc,
+                                "tailored_mean_hot_ns_per_row": _f(t, 1), "baseline": base_v,
+                                "baseline_mean_hot_ns_per_row": _f(base, 1), "cpython_mean_hot_ns_per_row": _f(cpy, 1),
+                                "tailored_over_baseline": _f(t / base - 1 if t and base else None, 4)})
+                even = next((pc for pc in pcts if base and mean[(T, u, "tailored", str(pc))] <= base), None)
+                t0 = mean.get((T, u, "tailored", "0"))
+                even_rows.append({"threads": T, "udf": u, "lane": lane, "baseline": base_v,
+                                  "overhead_all_hints_wrong": _f(t0 / base - 1 if t0 and base else None, 4),
+                                  "break_even_hint_correct_pct": "" if even is None else even})
+        write_rows(os.path.join(R, "sweep.csv"), out)
+        write_rows(os.path.join(R, "sweep_break_even.csv"), even_rows)
+    for p in problems:
+        print(p, flush=True)
+    print("results in", R, flush=True)
 
 
 def sweep_hot_keys(a, u, inputs):
@@ -321,30 +417,32 @@ def sweep_hot_keys(a, u, inputs):
 
 
 def sweep_rows(W, lanes, manifest):
-    """The sweep's measurements as one table: udf, lane, fail_rate, variant, round, rows, seconds,
-    ns_per_row, fallbacks, matches_cpython (against CPython's result in the same round)."""
-    import scan_udfs
+    """One sweep's runs as one table: udf, lane, hint_correct_pct, variant, run, run_kind, rows,
+    seconds, ns_per_row, fallbacks, type_retries, matches_cpython (against CPython's result in the
+    UDF's baseline file). The baselines (CPython, HiPy, no hint) do not depend on the hint: they
+    are listed at 100%."""
     out, ref = [], {}
+    if not os.path.isdir(W):
+        return out
     files = sorted(f for f in os.listdir(W) if f.endswith(".csv"))
     for f in files:
         if f.endswith("_base.csv"):
             for row in csv.DictReader(open(os.path.join(W, f))):
-                if row["variant"] == "cpython":
-                    ref[(row["udf"], f.split("_")[0])] = row["result_hash"]
+                if row["variant"] == "cpython" and row["udf"] not in ref:
+                    ref[row["udf"]] = row["result_hash"]
     for f in files:
-        rnd = f.split("_")[0]
         for row in csv.DictReader(open(os.path.join(W, f))):
             u, v = row["udf"], row["variant"]
             if f.endswith("_base.csv"):
-                rate = 0.0
+                pct = 100
             elif v.startswith("hk"):
-                rate, v = 1 - int(v[2:]) / 100, "tailored"
+                pct, v = int(v[2:]), "tailored"
             else:
-                rate = float(f.rsplit("_rate", 1)[1][:-4])
-            out.append({"udf": u, "lane": lanes.get(u, "structure"), "fail_rate": f"{rate:.1f}", "variant": v,
-                        "round": rnd[1:], "rows": row["rows"], "seconds": row["seconds"], "ns_per_row": row["ns_per_row"],
-                        "fallbacks": row["fallbacks"], "type_retries": row["type_retries"],
-                        "matches_cpython": str(row["result_hash"] == ref.get((u, rnd)))})
+                pct = round(100 * (1 - float(f.rsplit("_rate", 1)[1][:-4])))
+            out.append({"udf": u, "lane": lanes.get(u) or "structure", "hint_correct_pct": str(pct), "variant": v,
+                        "run": row["run"], "run_kind": row["run_kind"], "rows": row["rows"], "seconds": row["seconds"],
+                        "ns_per_row": row["ns_per_row"], "fallbacks": row["fallbacks"],
+                        "type_retries": row["type_retries"], "matches_cpython": str(row["result_hash"] == ref.get(u))})
     return out
 
 

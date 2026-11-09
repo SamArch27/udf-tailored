@@ -56,8 +56,8 @@ For DuckDB 2.0 (the main target), build against its source and load into `duckdb
 
 ## The paper's results, end to end
 
-`paper_experiments.py` runs every measurement of the paper and writes the CSV files, LaTeX
-tables and figures (PDF and PNG) into `<out>/results`:
+`paper_experiments.py` runs every measurement of the paper and writes CSV files of the timings
+into `<out>/results`:
 
 ```
 python benchmarking/UDFBench/extension/paper_experiments.py --udfbench ../UDFBench \
@@ -65,31 +65,49 @@ python benchmarking/UDFBench/extension/paper_experiments.py --udfbench ../UDFBen
     --duckdb-src <duckdb v2.0.0 checkout> --out paper_results
 ```
 
-The Python running it needs `duckdb==2.0.0`, pyarrow and pandas (UDFBench's), and matplotlib
-(numpy 1.x with pandas 2.2). Stages, in order (`--only` runs some of them):
+The Python running it needs `duckdb==2.0.0`, and pyarrow and pandas (UDFBench's; numpy 1.x with
+pandas 2.2). Stages, in order (`--only` runs some of them):
 
 | Stage | What it does |
 |---|---|
 | build | the progressive extension (`build_extension.py --variant-set progressive`) |
 | steps | each UDF's progression into `steps.txt` (`--expected-steps` stops on a difference) |
-| scans | each UDF alone over its input: 3 rounds of 3 runs (`--scan-rounds`, `--scan-repeat`) |
-| queries | the 15 UDFBench queries that call a compiled UDF (q17 returns no rows and is left out), no-dictionary mode, one thread: 2 rounds of 2 runs, then a CPython round of 3 |
-| sweep | the hint-correctness sweep: the same scan inputs with 0-100% of the rows (in 10% steps) failing their type and shape guards (an extension built with `--forceable-guards`, `HIPY_GUARD_FAIL_RATE`), and for hot keys a hot tier holding that share of the coldest keys; against the same code without the hint (every pass on, the shapes or hot keys unused; HiPy for a type hint, which then hands every row to CPython -- and with the hint wrong, so does Tailored) |
-| figures | `paper_figures.py` on everything measured |
+| scans | each UDF alone over its input: CPython and every step of its progression |
+| queries | the 15 UDFBench queries that call a compiled UDF (q17 returns no rows and is left out), no-dictionary mode: CPython and every step of the query's progression |
+| sweep | the hint-correctness sweep: the same scan inputs with 0-100% of the rows (in 10% steps) failing their type and shape guards (an extension built with `--forceable-guards`, `HIPY_GUARD_FAIL_RATE`), and for hot keys a hot tier holding that share of the coldest keys; against CPython and the same code without the hint (every pass on, the shapes or hot keys unused; HiPy for a type hint, which then hands every row to CPython -- and with the hint wrong, so does Tailored) |
+| tables | the CSV files below |
+
+Method: every measurement (a variant on a scan input or a query, or a sweep point) is `--runs` (7)
+runs one after the other in one process; the first `--cold-runs` (2) are cold, the other 5 hot,
+and a time is the mean of the hot runs. Every result is checked against CPython's.
+
+Threads: scans, queries and sweep run twice (`--threads`, default `1,default`): once with
+`SET threads = 1`, and once without setting it (DuckDB's default: every core), each into
+`<out>/threads_1/` and `<out>/threads_default/`. CPython's UDFs hold the GIL, so they do not
+scale with threads; a compiled UDF takes the GIL only for a row it hands to CPython (and lets it
+go again for the rows after it), and each thread hands its rows' parsed JSON over through a slot
+of its own.
+
+Outputs in `<out>/results`, each with a `threads` column:
+
+| File | One row per |
+|---|---|
+| `raw_scans.csv` | run of a UDF's scan: udf, lane, step, step_label, variant, run, run_kind (cold/hot), rows, seconds, ns_per_row, fallbacks, type_retries, matches_cpython |
+| `raw_queries.csv` | run of a query: query, udfs, step, step_label, variant, run, run_kind, seconds, rows, fallbacks, type_retries, matches_cpython |
+| `raw_sweep.csv` | run of a sweep point: udf, lane, hint_correct_pct, variant (tailored, or a baseline: cpython, hipy, nohint), run, run_kind, rows, seconds, ns_per_row, ... |
+| `scans.csv`, `queries.csv` | step of a UDF's or query's progression: mean of the hot runs, speedup over CPython, over HiPy and over the step before |
+| `sweep.csv` | UDF and share of correct hints: Tailored's mean ns/row, the baseline's and CPython's, and Tailored's overhead over the baseline |
+| `sweep_break_even.csv` | UDF: the overhead with every hint wrong, and the smallest share of correct hints at which Tailored is no slower than the baseline |
+
+A step whose code is the step before's is not measured again; Tailored, when its code is the last
+step's, is listed with that step's runs (its `variant` names the step). A type-hinted UDF that
+never misses (jpack only builds JSON: no guard to fail) is left out of the sweep tables.
 
 Each measurement is its own file, written when complete: run the same command again to continue
 after an interruption. A start on another boot than the run's first stops (one run's numbers come
 from one machine). With `--allow-machine-change` it goes on, but each unit -- one UDF's scans, one
-query's rounds, one UDF's sweep -- stays on one machine: a unit left unfinished on another boot is
+query, one UDF's sweep -- stays on one machine: a unit left unfinished on another boot is
 measured again from the start, and `units.json` records each unit's boot. Each start also logs the
-time of a fixed workload to `calibration.json`. On a shared machine absolute times drift by a few percent over a
-day; the variants a speedup compares are measured back to back, in alternating order by round.
-Scans use a sample of each UDF's input (`scan_udfs.py`'s `--rows`, 200,000 rows; fewer for the
-slowest UDFs); `--full-inputs` runs each UDF over its whole input instead (hours longer).
-On a two-core machine the whole run takes about 8 hours.
-
-Outputs in `<out>/results`: `scans_summary`, `scans_progressive`, `scans_totals` (total seconds
-per UDF), `queries_summary`, `queries_progressive`, `sweep` (each as `.csv` and `.tex`), the
-figures `scans_times`, `scans_speedup`, `scans_progressive`, `scans_total_times`,
-`queries_times`, `queries_speedup`, `queries_progressive`, `sweep` (`.pdf`, `.png`), and the raw
-measurements `raw_scans.csv`, `raw_queries.csv`, `raw_sweep.csv`.
+time of a fixed workload to `calibration.json`. Scans use a sample of each UDF's input
+(`scan_udfs.py`'s `--rows`, 200,000 rows; fewer for the slowest UDFs); `--full-inputs` runs each
+UDF over its whole input instead (hours longer).

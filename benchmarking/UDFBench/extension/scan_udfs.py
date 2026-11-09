@@ -19,16 +19,18 @@ table, and the timed query
 
 -- one call per row: an in-memory table is not dictionary-compressed, so DuckDB cannot evaluate
 the function once per distinct value (ExecuteFunctionState::TryExecuteDictionaryExpression), and
-the sum of hashes both forces every result and checks it against CPython's. 1 thread.
-Reported: median seconds of --repeat runs, ns per row, rows handed to CPython, type retries,
-and whether the checksum equals CPython's.
+the sum of hashes both forces every result and checks it against CPython's. --threads n runs
+SET threads = n; without it DuckDB uses its default (every core).
+Reported: every run of --repeat (one row each, numbered from 0, the first --cold of them
+labelled cold and the rest hot: the methodology is 2 cold runs, then the mean of 5 hot ones),
+its seconds and ns per row, rows handed to CPython, type retries, and whether the checksum
+equals CPython's.
 """
 import argparse
 import csv
 import json
 import os
 import re
-import statistics
 import sys
 import time
 
@@ -101,7 +103,8 @@ def connect(args, manifest, harness, db=":memory:", read_only=False):
     con = duckdb.connect(db, read_only=read_only, config={"allow_unsigned_extensions": "true",
                                                          "autoinstall_known_extensions": "false",
                                                          "autoload_known_extensions": "false"})
-    con.execute(f"PRAGMA threads={getattr(args, 'threads', 1)}")
+    if getattr(args, "threads", None):
+        con.execute(f"SET threads = {args.threads}")
     if not mod.createfunctions(rq._SpecialNulls(con), Scalar(), Aggregate(con), Table(con, args.external)):
         raise RuntimeError("UDFBench's createfunctions failed")
     con.execute(f"LOAD '{args.extension}'")
@@ -135,15 +138,16 @@ def measure(args, manifest, harness, u, variant):
     cols = [c[0] for c in con.execute("describe t").fetchall()]
     fn = udf_of(u, manifest) if variant == "cpython" else f"{udf_of(u, manifest)}_{variant}"
     q = f"SELECT sum(hash({fn}({', '.join(cols)}))) FROM t"
-    times, check = [], None
-    fb0, rt0 = con.execute("select hipy_fallbacks(), hipy_retries()").fetchone()
+    runs = []        # [(seconds, checksum, fallbacks, retries)] per run
     for _ in range(args.repeat):
+        fb0, rt0 = con.execute("select hipy_fallbacks(), hipy_retries()").fetchone()
         t0 = time.perf_counter()
         check = con.execute(q).fetchone()[0]
-        times.append(time.perf_counter() - t0)
-    fb, rt = con.execute("select hipy_fallbacks(), hipy_retries()").fetchone()
+        secs = time.perf_counter() - t0
+        fb, rt = con.execute("select hipy_fallbacks(), hipy_retries()").fetchone()
+        runs.append((secs, check, fb - fb0, rt - rt0))
     con.close()
-    return rows, statistics.median(times), check, (fb - fb0) // args.repeat, (rt - rt0) // args.repeat
+    return rows, runs
 
 
 def main():
@@ -158,8 +162,9 @@ def main():
                     help="each UDF's whole input on the dataset (use its own --inputs directory)")
     ap.add_argument("--udfs")
     ap.add_argument("--variants")
-    ap.add_argument("--repeat", type=int, default=3)
-    ap.add_argument("--threads", type=int, default=1, help="DuckDB threads (the input table has 2 row groups at 200k rows)")
+    ap.add_argument("--repeat", type=int, default=7, help="runs per UDF and variant, in one connection")
+    ap.add_argument("--cold", type=int, default=2, help="how many of the first runs are labelled cold")
+    ap.add_argument("--threads", type=int, help="SET threads = this (default: DuckDB's own, every core)")
     ap.add_argument("--out", default="scan_results.csv")
     args = ap.parse_args()
     args.extension = os.path.abspath(args.extension)
@@ -172,24 +177,27 @@ def main():
     variants = args.variants.split(",") if args.variants else ["cpython"] + manifest["variants"]
     with open(args.out, "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["udf", "variant", "rows", "seconds", "ns_per_row", "fallbacks", "type_retries", "matches_cpython",
-                    "result_hash"])
+        w.writerow(["udf", "variant", "run", "run_kind", "rows", "seconds", "ns_per_row", "fallbacks", "type_retries",
+                    "matches_cpython", "result_hash"])
         for u in udfs:
             ref = None
             for v in variants:
                 if v != "cpython" and v not in manifest["udfs"][udf_of(u, manifest)]["variants"]:
                     continue
                 try:
-                    rows, secs, check, fb, rt = measure(args, manifest, harness, u, v)
+                    rows, runs = measure(args, manifest, harness, u, v)
                 except Exception as e:
                     print(f"{u:17s} {v:16s} FAILED: {type(e).__name__}: {str(e)[:200]}", flush=True)
                     continue
-                if v == "cpython":
-                    ref = check
-                ok = "" if ref is None else check == ref
-                print(f"{u:17s} {v:16s} {rows:8d} rows {secs:9.3f} s {1e9 * secs / max(rows, 1):10.0f} ns/row  "
-                      f"fallbacks={fb} retries={rt} matches_cpython={ok}", flush=True)
-                w.writerow([u, v, rows, f"{secs:.6f}", f"{1e9 * secs / max(rows, 1):.1f}", fb, rt, ok, check])
+                if v == "cpython" and ref is None:
+                    ref = runs[0][1]
+                for i, (secs, check, fb, rt) in enumerate(runs):
+                    ok = "" if ref is None else check == ref
+                    kind = "cold" if i < args.cold else "hot"
+                    print(f"{u:17s} {v:16s} run {i} ({kind}) {rows:8d} rows {secs:9.3f} s "
+                          f"{1e9 * secs / max(rows, 1):10.0f} ns/row  fallbacks={fb} retries={rt} matches_cpython={ok}",
+                          flush=True)
+                    w.writerow([u, v, i, kind, rows, f"{secs:.6f}", f"{1e9 * secs / max(rows, 1):.1f}", fb, rt, ok, check])
                 f.flush()
 
 

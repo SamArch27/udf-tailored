@@ -157,7 +157,8 @@ def run_one(args, harness, manifest, query, variant):
     con = duckdb.connect(args.db, read_only=False, config={"allow_unsigned_extensions": "true",
                                                           "autoinstall_known_extensions": "false",
                                                           "autoload_known_extensions": "false"})
-    con.execute(f"PRAGMA threads={args.threads}")
+    if args.threads:
+        con.execute(f"SET threads = {args.threads}")
     if getattr(args, "memory_limit", None):
         con.execute(f"SET memory_limit='{args.memory_limit}'")
     if not mod.createfunctions(_SpecialNulls(con), Scalar(), Aggregate(con), Table(con, args.external)):
@@ -221,8 +222,9 @@ def main():
                          "distinct value of a dictionary-compressed column")
     ap.add_argument("--profile-dir", help="save DuckDB's JSON profile of each query's final statement here")
     ap.add_argument("--memory-limit", help="DuckDB's memory_limit, e.g. 3GB (it spills beyond it)")
-    ap.add_argument("--repeat", type=int, default=1)
-    ap.add_argument("--threads", type=int, default=1)
+    ap.add_argument("--repeat", type=int, default=1, help="runs per query and variant, one after the other")
+    ap.add_argument("--cold", type=int, default=2, help="how many of a variant's first runs are labelled cold")
+    ap.add_argument("--threads", type=int, help="SET threads = this (default: DuckDB's own, every core)")
     ap.add_argument("--out", default="udfbench_results.csv")
     args = ap.parse_args()
     args.extension = os.path.abspath(args.extension)
@@ -265,7 +267,7 @@ def main():
 
     with open(args.out, "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["query", "variant", "run", "seconds", "rows", "fallbacks", "type_retries", "matches_cpython"])
+        w.writerow(["query", "variant", "run", "run_kind", "seconds", "rows", "fallbacks", "type_retries", "matches_cpython"])
         for q in queries:
             qname = os.path.basename(q)[:-4]
             reference = None
@@ -275,14 +277,16 @@ def main():
                         secs, rows, fb, rt = run_one(args, harness, manifest, q, v)
                     except Exception as e:
                         print(f"{qname:4s} {v:18s} FAILED: {type(e).__name__}: {str(e)[:300]}", flush=True)
-                        w.writerow([qname, v, run, "", "", "", "", f"error: {type(e).__name__}"])
+                        w.writerow([qname, v, run, "cold" if run < args.cold else "hot", "", "", "", "",
+                                    f"error: {type(e).__name__}"])
                         break
                     if v == "cpython" and reference is None:
                         reference = rows
                     ok = "" if reference is None else same(rows, reference)
                     print(f"{qname:4s} {v:18s} run {run}: {secs:9.3f} s  rows={len(rows) if rows is not None else 0:8d}  "
                           f"fallbacks={fb:8d}  retries={rt:8d}  matches_cpython={ok}", flush=True)
-                    w.writerow([qname, v, run, f"{secs:.6f}", len(rows) if rows is not None else 0, fb, rt, ok])
+                    w.writerow([qname, v, run, "cold" if run < args.cold else "hot", f"{secs:.6f}",
+                                len(rows) if rows is not None else 0, fb, rt, ok])
                     f.flush()
 
 
