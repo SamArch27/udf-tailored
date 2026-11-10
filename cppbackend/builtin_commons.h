@@ -538,7 +538,10 @@ namespace builtin {
     // or its runtime harness), and no list/dict/set/array/column/table
     // value is ever cached or shared *across* calls -- every such object
     // is created, copied and destroyed exclusively by the single thread
-    // executing the call that produced it. That makes std::shared_ptr's
+    // executing the call that produced it. (DuckDB does run calls on
+    // several threads at once: the one ref_ptr shared across calls, a
+    // constant set or dict literal hoisted to a global by cppbackend, is
+    // therefore thread_local -- one copy per thread.) That makes std::shared_ptr's
     // atomic refcount pure overhead for these types: ref_ptr gives the
     // same ownership/copy semantics without it. (This does not apply to
     // Apache Arrow's own shared_ptr<arrow::...> handles, which Arrow's

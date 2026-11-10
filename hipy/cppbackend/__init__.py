@@ -1042,7 +1042,9 @@ class CPPBackend:
         key = (kind, self.generate_type(r.type), value_key)
         if key in self.constant_global_cache:
             existing = self.constant_global_cache[key]
-            self.global_constants += f"{self.generate_type(r.type)}& {self.generate_value(r)} = {existing};\n"
+            # (an alias of a thread_local ref_ptr global, the set and dict cases', is one too)
+            tl = "thread_local " if self.generate_type(r.type).startswith("builtin::ref_ptr<") else ""
+            self.global_constants += f"{tl}{self.generate_type(r.type)}& {self.generate_value(r)} = {existing};\n"
             return True
         self.constant_global_cache[key] = self.generate_value(r)
         return False
@@ -2614,10 +2616,9 @@ class CPPBackend:
                 # reference sat inside a per-element loop body, rebuilding
                 # the whole set from scratch on every iteration.
                 #
-                # A plain global (never thread_local): the value is
-                # read-only after this one construction, so there is
-                # nothing per-thread to protect and nothing to gain from
-                # a separate copy per thread.
+                # A ref_ptr global is thread_local (see below): it is
+                # read-only after construction, but copying it writes
+                # its refcount.
                 #
                 # std::unordered_set's constructor overload set includes
                 # one taking std::initializer_list<value_type>, but that
@@ -2655,7 +2656,11 @@ class CPPBackend:
                             f"{self.generate_result(r)}(&{storage_var});")
                     self.global_constants += code + "\n"
                     return ""
-                code = f"{self.generate_result(r)} = builtin::make_ref<{set_t}>({init_list});"
+                # (thread_local: a copy of a ref_ptr changes its non-atomic refcount, so one
+                # process-wide object copied by DuckDB's worker threads at once is a data race --
+                # it crashed converttoeuro's HiPy code under multi-threaded scans; each thread
+                # builds its own copy on first use instead)
+                code = f"thread_local {self.generate_result(r)} = builtin::make_ref<{set_t}>({init_list});"
                 self.global_constants += code + "\n"
                 return ""
             case ir.Constant(result=r, v=v) if isinstance(v, dict):
@@ -2694,7 +2699,8 @@ class CPPBackend:
                             f"{self.generate_result(r)}(&{storage_var});")
                     self.global_constants += code + "\n"
                     return ""
-                code = f"{self.generate_result(r)} = builtin::make_ref<{dict_t}>({init_list});"
+                # (thread_local: see the set case above)
+                code = f"thread_local {self.generate_result(r)} = builtin::make_ref<{dict_t}>({init_list});"
                 self.global_constants += code + "\n"
                 return ""
             case ir.Constant(result=r, v=v):

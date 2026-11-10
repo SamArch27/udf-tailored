@@ -29,6 +29,7 @@ import csv
 import json
 import math
 import os
+import pickle
 import re
 import sys
 import time
@@ -225,6 +226,9 @@ def main():
     ap.add_argument("--repeat", type=int, default=1, help="runs per query and variant, one after the other")
     ap.add_argument("--cold", type=int, default=2, help="how many of a variant's first runs are labelled cold")
     ap.add_argument("--threads", type=int, help="SET threads = this (default: DuckDB's own, every core)")
+    ap.add_argument("--reference", help="a file keeping CPython's result per query across processes: written by the "
+                                        "first CPython run, and what other variants are checked against when CPython "
+                                        "is not among this process's variants")
     ap.add_argument("--out", default="udfbench_results.csv")
     args = ap.parse_args()
     args.extension = os.path.abspath(args.extension)
@@ -270,7 +274,11 @@ def main():
         w.writerow(["query", "variant", "run", "run_kind", "seconds", "rows", "fallbacks", "type_retries", "matches_cpython"])
         for q in queries:
             qname = os.path.basename(q)[:-4]
-            reference = None
+            saved = {}
+            if args.reference and os.path.exists(args.reference):
+                with open(args.reference, "rb") as rf:
+                    saved = pickle.load(rf)
+            reference = saved.get(qname)
             for v in variants:
                 for run in range(args.repeat):
                     try:
@@ -282,6 +290,11 @@ def main():
                         break
                     if v == "cpython" and reference is None:
                         reference = rows
+                        if args.reference:
+                            saved[qname] = rows
+                            with open(args.reference + ".tmp", "wb") as rf:
+                                pickle.dump(saved, rf)
+                            os.replace(args.reference + ".tmp", args.reference)
                     ok = "" if reference is None else same(rows, reference)
                     print(f"{qname:4s} {v:18s} run {run}: {secs:9.3f} s  rows={len(rows) if rows is not None else 0:8d}  "
                           f"fallbacks={fb:8d}  retries={rt:8d}  matches_cpython={ok}", flush=True)

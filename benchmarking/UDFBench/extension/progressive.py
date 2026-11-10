@@ -20,6 +20,7 @@ SET threads = n for scans and queries (without it, DuckDB's default: every core)
 """
 import argparse
 import csv
+import glob
 import json
 import os
 import re
@@ -199,13 +200,24 @@ def main():
                     variants = list(dict.fromkeys(variants))
                 if r % 2:
                     variants = variants[::-1]
-                cmd = [sys.executable, os.path.join(HERE, "run_queries.py"), "--udfbench", args.udfbench, "--db", args.db,
-                       "--external", args.external, "--extension", args.extension, "--queries", q,
-                       "--variants", ",".join(variants), "--repeat", str(args.repeat), "--cold", str(args.cold),
-                       *(["--threads", str(args.threads)] if args.threads else []),
-                       "--no-dictionary", "--out", tmp]
-                subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
-                rows = list(csv.DictReader(open(tmp)))
+                # one run_queries.py per variant (each run is a fresh connection anyway), its runs
+                # saved in a file of their own as soon as they are done: a query's steps can take
+                # hours, and a run started again on the same machine resumes at the first variant
+                # not done (CPython's result, which every variant is checked against, is kept in
+                # <out>.r<round>.<query>.ref.pkl)
+                part = f"{args.out}.r{r}.{q}"
+                rows = []
+                for v in variants:
+                    done = f"{part}.{v}.csv"
+                    if not os.path.exists(done):
+                        cmd = [sys.executable, os.path.join(HERE, "run_queries.py"), "--udfbench", args.udfbench,
+                               "--db", args.db, "--external", args.external, "--extension", args.extension,
+                               "--queries", q, "--variants", v, "--repeat", str(args.repeat), "--cold", str(args.cold),
+                               *(["--threads", str(args.threads)] if args.threads else []),
+                               "--reference", f"{part}.ref.pkl", "--no-dictionary", "--out", tmp]
+                        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
+                        os.replace(tmp, done)
+                    rows += list(csv.DictReader(open(done)))
                 for s, v in [("cpython", "cpython")] + kept:
                     for row in rows:
                         if row["variant"] == v:
@@ -216,7 +228,10 @@ def main():
                 for row in rows:
                     best[row["variant"]] = min(best.get(row["variant"], 1e18), float(row["seconds"]))
                 print(f"round {r} {q}: " + ", ".join(f"{v}={best[v]:.2f}s" for v in variants if v in best), flush=True)
-        os.remove(tmp)
+        for r in range(args.first_round, args.first_round + args.rounds):
+            for q in queries:
+                for p in glob.glob(glob.escape(f"{args.out}.r{r}.{q}.") + "*"):
+                    os.remove(p)
 
 
 if __name__ == "__main__":

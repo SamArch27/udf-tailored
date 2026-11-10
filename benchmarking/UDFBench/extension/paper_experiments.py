@@ -29,6 +29,7 @@ continue after an interruption (--only runs some stages). Scans use a sample of 
 import argparse
 import collections
 import csv
+import glob
 import json
 import os
 import subprocess
@@ -127,6 +128,9 @@ def unit_on_one_machine(out, key, paths):
         for p in paths:
             if os.path.exists(p):
                 os.rename(p, p + ".other_machine")
+            # (and the variants a query had finished there: progressive.py resumes from them)
+            for left in glob.glob(glob.escape(p + ".part.") + "*"):
+                os.remove(left)
         print(f"{key}: unfinished on another boot, measuring it again on this one", flush=True)
         was = boot
     units[key] = was
