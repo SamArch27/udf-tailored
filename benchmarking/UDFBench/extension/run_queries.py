@@ -97,6 +97,16 @@ def statements(sql):
 def rewrite(sql, manifest, variant):
     if variant == "cpython":
         return sql
+    if variant == "sql":
+        # (the inlined variant: every compiled UDF the query calls replaced by its SQL translation,
+        # sql_udfs.py's macro <name>_sql; a query calling one without a translation has none)
+        import sql_udfs
+        for name in manifest["udfs"]:
+            if re.search(rf"\b{re.escape(name)}\s*\(", sql, flags=re.IGNORECASE):
+                if name not in sql_udfs.MACROS:
+                    raise ValueError(f"{name} has no SQL translation (sql_udfs.py): no inlined variant")
+                sql = re.sub(rf"\b{re.escape(name)}\s*\(", f"{sql_udfs.QUALIFIED}{name}_sql(", sql, flags=re.IGNORECASE)
+        return sql
     for name, info in manifest["udfs"].items():
         if variant in info["variants"]:
             sql = re.sub(rf"\b{re.escape(name)}\s*\(", f"{name}_{variant}(", sql, flags=re.IGNORECASE)
@@ -167,6 +177,9 @@ def run_one(args, harness, manifest, query, variant):
     register_python_row_udfs(_SpecialNulls(con))
     con.execute(f"LOAD '{args.extension}'")
     sql = rewrite(open(query).read(), manifest, variant)
+    if variant == "sql":
+        import sql_udfs
+        sql_udfs.install(con)
     fb0, rt0 = con.execute("select hipy_fallbacks(), hipy_retries()").fetchone()
     import numpy                # q10/q11's KMeans has no random_state: seed it, so that runs
     numpy.random.seed(0)        # and variants can be compared

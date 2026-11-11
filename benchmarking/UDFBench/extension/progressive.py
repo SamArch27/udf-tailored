@@ -37,7 +37,7 @@ LABEL = {"cpython": "CPython", "hipy": "HiPy", "t_guard": "+ type specialization
          "s_guard": "+ shape guard", "s_fold": "+ constant folding",
          "x_phf": "+ perfect hash specialization", "x_bloom": "+ Bloom filter", "x_simd": "+ SIMD/vectorization",
          "x_hotcold": "+ hot/cold key separation", "x_regex": "+ regex compilation", "x_tries": "+ suffix trie",
-         "tailored": "Tailored"}
+         "tailored": "Tailored", "sql": "Inlined SQL"}
 LANE_OF_STEP = {"t_guard": "type", "t_unbox": "type", "t_copy": "type", "t_pipe": "type", "s_guard": "shape",
                 "s_fold": "shape", "x_phf": "structure", "x_bloom": "structure", "x_simd": "structure",
                 "x_hotcold": "structure", "x_regex": "structure", "x_tries": "structure"}
@@ -153,6 +153,7 @@ def main():
         return
     sys.path.insert(0, HERE)
     import scan_udfs
+    import sql_udfs
     out_f = open(args.out, "w", newline="")
     w = csv.writer(out_f)
     if args.what == "scans":
@@ -165,6 +166,10 @@ def main():
             for inp in inputs:
                 lane, kept = steps[scan_udfs.udf_of(inp, manifest)]
                 variants = ["cpython"] + sorted({v for _, v in kept if v != "cpython"}, key=CHAIN.index)
+                # (and the UDF translated into SQL, where it has a translation: sql_udfs.py)
+                if sql_udfs.translatable(scan_udfs.udf_of(inp, manifest)):
+                    variants.append("sql")
+                    kept = kept + [("sql", "sql")]
                 if r % 2:
                     variants = variants[::-1]
                 res = {}
@@ -191,6 +196,9 @@ def main():
             for q in queries:
                 udfs = query_udfs(args.udfbench, manifest, q)
                 kept = query_steps(steps, udfs)
+                # (the inlined variant: where every compiled UDF the query calls has a SQL translation)
+                if udfs and all(u in sql_udfs.MACROS for u in udfs):
+                    kept = kept + [("sql", "sql")]
                 # (CPython -- minutes per query -- in the first round only, which also checks every
                 # variant's result against it: run_queries.py compares to the first CPython run)
                 variants = (["cpython"] if r == 0 else []) + [v for _, v in kept]

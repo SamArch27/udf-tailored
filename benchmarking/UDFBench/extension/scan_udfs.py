@@ -151,6 +151,13 @@ def measure(args, manifest, harness, u, variant):
     cols = [c[0] for c in con.execute("describe t").fetchall()]
     fn = udf_of(u, manifest) if variant == "cpython" else f"{udf_of(u, manifest)}_{variant}"
     q = f"SELECT sum(hash({fn}({', '.join(cols)}))) FROM t"
+    if variant == "sql":
+        # (the UDF's SQL translation, sql_udfs.py: a macro, or for filterstopwords a whole query)
+        import sql_udfs
+        sql_udfs.install(con, args.udfbench)
+        name = udf_of(u, manifest)
+        q = f"SELECT sum(hash(v)) FROM ({sql_udfs.SCAN_QUERY[name]})" if name in sql_udfs.SCAN_QUERY else \
+            f"SELECT sum(hash({sql_udfs.QUALIFIED}{name}_sql({', '.join(cols)}))) FROM t"
     runs = []        # [(seconds, checksum, fallbacks, retries)] per run
     for _ in range(args.repeat):
         seed_random(con)
@@ -196,7 +203,11 @@ def main():
         for u in udfs:
             ref = None
             for v in variants:
-                if v != "cpython" and v not in manifest["udfs"][udf_of(u, manifest)]["variants"]:
+                if v == "sql":
+                    import sql_udfs
+                    if not sql_udfs.translatable(udf_of(u, manifest)):
+                        continue
+                elif v != "cpython" and v not in manifest["udfs"][udf_of(u, manifest)]["variants"]:
                     continue
                 try:
                     rows, runs = measure(args, manifest, harness, u, v)

@@ -347,8 +347,13 @@ def write_tables(O, threads, lanes, manifest):
                 o = steps[s]
                 o["speedup_over_cpython"] = _f(ref("cpython") / t, 3) if t and ref("cpython") else ""
                 o["speedup_over_hipy"] = _f(ref("hipy") / t, 3) if t and ref("hipy") else ""
-                o["speedup_over_previous_step"] = _f(ref(prev) / t, 3) if t and prev not in (None, "cpython") and ref(prev) else ""
-                prev = s
+                # (the inlined SQL is not a step of the chain: no previous step, and every step's
+                # speedup over it in a column of its own)
+                o["speedup_over_previous_step"] = _f(ref(prev) / t, 3) \
+                    if t and s != "sql" and prev not in (None, "cpython") and ref(prev) else ""
+                o["speedup_over_inlined_sql"] = _f(ref("sql") / t, 3) if t and ref("sql") else ""
+                if s != "sql":
+                    prev = s
         write_rows(os.path.join(R, f"{what}.csv"), out)
 
     # sweep: per UDF and share of correct hints, the mean of the hot runs; overhead and break-even
