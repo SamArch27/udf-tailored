@@ -1066,18 +1066,12 @@ class list(Value):
 
     @hipy.compiled_function
     def __lt__(self, other):
+        # Python's order: the first position where the two differ decides, and a list that is a
+        # prefix of the other is the smaller one. (This used to answer `some element smaller and
+        # none larger`, which is not that order: [1, 3] < [2, 1] was False.)
         if intrinsics.isa(other, list):
             if self._element_type == other._element_type:
-                is_lt = False
-                is_gt = False
-                for i in range(0, min(len(self), len(other))):
-                    l = self[i]
-                    r = other[i]
-                    if l < r:
-                        is_lt = True
-                    if l > r:
-                        is_gt = True
-                return is_lt and not is_gt
+                return _sequence_lt(self, other)
             else:
                 intrinsics.not_implemented()
         else:
@@ -1239,6 +1233,76 @@ def _common_type(types):
     if same_type is None:
         return AnyType()
     return same_type
+
+
+@hipy.classdef
+class _str_seq_tuple(Value):
+    """tuple(lst) for a list of strings of unknown length: a value for hashing and equality only
+    (set elements, `==`, `in`), held as the list's JSON text, which is the same for two lists
+    exactly when they are equal. Everything else about it (len, indexing, iteration, printing)
+    is a compile-time error, so it can never stand in for the tuple anywhere it would answer
+    differently."""
+    __HIPY_MUTABLE__ = False
+    __HIPY_NESTED_OBJECTS__ = False
+
+    def __init__(self, value):
+        super().__init__(value)
+
+    class T(Type):
+        def ir_type(self):
+            return ir.StringType()
+
+        def construct(self, value, context):
+            return _str_seq_tuple(value)
+
+        def __eq__(self, other):
+            return isinstance(other, _str_seq_tuple.T)
+
+        def __hash__(self):
+            return 7
+
+        def __repr__(self):
+            return "_str_seq_tuple.T()"
+
+        def get_cls(self):
+            return tuple
+
+    def __hipy_get_type__(self):
+        return _str_seq_tuple.T()
+
+    @staticmethod
+    def __hipy_create_type__(*args):
+        return _str_seq_tuple.T()
+
+    @hipy.raw
+    def __eq__(self, other, _context):
+        if not isinstance(other.value, _str_seq_tuple):
+            raise NotImplementedError()
+        return _context.wrap(_context.call_builtin("scalar.string.compare.eq", bool.__hipy_create_type__(),
+                                                   [self, other]))
+
+    @hipy.raw
+    def __topython__(self, _context):
+        raise NotImplementedError("a tuple of a string list is only hashed and compared here")
+
+
+@hipy.compiled_function
+def _sequence_lt(a, b):
+    """a < b for two sequences (lists, typed JSON list handles), in Python's lexicographic order."""
+    lt = False
+    decided = False
+    for i in range(0, min(len(a), len(b))):
+        if not decided:
+            l = a[i]
+            r = b[i]
+            if l < r:
+                lt = True
+                decided = True
+            elif r < l:
+                decided = True
+    if not decided:
+        lt = len(a) < len(b)
+    return lt
 
 
 @hipy.classdef
@@ -2096,12 +2160,35 @@ class tuple(Value):
             else:
                 return False
 
+        def default_value(self, context):
+            # each element's default (see Type.default_value): e.g. the placeholder of a loop's
+            # return slot when the loop returns a tuple (`for item in data: return (a, b)`)
+            return context.wrap(tuple([t.default_value(context) for t in self.element_types]))
+
     @staticmethod
     @hipy.raw
     def _from_const_list(l, _context):
         match l:
             case ValueHolder(value=_concrete_list(items=elts)):
                 return _context.wrap(tuple(elts))
+            case _:
+                raise NotImplementedError()
+
+    @staticmethod
+    @hipy.raw
+    def __create__(iterable, _context):
+        """tuple(x): of a list whose elements are known (a literal), the tuple of them; of a list
+        of strings of unknown length (e.g. an element of a JSON list[list[str]]), a
+        _str_seq_tuple -- what jaccard puts in a set."""
+        match iterable.value:
+            case _concrete_list(items=elts):
+                return _context.wrap(tuple(elts))
+            case tuple():
+                return iterable
+            case other if getattr(other, "_element_type", None) == str.__hipy_create_type__() and hasattr(other, "__iter__"):
+                import hipy.lib.json as hj
+                key = _context.perform_call(_context.wrap(HLCFunctionValue(hj.dumps_list_str)), [iterable])
+                return _context.wrap(_str_seq_tuple.T().construct(key.get_ir_value(_context), _context))
             case _:
                 raise NotImplementedError()
 

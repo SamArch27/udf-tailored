@@ -32,6 +32,7 @@ import csv
 import glob
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -207,8 +208,9 @@ def main():
     import progressive as prog_mod
     qdir = os.path.join(a.udfbench, "engines", "duckdb", "queries")
     queries = a.queries.split(",") if a.queries else sorted(
-        (f[:-4] for f in os.listdir(qdir) if f.endswith(".sql") and prog_mod.query_udfs(a.udfbench, manifest, f[:-4])
-         and f[:-4] != "q17"),          # (q17 returns no rows on UDFBench's data)
+        # (all of UDFBench's queries for DuckDB: one that calls no compiled UDF -- q4, q5, q6, q17,
+        # q19 -- runs as CPython in every variant)
+        (f[:-4] for f in os.listdir(qdir) if re.fullmatch(r"q\d+\.sql", f)),
         key=lambda q: int(q[1:]))
     guarded = [u for u in udfs if lanes.get(u) in ("type", "shape")]
     hot = [u for u in udfs if manifest["udfs"].get(scan_udfs.udf_of(u, manifest), {}).get("notes", {}).get("hot_tier")]

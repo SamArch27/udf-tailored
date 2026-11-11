@@ -40,7 +40,7 @@ def dumps_list_str(obj):
     result of a list comprehension feeding straight into this call, hipy/opt/list_patterns.py
     can fuse the two loops and skip the intermediate list (and, for a materialized list,
     hipy/opt/peepholes.py turns the loop into one sized json_join_list)."""
-    if intrinsics.isoftype(obj, intrinsics.create_type(list, str)):
+    if _is_str_list(obj):
         result = "["
         first = True
         for s in obj:
@@ -49,8 +49,36 @@ def dumps_list_str(obj):
             first = False
             result = result + intrinsics.call_builtin("json.dumps_str_escape", str, [s])
         return result + "]"
+    elif _is_list(obj):
+        # a list of lists (list[list[str]], ...): each element as a JSON array, as json.dumps
+        # writes them (", " between elements at every level)
+        result = "["
+        first = True
+        for e in obj:
+            if not first:
+                result = result + ", "
+            first = False
+            result = result + dumps_list_str(e)
+        return result + "]"
     else:
         intrinsics.not_implemented()
+
+@hipy.raw
+def _is_str_list(obj, _context):
+    """(a compile-time constant) obj is a list of strings: a list[str], or a typed JSON list
+    handle whose elements are strings."""
+    v = obj.value
+    t = v.__hipy_get_type__()
+    yes = t == _hb.list.__hipy_create_type__(_hb.str.__hipy_create_type__()) or \
+        (isinstance(v, json_list) and v._element_type == _hb.str.__hipy_create_type__())
+    return _context.constant(bool(yes))
+
+
+@hipy.raw
+def _is_list(obj, _context):
+    """(a compile-time constant) obj is a list or a typed JSON list handle, of anything."""
+    return _context.constant(isinstance(obj.value, (_hb.list, json_list)))
+
 
 # ---------------------------------------------------------------------
 # Typed JSON handles: what `json.loads(...)` returns in a UDF compiled by
@@ -312,6 +340,15 @@ class json_list(_Value):
             if i == item:
                 found = True
         return found
+
+    @hipy.compiled_function
+    def __lt__(self, other):
+        # (sorted() of a list of lists: Python's lexicographic order, element by element)
+        return _hb._sequence_lt(self, other)
+
+    @hipy.compiled_function
+    def __gt__(self, other):
+        return _hb._sequence_lt(other, self)
 
 
 json_list.T.cls = json_list

@@ -69,6 +69,7 @@ exactly that version: Python's duckdb==1.5.5 (or that version's), imported with 
 run_queries.py), with allow_unsigned_extensions.
 """
 import argparse
+import inspect
 import ast
 import json
 import linecache
@@ -92,6 +93,7 @@ import hipy.cppbackend as cppbackend          # noqa: E402
 import hipy.lib.builtins as hb                # noqa: E402
 import hipy.opt as hipy_opt
 from hipy.opt import structure_specialization                     # noqa: E402
+from hipy.opt import arg_views                                    # noqa: E402
 import hipy.opt.list_views as hipy_list_views   # noqa: E402
 # (the DuckDB wrapper writes a UDF's result before the next row overwrites its arguments)
 hipy_list_views.ENTRY_ARGS_OUTLIVE_RESULT = True
@@ -117,6 +119,8 @@ def sql_type(a):
 EXTENSION = "hipy_udfbench"
 DUCKDB_VERSION = "v1.5.5"
 FORCEABLE_GUARDS = False
+# (shape fast paths run on a whole chunk's matching rows first: generate_duckdb_wrapper's shape_fast)
+SHAPE_BATCHING = os.environ.get("HIPY_NO_SHAPE_BATCHING") is None
 DUCKDB_SRC = None     # --duckdb-src: build against this DuckDB source tree instead of the vendored header
 PLATFORM = "linux_amd64"
 
@@ -128,6 +132,19 @@ def scalar_udfs(udfbench):
     for m in re.finditer(r"con\.create_function\('(\w+)',\s*UDFs\.(\w+),\s*\[([^\]]*)\],\s*(\w+)\s*\)", src):
         args = [a.strip() for a in m.group(3).split(",") if a.strip()]
         out.append((m.group(1).lower(), m.group(2), args, m.group(4)))
+    # (registered without SQL types, e.g. `con.create_function('addnoise', UDFs.addnoise)`:
+    # DuckDB takes them from the function's annotations, and so does this)
+    sql_of = {"int": "BIGINT", "float": "DOUBLE", "str": "VARCHAR", "bool": "BOOLEAN"}
+    for m in re.finditer(r"con\.create_function\('(\w+)',\s*UDFs\.(\w+)\s*\)", src):
+        fn = load_udf(udfbench, m.group(2))
+        ann = fn.__annotations__
+        params = [p for p in inspect.signature(fn).parameters]
+        try:
+            args = [sql_of[ann[p].__name__] for p in params]
+            ret = sql_of[ann["return"].__name__]
+        except (KeyError, AttributeError):
+            continue
+        out.append((m.group(1).lower(), m.group(2), args, ret))
     return out
 
 
@@ -201,13 +218,29 @@ def _compile(pyfunc, arg_types, json_types, shapes, disabled, fallback_fn, emit,
     try:
         module = hipy.compiler.compile(fn, [sql_type(a) for a in arg_types],
                                        fallback=False, debug=False)
+        # Each shape fast path compiled on its own as well, with the same passes: the extension's
+        # wrapper runs it directly on the rows of a chunk that have its shapes (see
+        # generate_duckdb_wrapper's shape_fast). One that does not compile is left out: its rows
+        # go through `module`'s guards as before.
+        fast = []
+        for positions, fast_fn in getattr(fn, "shape_fast", []):
+            fast_fn.python_fallback = fn.python_fallback
+            try:
+                fm = hipy.compiler.compile(fast_fn, [sql_type(a) for a in arg_types], fallback=False, debug=False)
+            except Exception:
+                continue
+            entry = fast_fn.get_name()
+            fast.append({"module": fm, "entry": entry, "shapes": positions,
+                         "views": arg_views.mark_arg_views(fm, entry, sorted(positions)),
+                         "pure": arg_views.fast_path_is_pure(fm, entry),
+                         "layout": arg_views.output_layout(fm, entry, positions)})
     finally:
         hipy_opt.DISABLED.clear()
         hipy_opt.DISABLED.update(saved)
         structure_specialization.HOT_KEYS = frozenset()
     # (C++ generation refuses code that would call into Python: a type the UDF's code cannot
     # be compiled for natively)
-    return emit(module, fn.get_name())
+    return emit(module, fn.get_name(), fast)
 
 
 def compile_variant(pyfunc, arg_types, json_types, shapes, disabled, fallback_fn, emit, dumps_type=None,
@@ -248,13 +281,25 @@ def struct_type(fields):
             + ", ".join(f'{{"{n}", {logical_type(t)}}}' for n, t in fields) + "})")
 
 
-def variant_source(ns, module, entry, sql_name, ret_logical=None):
-    """C++ for one variant inside `namespace ns`, and its registration call."""
+def variant_source(ns, module, entry, sql_name, ret_logical=None, fast=()):
+    """C++ for one variant inside `namespace ns`, and its registration call. `fast`: its shape
+    fast paths (_compile), each in a namespace of its own inside `ns`."""
+    fast_code, shape_fast = "", []
+    for k, fp in enumerate(fast):
+        fb = cppbackend.CPPBackend(fp["entry"], fp["module"], True)
+        fparams = fb.run()
+        if fb.enable_python:
+            continue        # (a fast path that would call into Python: its rows take the guards' way)
+        fast_code += (f"namespace fast{k} {{\n{fparams['global_constants']}\n{fparams['global_py_decl']}\n"
+                      f"{fparams['method_definitions']}\n}} // namespace fast{k}\n")
+        shape_fast.append({"ns": f"fast{k}", "entry": fp["entry"], "shapes": fp["shapes"],
+                           "views": fp["views"], "pure": fp["pure"], "layout": fp["layout"]})
     backend = cppbackend.CPPBackend(entry, module, True)
     params = backend.run()
-    wrapper = backend.generate_duckdb_wrapper(sql_name=sql_name, extension=True, ret_logical=ret_logical)
+    wrapper = backend.generate_duckdb_wrapper(sql_name=sql_name, extension=True, ret_logical=ret_logical,
+                                              shape_fast=shape_fast if SHAPE_BATCHING else None)
     code = (f"namespace {ns} {{\n{params['global_constants']}\n{params['global_py_decl']}\n"
-            f"{params['method_definitions']}\n{wrapper}\n}} // namespace {ns}\n")
+            f"{params['method_definitions']}\n{fast_code if SHAPE_BATCHING else ''}{wrapper}\n}} // namespace {ns}\n")
     return code, f"{ns}::register_{entry}(loader);"
 
 
@@ -428,8 +473,8 @@ def main():
             json_types = predicted if use_types == "all" else predicted[:1] if use_types == "top1" else None
             shapes = pred.get("shapes") if use_shape else None
             try:
-                emit = lambda module, entry, ns=f"hipy_{sql_name}_{vname}", sn=f"{sql_name}_{vname}": \
-                    variant_source(ns, module, entry, sn, ret_logical)
+                emit = lambda module, entry, fast=(), ns=f"hipy_{sql_name}_{vname}", sn=f"{sql_name}_{vname}": \
+                    variant_source(ns, module, entry, sn, ret_logical, fast)
                 dumps_type = pred.get("dumps") if use_types else None
                 (c, r), compiled_types = compile_variant(pyfunc, arg_types, json_types, shapes, disabled,
                                                          fallback_fn, emit, dumps_type,
@@ -493,6 +538,17 @@ static void hipy_retries(duckdb::DataChunk &args, duckdb::ExpressionState &, duc
     duckdb::ConstantVector::GetData<int64_t>(result)[0] = static_cast<int64_t>(builtin::hipy_retry_count.load());
 }}
 
+// hipy_random_seed(n): random.seed(n) for the compiled code's random module (builtin.h's
+// PyRandom, Python's own generator): a run seeds it and Python's together, so that a UDF drawing
+// random numbers (addnoise) gives the same numbers compiled as in CPython.
+static void hipy_random_seed(duckdb::DataChunk &args, duckdb::ExpressionState &, duckdb::Vector &result) {{
+    duckdb::UnifiedVectorFormat in;
+    args.data[0].ToUnifiedFormat(args.size(), in);
+    builtin::random_seed(duckdb::UnifiedVectorFormat::GetData<int64_t>(in)[in.sel->get_index(0)]);
+    result.SetVectorType(duckdb::VectorType::CONSTANT_VECTOR);
+    duckdb::ConstantVector::GetData<int64_t>(result)[0] = 0;
+}}
+
 extern "C" {{
 DUCKDB_CPP_EXTENSION_ENTRY({EXTENSION}, loader) {{
     {chr(10).join(f'    hipy_register_{n}(loader);' for n in registrations).strip()}
@@ -502,6 +558,9 @@ DUCKDB_CPP_EXTENSION_ENTRY({EXTENSION}, loader) {{
     duckdb::ScalarFunction rt("hipy_retries", {{}}, duckdb::LogicalType::BIGINT, hipy_retries);
     rt.SetStability(duckdb::FunctionStability::VOLATILE);
     loader.RegisterFunction(rt);
+    duckdb::ScalarFunction rs("hipy_random_seed", {{duckdb::LogicalType::BIGINT}}, duckdb::LogicalType::BIGINT, hipy_random_seed);
+    rs.SetStability(duckdb::FunctionStability::VOLATILE);
+    loader.RegisterFunction(rs);
 }}
 }}
 """

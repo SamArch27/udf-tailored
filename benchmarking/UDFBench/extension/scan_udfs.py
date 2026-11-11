@@ -32,6 +32,7 @@ import json
 import os
 import re
 import sys
+import random
 import time
 
 sys.setdlopenflags(os.RTLD_GLOBAL | os.RTLD_NOW)
@@ -46,6 +47,7 @@ TEXT = f"filterstopwords{T}(keywords{T}(lowerize{T}(abstract)))"
 TERMS = f"frequentterms{T}(stem{T}({TEXT}), 10)"
 # udf -> SQL selecting its argument columns a0, a1, ... (as the queries pass them)
 INPUTS = {
+    "addnoise": "select count(*) as a0 from views_stats group by artifactid",   # (q12's argument)
     "clean": "select authorlist as a0 from artifact_authorlists",
     "jsoncount": "select authorlist as a0 from artifact_authorlists",
     "lowerize": "select authorlist as a0 from artifact_authorlists",
@@ -98,6 +100,17 @@ ROWS = {"keywords": 50000, "filterstopwords": 50000, "stem": 20000, "strsplitv":
         "frequentterms": 50000, "jpack": 50000, "jaccard_udf": 50000}
 
 
+def seed_random(con):
+    """Python's random module and the compiled code's (the extension's hipy_random_seed) seeded
+    alike before every run: a UDF drawing random numbers (addnoise) then gives the same results
+    in every run and in every variant, CPython's included."""
+    random.seed(0)
+    try:
+        con.execute("select hipy_random_seed(0)").fetchall()
+    except duckdb.CatalogException:
+        pass            # (an extension built before hipy_random_seed: nothing of its draws)
+
+
 def connect(args, manifest, harness, db=":memory:", read_only=False):
     mod, Scalar, Aggregate, Table = harness
     con = duckdb.connect(db, read_only=read_only, config={"allow_unsigned_extensions": "true",
@@ -140,6 +153,7 @@ def measure(args, manifest, harness, u, variant):
     q = f"SELECT sum(hash({fn}({', '.join(cols)}))) FROM t"
     runs = []        # [(seconds, checksum, fallbacks, retries)] per run
     for _ in range(args.repeat):
+        seed_random(con)
         fb0, rt0 = con.execute("select hipy_fallbacks(), hipy_retries()").fetchone()
         t0 = time.perf_counter()
         check = con.execute(q).fetchone()[0]

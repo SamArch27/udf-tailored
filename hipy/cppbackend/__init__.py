@@ -164,7 +164,8 @@ def get_duckdb_type(t):
 # comparison of strings cannot raise.
 _CANNOT_FAIL_BUILTINS = {
     "scalar.string.substr", "scalar.string.concatenate", "scalar.string.concat_n",
-    "scalar.string.length", "scalar.string.compare.eq", "scalar.string.compare.neq",
+    "scalar.string.length", "scalar.string.char_length",
+    "shape.digits_to_int",      # (n digits the shape guarantees: digit arithmetic, no parse) "scalar.string.compare.eq", "scalar.string.compare.neq",
     "scalar.int.compare.eq", "scalar.int.compare.neq", "scalar.int.compare.lt", "scalar.int.compare.gt",
     "scalar.int.compare.lte", "scalar.int.compare.gte", "scalar.bool.not", "scalar.bool.and", "scalar.bool.or",
 }
@@ -896,6 +897,37 @@ class CPPBackend:
                                 todo.append(a.producer.func)
         return id(op) in self._once_ops
 
+    def shape_guard(self, shape, s_):
+        """(declarations, C++ bool expression): does the string `s_` have exactly `shape`
+        (hipy/lib/shaped.py: one set of allowed bytes per position)?"""
+        if 0 < len(shape) <= 16 and all(sorted(a) == list(range(min(a), max(a) + 1)) for a in shape):
+            # every position one byte range (digits, a literal): all positions checked at once,
+            # one 16-byte masked load and one unsigned compare (builtin::shape_ranges16)
+            name = f"__hipy_shape{self.generate_unique_id()}"
+            lo = [min(a) for a in shape] + [0] * (16 - len(shape))
+            span = [max(a) - min(a) for a in shape] + [255] * (16 - len(shape))
+            decl = (f"alignas(16) static constexpr uint8_t {name}_lo[16] = {{{', '.join(map(str, lo))}}};\n"
+                    f"alignas(16) static constexpr uint8_t {name}_span[16] = {{{', '.join(map(str, span))}}};\n")
+            return decl, f"builtin::shape_ranges16({s_}, {len(shape)}, {name}_lo, {name}_span)"
+        conds = [f"{s_}.size() == {len(shape)}"]
+        for i, allowed in enumerate(shape):
+            c = f"static_cast<unsigned char>({s_}[{i}])"
+            allowed = sorted(allowed)
+            if allowed == list(range(48, 58)):
+                conds.append(f"static_cast<unsigned char>({c} - 48u) < 10u")
+            elif len(allowed) == 1:
+                conds.append(f"{c} == {allowed[0]}u")
+            else:
+                ranges, start = [], allowed[0]
+                for a, b in zip(allowed, allowed[1:] + [None]):
+                    if b != a + 1:
+                        ranges.append((start, a))
+                        start = b
+                conds.append("(" + " || ".join(f"{c} == {lo}u" if lo == hi else
+                                               f"static_cast<unsigned char>({c} - {lo}u) <= {hi - lo}u"
+                                               for lo, hi in ranges) + ")")
+        return "", "(" + " && ".join(conds) + ")"
+
     def _fail_try_stmt(self):
         """Statement that aborts the current try body without an exception
         (only valid inside one -- see self._in_try_fn): flags the failure
@@ -1042,9 +1074,7 @@ class CPPBackend:
         key = (kind, self.generate_type(r.type), value_key)
         if key in self.constant_global_cache:
             existing = self.constant_global_cache[key]
-            # (an alias of a thread_local ref_ptr global, the set and dict cases', is one too)
-            tl = "thread_local " if self.generate_type(r.type).startswith("builtin::ref_ptr<") else ""
-            self.global_constants += f"{tl}{self.generate_type(r.type)}& {self.generate_value(r)} = {existing};\n"
+            self.global_constants += f"{self.generate_type(r.type)}& {self.generate_value(r)} = {existing};\n"
             return True
         self.constant_global_cache[key] = self.generate_value(r)
         return False
@@ -1572,40 +1602,10 @@ class CPPBackend:
         {self.generate_value(op.result)} = std::string(*__hipy_piece);
     }}
     """
-            case "shape.matches" if 0 < len(op.attributes["shape"]) <= 16 and all(
-                    sorted(a) == list(range(min(a), max(a) + 1)) for a in op.attributes["shape"]):
-                # every position one byte range (digits, a literal): all positions checked at once,
-                # one 16-byte masked load and one unsigned compare (builtin::shape_ranges16)
-                s_ = self.generate_value(op.args[0])
-                shape = op.attributes["shape"]
-                name = f"__hipy_shape{self.generate_unique_id()}"
-                lo = [min(a) for a in shape] + [0] * (16 - len(shape))
-                span = [max(a) - min(a) for a in shape] + [255] * (16 - len(shape))
-                self.global_constants += (f"alignas(16) static constexpr uint8_t {name}_lo[16] = {{{', '.join(map(str, lo))}}};\n"
-                                          f"alignas(16) static constexpr uint8_t {name}_span[16] = {{{', '.join(map(str, span))}}};\n")
-                return (f"{self.generate_result(op.result)} = builtin::shape_ranges16({s_}, {len(shape)}, "
-                        f"{name}_lo, {name}_span);")
             case "shape.matches":
-                # the shape guard (hipy/lib/shaped.py): exactly len(shape) bytes, each in its set
-                s_ = self.generate_value(op.args[0])
-                conds = [f"{s_}.size() == {len(op.attributes['shape'])}"]
-                for i, allowed in enumerate(op.attributes["shape"]):
-                    c = f"static_cast<unsigned char>({s_}[{i}])"
-                    allowed = sorted(allowed)
-                    if allowed == list(range(48, 58)):
-                        conds.append(f"static_cast<unsigned char>({c} - 48u) < 10u")
-                    elif len(allowed) == 1:
-                        conds.append(f"{c} == {allowed[0]}u")
-                    else:
-                        ranges, start = [], allowed[0]
-                        for a, b in zip(allowed, allowed[1:] + [None]):
-                            if b != a + 1:
-                                ranges.append((start, a))
-                                start = b
-                        conds.append("(" + " || ".join(f"{c} == {lo}u" if lo == hi else
-                                                       f"static_cast<unsigned char>({c} - {lo}u) <= {hi - lo}u"
-                                                       for lo, hi in ranges) + ")")
-                return f"{self.generate_result(op.result)} = " + " && ".join(conds) + ";"
+                decl, expr = self.shape_guard(op.attributes["shape"], self.generate_value(op.args[0]))
+                self.global_constants += decl
+                return f"{self.generate_result(op.result)} = {expr};"
             case "shape.digits_to_int":
                 # int() of a string the shape guarantees is n digits: no parse, no error path
                 s_ = self.generate_value(op.args[0])
@@ -2616,9 +2616,9 @@ class CPPBackend:
                 # reference sat inside a per-element loop body, rebuilding
                 # the whole set from scratch on every iteration.
                 #
-                # A ref_ptr global is thread_local (see below): it is
-                # read-only after construction, but copying it writes
-                # its refcount.
+                # A ref_ptr global is immortal (see below): it is
+                # read-only after construction, and copying it must not
+                # write its refcount.
                 #
                 # std::unordered_set's constructor overload set includes
                 # one taking std::initializer_list<value_type>, but that
@@ -2656,11 +2656,12 @@ class CPPBackend:
                             f"{self.generate_result(r)}(&{storage_var});")
                     self.global_constants += code + "\n"
                     return ""
-                # (thread_local: a copy of a ref_ptr changes its non-atomic refcount, so one
-                # process-wide object copied by DuckDB's worker threads at once is a data race --
-                # it crashed converttoeuro's HiPy code under multi-threaded scans; each thread
-                # builds its own copy on first use instead)
-                code = f"thread_local {self.generate_result(r)} = builtin::make_ref<{set_t}>({init_list});"
+                # (immortal: a copy of a ref_ptr changes its non-atomic refcount, and HiPy's code
+                # does copy these globals -- converttoeuro's packs its dict into a tuple -- so a
+                # counted global copied by DuckDB's worker threads at once is a data race (it
+                # crashed converttoeuro under multi-threaded scans). An immortal one is never
+                # written, so one global is safe, with no thread_local lookup per access.)
+                code = f"{self.generate_result(r)} = builtin::make_immortal_ref<{set_t}>({init_list});"
                 self.global_constants += code + "\n"
                 return ""
             case ir.Constant(result=r, v=v) if isinstance(v, dict):
@@ -2699,8 +2700,8 @@ class CPPBackend:
                             f"{self.generate_result(r)}(&{storage_var});")
                     self.global_constants += code + "\n"
                     return ""
-                # (thread_local: see the set case above)
-                code = f"thread_local {self.generate_result(r)} = builtin::make_ref<{dict_t}>({init_list});"
+                # (immortal: see the set case above)
+                code = f"{self.generate_result(r)} = builtin::make_immortal_ref<{dict_t}>({init_list});"
                 self.global_constants += code + "\n"
                 return ""
             case ir.Constant(result=r, v=v):
@@ -3050,7 +3051,7 @@ class CPPBackend:
             for nested in op.get_nested_blocks():
                 yield from CPPBackend._all_ops(nested)
 
-    def generate_duckdb_wrapper(self, sql_name=None, extension=False, ret_logical=None):
+    def generate_duckdb_wrapper(self, sql_name=None, extension=False, ret_logical=None, shape_fast=None):
         """Emit a DuckDB vectorized-scalar-UDF wrapper around the entry function.
 
         Produces `static void <fn>_duckdb(DataChunk&, ExpressionState&, Vector&)`
@@ -3063,6 +3064,15 @@ class CPPBackend:
         `ret_logical`: the result's DuckDB LogicalType (a C++ expression) where the UDF returns
         a list or a tuple -- a LIST or a STRUCT, written by hipy_duckdb_values.h (extension
         builds only); its Python fallback's result is converted the same way.
+
+        `shape_fast`: the UDF's shape fast paths, compiled on their own (hipy.speculative's
+        shape_fast), each {"ns": its namespace, "entry": its function, "shapes": {argument
+        position: shape}, "views": its string arguments are std::string_view, "pure": it cannot
+        fail, return None or ask for the fallback (hipy/opt/arg_views.py)}. Then the chunk is run
+        in two passes: first every row whose arguments have one of the shapes, through that fast
+        path directly -- DuckDB's strings read in place, and for a pure fast path no flags, no
+        try, nothing after the call -- and then the other rows through the entry function as
+        before.
         """
         func = self.module.func(self.fn_name)
         fallback = self.module.udf_fallback
@@ -3107,10 +3117,13 @@ class CPPBackend:
                 # (the fallback's json.loads slot, see below; None where the program has not
                 # installed it -- the UDF's own json.loads then parses as before)
                 lines.append("    std::optional<py::object> py_slot;")
-            # Between rows handed to CPython the GIL is let go (other threads' fallbacks run while
-            # this one runs compiled rows), keeping this thread's Python thread state: released at
-            # the top of the row after a fallback, taken back by the next one. Declared after the
-            # Python objects, so destroyed -- the GIL taken back -- before they are.
+            # Once a compiled row succeeds after rows handed to CPython, the GIL is let go (other
+            # threads' fallbacks run while this one runs compiled rows), keeping this thread's
+            # Python thread state; the next fallback takes it back. A run of consecutive fallback
+            # rows -- every row, for a UDF HiPy cannot compile -- keeps it throughout, as DuckDB's
+            # own Python UDFs do: handing it back after every row made DuckDB's threads queue for
+            # it row by row. Declared after the Python objects, so destroyed -- the GIL taken
+            # back -- before they are.
             lines.append("    std::optional<py::gil_scoped_release> gil_off;")
         for i in range(n):
             lines.append(f"    duckdb::UnifiedVectorFormat in{i};")
@@ -3130,10 +3143,131 @@ class CPPBackend:
         lines.append("    bool &null_flag = builtin::hipy_null_flag;")
         if fallback:
             lines.append("    bool &fallback_flag = builtin::hipy_fallback_flag;")
+        def write_result(indent):
+            if nested:
+                return [f"{indent}hipy_duck::write(result, row, res);",
+                        f"{indent}hipy_duck::recycle(res);       // (its strings' buffers, for the next row)"]
+            if ret_phys == "duckdb::string_t":
+                return [f"{indent}out_data[row] = hipy_duck::to_string_t(result, res.data(), res.size());"]
+            return [f"{indent}out_data[row] = static_cast<{ret_phys}>(res);"]
+
+        if shape_fast:
+            # Pass 1: the rows with a predicted shape, straight into their fast path. (Rows are
+            # still run one after another -- each guard is one SIMD compare of the row's string --
+            # but in a loop with nothing else in it.) Every other row is left for pass 2.
+            lines.append("    // pass 1: every row whose arguments have a predicted shape, through its fast path")
+            lines.append("    duckdb::idx_t slow_rows[STANDARD_VECTOR_SIZE];")
+            lines.append("    bool slow_forced[STANDARD_VECTOR_SIZE];      // (the sweep's forced guard misses)")
+            lines.append("    duckdb::idx_t n_slow = 0;")
+            for k, fp in enumerate(shape_fast):
+                if not fp["views"]:
+                    for i in fp["shapes"]:
+                        lines.append(f"    std::string fast{k}_arg{i};")
+            lines.append("    for (duckdb::idx_t row = 0; row < count; row++) {")
+            for i in range(n):
+                lines.append(f"        const duckdb::idx_t idx{i} = in{i}.sel->get_index(row);")
+            if n:
+                cond = " || ".join(f"!in{i}.validity.RowIsValid(idx{i})" for i in range(n))
+                lines.append(f"        if ({cond}) {{")
+                lines.append("            set_null(row);")
+                lines.append("            continue;")
+                lines.append("        }")
+            lines.append("        builtin::hipy_next_row_guard();")
+            lines.append("        const bool forced = builtin::hipy_forced_miss();")
+            for i in range(n):
+                if arg_phys[i] == "duckdb::string_t":
+                    lines.append(f"        const std::string_view sv{i}(in{i}_data[idx{i}].GetData(), in{i}_data[idx{i}].GetSize());")
+            lines.append("        if (!forced) {")
+            for k, fp in enumerate(shape_fast):
+                decls, conds = [], []
+                for i, shape in sorted(fp["shapes"].items()):
+                    d, e = self.shape_guard(shape, f"sv{i}")
+                    decls.append(d)
+                    conds.append(e)
+                for d in decls:
+                    for l in d.splitlines():
+                        lines.append(f"            {l}")
+                fargs = []
+                for i in range(n):
+                    if arg_phys[i] == "duckdb::string_t":
+                        if i in fp["shapes"] and not fp["views"]:
+                            fargs.append(f"(fast{k}_arg{i}.assign(sv{i}), fast{k}_arg{i})")
+                        elif i in fp["shapes"]:
+                            fargs.append(f"sv{i}")
+                        else:
+                            fargs.append(f"std::string(sv{i})")
+                    elif isinstance(arg_phys[i], tuple):
+                        fargs.append(f"list{i}.row<{self.generate_type(func.args[i].type.element_type)}>(idx{i})")
+                    else:
+                        fargs.append(f"in{i}_data[idx{i}]")
+                fcall = f"{fp['ns']}::{fp['entry']}({', '.join(fargs)})"
+                lines.append(f"            if ({' && '.join(conds)}) {{")
+                layout = fp.get("layout")
+                if fp["pure"] and layout is not None and ret_phys == "duckdb::string_t" and fp["views"]:
+                    # the result's layout is fixed (hipy/opt/arg_views.py's output_layout): its
+                    # bytes copied straight into DuckDB's string, no std::string in between
+                    total = sum(len(pc[1]) if pc[0] == "lit" else pc[3] - pc[2] for pc in layout)
+                    if total <= 12:
+                        lines.append("                char out_buf[12];")
+                        dst = "out_buf"
+                    else:
+                        lines.append(f"                duckdb::string_t out_str = duckdb::StringVector::EmptyString(result, {total});")
+                        lines.append("                char* out_buf = out_str.GetDataWriteable();")
+                        dst = "out_buf"
+                    at = 0
+                    for pc in layout:
+                        if pc[0] == "lit":
+                            lit = "".join(f"\\{b:03o}" for b in pc[1])
+                            lines.append(f'                std::memcpy({dst} + {at}, "{lit}", {len(pc[1])});')
+                            at += len(pc[1])
+                        else:
+                            lines.append(f"                std::memcpy({dst} + {at}, sv{pc[1]}.data() + {pc[2]}, {pc[3] - pc[2]});")
+                            at += pc[3] - pc[2]
+                    if total <= 12:
+                        lines.append(f"                out_data[row] = duckdb::string_t(out_buf, {total});")
+                    else:
+                        lines.append("                out_str.Finalize();")
+                        lines.append("                out_data[row] = out_str;")
+                    lines.append("                continue;")
+                    lines.append("            }")
+                    continue
+                if fp["pure"]:
+                    lines.append(f"                auto res = {fcall};")
+                else:
+                    lines.append("                null_flag = false;")
+                    if fallback:
+                        lines.append("                fallback_flag = false;")
+                    lines.append(f"                decltype({fcall}) res{{}};")
+                    lines.append("                bool to_slow = false;")
+                    lines.append("                try {")
+                    lines.append(f"                    res = {fcall};")
+                    lines.append("                } catch (...) {")
+                    lines.append("                    if (!" + ("fallback_flag" if fallback else "false") + ") throw;")
+                    lines.append("                }")
+                    if fallback:
+                        # (pass 2 runs the row again, from its guard: the fallback is counted there)
+                        lines.append("                if (fallback_flag) { fallback_flag = false; null_flag = false; to_slow = true; }")
+                    lines.append("                if (!to_slow) {")
+                    lines.append("                    if (builtin::hipy_take(null_flag)) { set_null(row); continue; }")
+                    lines.extend(write_result("                    "))
+                    lines.append("                    continue;")
+                    lines.append("                }")
+                    lines.append("            }")
+                    continue
+                lines.extend(write_result("                "))
+                lines.append("                continue;")
+                lines.append("            }")
+            lines.append("        }")
+            lines.append("        slow_forced[n_slow] = forced;")
+            lines.append("        slow_rows[n_slow++] = row;")
+            lines.append("    }")
+            lines.append("    // pass 2: every other row, through the entry function (its guards again, then the generic path)")
         loop_at = len(lines)      # (where per-call buffers are declared, see below)
-        lines.append("    for (duckdb::idx_t row = 0; row < count; row++) {")
-        if fallback:
-            lines.append("        if (gil && !gil_off) gil_off.emplace();")
+        if shape_fast:
+            lines.append("    for (duckdb::idx_t slow = 0; slow < n_slow; slow++) {")
+            lines.append("        const duckdb::idx_t row = slow_rows[slow];")
+        else:
+            lines.append("    for (duckdb::idx_t row = 0; row < count; row++) {")
         for i in range(n):
             lines.append(f"        const duckdb::idx_t idx{i} = in{i}.sel->get_index(row);")
         if n:
@@ -3160,12 +3294,17 @@ class CPPBackend:
                     # UDF takes it by const&)
                     lines.insert(loop_at, f"    std::string arg{i};")
                     loop_at += 1
-                    lines.append(f"        arg{i}.assign(in{i}_data[idx{i}].GetData(), in{i}_data[idx{i}].GetSize());")
+                    # (with simdjson's padding past the end: a json.loads of the argument parses
+                    # this buffer as it is, where without it simdjson copies it into a padded one)
+                    lines.append(f"        builtin::assign_padded(arg{i}, in{i}_data[idx{i}].GetData(), in{i}_data[idx{i}].GetSize());")
                 call_args.append(f"arg{i}")
             else:
                 call_args.append(f"in{i}_data[idx{i}]")
         lines.append("        null_flag = false;")
-        lines.append("        builtin::hipy_next_row_guard();")    # (forced guard misses: off unless built for them)
+        if shape_fast:
+            lines.append("        builtin::hipy_row_guard_as(slow_forced[slow]);")   # (pass 1 drew it)
+        else:
+            lines.append("        builtin::hipy_next_row_guard();")    # (forced guard misses: off unless built for them)
         call = f"{self.fn_name}({', '.join(call_args)})"
         if not fallback:
             lines.append(f"        auto res = {call};")
@@ -3245,17 +3384,12 @@ class CPPBackend:
                 lines.append(f"            out_data[row] = py_res.cast<{ret_phys}>();")
             lines.append("            continue;")
             lines.append("        }")
+            lines.append("        if (gil && !gil_off) gil_off.emplace();     // (a compiled row: let other threads' fallbacks run)")
         lines.append("        if (builtin::hipy_take(null_flag)) {")
         lines.append("            set_null(row);")
         lines.append("            continue;")
         lines.append("        }")
-        if nested:
-            lines.append("        hipy_duck::write(result, row, res);")
-            lines.append("        hipy_duck::recycle(res);       // (its strings' buffers, for the next row)")
-        elif ret_phys == "duckdb::string_t":
-            lines.append("        out_data[row] = hipy_duck::to_string_t(result, res.data(), res.size());")
-        else:
-            lines.append(f"        out_data[row] = static_cast<{ret_phys}>(res);")
+        lines.extend(write_result("        "))
         lines.append("    }")
         lines.append("}")
         lines.append("")

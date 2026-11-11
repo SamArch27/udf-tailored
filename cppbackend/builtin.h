@@ -15,6 +15,7 @@
 #include <unordered_set>
 #include <cctype>
 #include <random>
+#include <mutex>
 #define PCRE2_CODE_UNIT_WIDTH 8
 #include <pcre2.h>
 #include <optional>
@@ -167,15 +168,116 @@ namespace builtin {
         return result;
     }
 
-    // A single process-wide (thread_local, so still safe under threading)
-    // RNG, matching how random.gauss() is normally used: seeded once,
-    // reused across many calls, not reseeded per call.
-    struct RngState { std::mt19937_64 g{std::random_device{}()}; };
-    inline std::mt19937_64& hipy_rng() { return hipy_tls<RngState>().g; }
+    // Python's `random` module, exactly: CPython's Mersenne Twister (Modules/_randommodule.c:
+    // init_genrand, init_by_array, genrand_uint32, random() as genrand_res53) and
+    // Lib/random.py's gauss() with its cached second value. Seeded the same way (seed(n) for an
+    // int n), the two give the same numbers in the same order, so a compiled random.gauss can
+    // be checked against CPython's. One process-wide state, as Python's module-level functions
+    // share one Random instance; a mutex keeps it consistent under DuckDB's threads (the order
+    // in which rows draw is then the threads' order, as it is for Python's under the GIL).
+    struct PyRandom {
+        static constexpr int N = 624, M = 397;
+        uint32_t mt[N];
+        int index = N + 1;
+        bool has_next = false;          // (gauss_next)
+        double next = 0.0;
+
+        void init_genrand(uint32_t s) {
+            mt[0] = s;
+            for (int i = 1; i < N; i++) mt[i] = 1812433253U * (mt[i - 1] ^ (mt[i - 1] >> 30)) + static_cast<uint32_t>(i);
+            index = N;
+        }
+        void init_by_array(const uint32_t* key, size_t key_length) {
+            init_genrand(19650218U);
+            size_t i = 1, j = 0;
+            for (size_t k = (N > key_length ? N : key_length); k; k--) {
+                mt[i] = (mt[i] ^ ((mt[i - 1] ^ (mt[i - 1] >> 30)) * 1664525U)) + key[j] + static_cast<uint32_t>(j);
+                i++; j++;
+                if (i >= N) { mt[0] = mt[N - 1]; i = 1; }
+                if (j >= key_length) j = 0;
+            }
+            for (size_t k = N - 1; k; k--) {
+                mt[i] = (mt[i] ^ ((mt[i - 1] ^ (mt[i - 1] >> 30)) * 1566083941U)) - static_cast<uint32_t>(i);
+                i++;
+                if (i >= N) { mt[0] = mt[N - 1]; i = 1; }
+            }
+            mt[0] = 0x80000000U;
+        }
+        // random.seed(n) for an int n: the 32-bit words of |n|, least significant first
+        void seed(int64_t n) {
+            uint64_t u = n < 0 ? 0 - static_cast<uint64_t>(n) : static_cast<uint64_t>(n);
+            uint32_t key[2];
+            size_t len = 0;
+            do { key[len++] = static_cast<uint32_t>(u & 0xffffffffU); u >>= 32; } while (u != 0);
+            init_by_array(key, len);
+            has_next = false;
+        }
+        uint32_t genrand_uint32() {
+            static constexpr uint32_t mag01[2] = {0x0U, 0x9908b0dfU};
+            uint32_t y;
+            if (index >= N) {
+                int kk;
+                for (kk = 0; kk < N - M; kk++) {
+                    y = (mt[kk] & 0x80000000U) | (mt[kk + 1] & 0x7fffffffU);
+                    mt[kk] = mt[kk + M] ^ (y >> 1) ^ mag01[y & 0x1U];
+                }
+                for (; kk < N - 1; kk++) {
+                    y = (mt[kk] & 0x80000000U) | (mt[kk + 1] & 0x7fffffffU);
+                    mt[kk] = mt[kk + (M - N)] ^ (y >> 1) ^ mag01[y & 0x1U];
+                }
+                y = (mt[N - 1] & 0x80000000U) | (mt[0] & 0x7fffffffU);
+                mt[N - 1] = mt[M - 1] ^ (y >> 1) ^ mag01[y & 0x1U];
+                index = 0;
+            }
+            y = mt[index++];
+            y ^= (y >> 11);
+            y ^= (y << 7) & 0x9d2c5680U;
+            y ^= (y << 15) & 0xefc60000U;
+            y ^= (y >> 18);
+            return y;
+        }
+        double random() {
+            const uint32_t a = genrand_uint32() >> 5, b = genrand_uint32() >> 6;
+            return (a * 67108864.0 + b) * (1.0 / 9007199254740992.0);
+        }
+        double gauss(double mu, double sigma) {
+            double z;
+            if (has_next) {
+                z = next;
+                has_next = false;
+            } else {
+                const double x2pi = random() * (2.0 * 3.141592653589793);
+                const double g2rad = std::sqrt(-2.0 * std::log(1.0 - random()));
+                z = std::cos(x2pi) * g2rad;
+                next = std::sin(x2pi) * g2rad;
+                has_next = true;
+            }
+            return mu + z * sigma;
+        }
+    };
+    struct PyRandomShared {
+        std::mutex lock;
+        PyRandom r;
+        PyRandomShared() {
+            // (unseeded, Python takes its seed from the OS: so does this)
+            std::random_device dev;
+            uint32_t key[4] = {dev(), dev(), dev(), dev()};
+            r.init_by_array(key, 4);
+        }
+    };
+    inline PyRandomShared& hipy_py_random() { static PyRandomShared s; return s; }
+
+    // random.seed(n) (the extension's hipy_random_seed(n): what a run calls next to Python's own)
+    inline void random_seed(int64_t n) {
+        auto& s = hipy_py_random();
+        std::lock_guard<std::mutex> g(s.lock);
+        s.r.seed(n);
+    }
 
     inline double random_gauss(double mu, double sigma) {
-        std::normal_distribution<double> dist(mu, sigma);
-        return dist(hipy_rng());
+        auto& s = hipy_py_random();
+        std::lock_guard<std::mutex> g(s.lock);
+        return s.r.gauss(mu, sigma);
     }
 
     // Fills `result` (assumed empty) in place -- shared by the
@@ -415,7 +517,6 @@ namespace builtin {
         const char* data = nullptr;
         size_t size = 0;
         int status = 0;                 // 1 a document, 2 for CPython, 3 certainly not JSON
-        std::string text;               // (a copy: what json_row_cache_doc matches, whatever buffer it came in)
         simdjson::dom::parser parser;
         simdjson::dom::element doc;
     };
@@ -462,18 +563,21 @@ namespace builtin {
         }
         int status = 1;
         if (bom || parser.parse(s).get(doc)) status = json_certainly_invalid(s) ? 3 : 2;
-        if (c != nullptr) { c->doc = doc; c->status = status; if (status == 1) c->text.assign(s.data(), s.size()); }
+        if (c != nullptr) { c->doc = doc; c->status = status; }
         return status;
     }
 
     // The document the current row parsed from `s` (the same buffer and length), or nullptr: what
     // the DuckDB wrapper hands to the CPython fallback (hipy_json_py.h), so that a row the typed
-    // code gave up on is not parsed a second time by the UDF's own json.loads.
+    // code gave up on is not parsed a second time by the UDF's own json.loads. `s` is one of the
+    // wrapper's argument buffers, alive for the whole row, so a slot of this row with the same
+    // address and length was parsed from it: no copy of the text is kept to compare against.
+    // (A document parsed from a copy of the argument is not found; CPython then parses the row.)
     inline const simdjson::dom::element* json_row_cache_doc(std::string_view s) {
         const uint64_t ep = hipy_row_epoch;
         if (ep == 0) return nullptr;
         for (auto& c : hipy_json_row_cache())
-            if (c.epoch == ep && c.status == 1 && c.text.size() == s.size() && std::memcmp(c.text.data(), s.data(), s.size()) == 0)
+            if (c.epoch == ep && c.status == 1 && c.data == s.data() && c.size == s.size())
                 return &c.doc;
         return nullptr;
     }

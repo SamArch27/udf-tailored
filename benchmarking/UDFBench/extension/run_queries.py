@@ -170,6 +170,9 @@ def run_one(args, harness, manifest, query, variant):
     fb0, rt0 = con.execute("select hipy_fallbacks(), hipy_retries()").fetchone()
     import numpy                # q10/q11's KMeans has no random_state: seed it, so that runs
     numpy.random.seed(0)        # and variants can be compared
+    import random               # (q12's addnoise: Python's random and the compiled code's, alike)
+    random.seed(0)
+    con.execute("select hipy_random_seed(0)").fetchall()
     con.execute("BEGIN TRANSACTION")
     # Timed: DuckDB running the statements to completion. Not timed: converting the final
     # result to Python objects for the comparison -- millions of rows of it (q1) would otherwise

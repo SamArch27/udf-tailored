@@ -183,9 +183,9 @@ def main():
         w.writerow(["query", "udfs", "step", "step_label", "variant", "round", "run", "run_kind", "seconds", "rows",
                     "fallbacks", "type_retries", "matches_cpython"])
         qdir = os.path.join(args.udfbench, "engines", "duckdb", "queries")
+        # (every query: one without a compiled UDF runs as CPython in every variant)
         queries = args.queries.split(",") if args.queries else \
-            sorted((f[:-4] for f in os.listdir(qdir) if f.endswith(".sql") and query_udfs(args.udfbench, manifest, f[:-4])),
-                   key=lambda q: int(q[1:]))
+            sorted((f[:-4] for f in os.listdir(qdir) if re.fullmatch(r"q\d+\.sql", f)), key=lambda q: int(q[1:]))
         tmp = args.out + ".tmp.csv"
         for r in range(args.first_round, args.first_round + args.rounds):
             for q in queries:

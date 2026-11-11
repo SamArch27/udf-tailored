@@ -1205,6 +1205,15 @@ def stage_stmt(stmt, context: StageContext):
                                                               col_offset=col_offset)], value=lambda_val, lineno=lineno,
                                             col_offset=col_offset))
             context.available_variables.add(name)
+        case ast.Import(names=names) if all(not a.name.startswith("_") for a in names):
+            # `import m` / `import m as n` inside a function (addnoise's `import random`): the
+            # name is bound to the module, as a module-level import would bind it -- a module is
+            # the same object wherever it is imported, and HiPy resolves module names through the
+            # function's globals (its own counterpart where it has one, e.g. hipy/lib/random.py).
+            import importlib
+            for a in names:
+                bound = a.asname or a.name.split(".")[0]
+                context.globals[bound] = importlib.import_module(a.name if a.asname else a.name.split(".")[0])
         case _:
             print("unhandled stmt", type(stmt))
             raise NotImplementedError()

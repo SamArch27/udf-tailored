@@ -134,9 +134,13 @@ namespace builtin {
         if (hipy_guard_miss) acc -= 1.0;
     }
     inline bool hipy_forced_miss() { return hipy_guard_miss; }
+    // A row whose guards were drawn already (hipy_next_row_guard, in a shape fast path's first
+    // pass over the chunk, see generate_duckdb_wrapper): a new row, with that draw.
+    inline void hipy_row_guard_as(bool miss) { ++hipy_row_epoch; hipy_guard_miss = miss; }
 #else
     inline void hipy_next_row_guard() { ++hipy_row_epoch; }
     constexpr bool hipy_forced_miss() { return false; }
+    inline void hipy_row_guard_as(bool) { ++hipy_row_epoch; }
 #endif
     inline bool hipy_fallback_pending() { return hipy_fallback_flag; }
     inline void hipy_clear_fallback() { hipy_fallback_flag = false; }
@@ -410,6 +414,14 @@ namespace builtin {
     // ---------------------------------------------------------------------
     struct StringPoolTag {};
     inline std::vector<std::string>& hipy_string_pool() { return hipy_tls<std::vector<std::string>, StringPoolTag>(); }
+    // s = [data, data + n), with at least 64 bytes of capacity past the end (simdjson's
+    // SIMDJSON_PADDING): simdjson's parse(const std::string&) reads the string where it is only
+    // when it has that much room after it, and otherwise copies it into a padded buffer first.
+    inline void assign_padded(std::string& s, const char* data, size_t n) {
+        if (s.capacity() < n + 64) s.reserve(std::max(n + 64, 2 * s.capacity()));   // (geometric: rows that keep getting longer reallocate rarely)
+        s.assign(data, n);
+    }
+
     inline std::string pooled_string(size_t reserve) {
         auto& pool = hipy_string_pool();
         if (!pool.empty()) {
@@ -541,7 +553,7 @@ namespace builtin {
     // executing the call that produced it. (DuckDB does run calls on
     // several threads at once: the one ref_ptr shared across calls, a
     // constant set or dict literal hoisted to a global by cppbackend, is
-    // therefore thread_local -- one copy per thread.) That makes std::shared_ptr's
+    // therefore immortal -- see make_immortal_ref.) That makes std::shared_ptr's
     // atomic refcount pure overhead for these types: ref_ptr gives the
     // same ownership/copy semantics without it. (This does not apply to
     // Apache Arrow's own shared_ptr<arrow::...> handles, which Arrow's
@@ -568,7 +580,7 @@ namespace builtin {
         ref_ptr(std::nullptr_t) noexcept : block_(nullptr) {}
 
         ref_ptr(const ref_ptr& other) noexcept : block_(other.block_) {
-            if (block_) ++block_->count;
+            retain();
         }
         ref_ptr(ref_ptr&& other) noexcept : block_(other.block_) {
             other.block_ = nullptr;
@@ -577,7 +589,7 @@ namespace builtin {
             if (this != &other) {
                 release();
                 block_ = other.block_;
-                if (block_) ++block_->count;
+                retain();
             }
             return *this;
         }
@@ -607,7 +619,7 @@ namespace builtin {
         T* operator->() const noexcept { return obj(); }
         T* get() const noexcept { return block_ ? obj() : nullptr; }
         explicit operator bool() const noexcept { return block_ != nullptr; }
-        long use_count() const noexcept { return block_ ? block_->count : 0; }
+        long use_count() const noexcept { return block_ ? block_->count : 0; }  // (kImmortal: -1)
 
         friend bool operator==(const ref_ptr& a, const ref_ptr& b) noexcept { return a.block_ == b.block_; }
         friend bool operator!=(const ref_ptr& a, const ref_ptr& b) noexcept { return a.block_ != b.block_; }
@@ -616,6 +628,8 @@ namespace builtin {
 
         template<class U, class... Args>
         friend ref_ptr<U> make_ref(Args&&... args);
+        template<class U, class... Args>
+        friend ref_ptr<U> make_immortal_ref(Args&&... args);
 
     private:
         explicit ref_ptr(Block* block) noexcept : block_(block) {}
@@ -624,9 +638,18 @@ namespace builtin {
             return std::launder(reinterpret_cast<T*>(block_->storage));
         }
 
+        // An immortal block (make_immortal_ref) has count kImmortal, which copies and
+        // destructors only read: it is never written after construction, so any number of
+        // threads may copy and drop handles to it at once.
+        static constexpr long kImmortal = -1;
+
+        void retain() noexcept {
+            if (block_ && block_->count != kImmortal) ++block_->count;
+        }
+
         void release() noexcept {
             if (block_) {
-                if (--block_->count == 0) {
+                if (block_->count != kImmortal && --block_->count == 0) {
                     obj()->~T();
                     delete block_;
                 }
@@ -648,6 +671,20 @@ namespace builtin {
             throw;
         }
         block->count = 1;
+        return ref_ptr<T>(block);
+    }
+
+    // A ref_ptr to an object that lives for the rest of the process and is never
+    // refcounted: for the constant set and dict literals cppbackend hoists to globals.
+    // They are read-only, and a copy of a handle to one (HiPy's code does copy them, e.g.
+    // into a tuple) neither writes the count nor ever frees the object, so one global is
+    // safe under DuckDB's worker threads without a per-thread copy.
+    template<class T, class... Args>
+    ref_ptr<T> make_immortal_ref(Args&&... args) {
+        using Block = typename ref_ptr<T>::Block;
+        Block* block = new Block;  // (never freed: process lifetime, like any global)
+        ::new (static_cast<void*>(block->storage)) T(std::forward<Args>(args)...);
+        block->count = ref_ptr<T>::kImmortal;
         return ref_ptr<T>(block);
     }
 

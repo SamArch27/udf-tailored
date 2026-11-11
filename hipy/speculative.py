@@ -263,4 +263,20 @@ def compile_shaped(pyfunc, shapes, inner=None, fold=True):
     _exec_generated(src, f"<shaped:{name}>", g)
     hlc = HLCFunction(g[name])
     hlc.python_fallback = pyfunc
+    # Each fast path on its own, without its guard: (the shapes it was traced for, by argument
+    # position; the function). A build that runs a whole chunk of rows at once
+    # (cppbackend.generate_duckdb_wrapper's shape_fast) checks the shapes itself and calls this
+    # directly on the rows that have them; every other row goes through `hlc` as before.
+    hlc.shape_fast = []
+    if fold:
+        for k, combo in enumerate(itertools.product(*(range(len(options[a])) for a in shaped_params))):
+            chosen = dict(zip(shaped_params, combo))
+            fast_name = f"{name}__fast{k}"
+            fast_args = [f"__as_{a}_{chosen[a]}({a})" if a in chosen else a for a in params]
+            fsrc = f"def {fast_name}({', '.join(params)}):\n    return __udf({', '.join(fast_args)})\n"
+            _exec_generated(fsrc, f"<shaped:{fast_name}>", g)
+            fast = HLCFunction(g[fast_name])
+            fast.python_fallback = pyfunc
+            by_position = {params.index(a): shaped.parse_shape(options[a][chosen[a]]) for a in chosen}
+            hlc.shape_fast.append((by_position, fast))
     return hlc
