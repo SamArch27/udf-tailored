@@ -113,6 +113,16 @@ def rewrite(sql, manifest, variant):
     return sql
 
 
+def comparable(query, variant, manifest):
+    """False for the inlined variant of a query calling a UDF whose SQL draws random numbers
+    (sql_udfs.RANDOM: addnoise), which cannot give CPython's numbers: its result is not compared."""
+    if variant != "sql":
+        return True
+    import sql_udfs
+    sql = open(query).read()
+    return not any(re.search(rf"\b{re.escape(n)}\s*\(", sql, re.IGNORECASE) for n in sql_udfs.RANDOM)
+
+
 def same(a, b):
     def norm(rows):
         out = []
@@ -179,7 +189,7 @@ def run_one(args, harness, manifest, query, variant):
     sql = rewrite(open(query).read(), manifest, variant)
     if variant == "sql":
         import sql_udfs
-        sql_udfs.install(con)
+        sql_udfs.install(con, args.udfbench)
     fb0, rt0 = con.execute("select hipy_fallbacks(), hipy_retries()").fetchone()
     import numpy                # q10/q11's KMeans has no random_state: seed it, so that runs
     numpy.random.seed(0)        # and variants can be compared
@@ -311,7 +321,7 @@ def main():
                             with open(args.reference + ".tmp", "wb") as rf:
                                 pickle.dump(saved, rf)
                             os.replace(args.reference + ".tmp", args.reference)
-                    ok = "" if reference is None else same(rows, reference)
+                    ok = "" if reference is None or not comparable(q, v, manifest) else same(rows, reference)
                     print(f"{qname:4s} {v:18s} run {run}: {secs:9.3f} s  rows={len(rows) if rows is not None else 0:8d}  "
                           f"fallbacks={fb:8d}  retries={rt:8d}  matches_cpython={ok}", flush=True)
                     w.writerow([qname, v, run, "cold" if run < args.cold else "hot", f"{secs:.6f}",

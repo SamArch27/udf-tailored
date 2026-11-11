@@ -155,9 +155,7 @@ def measure(args, manifest, harness, u, variant):
         # (the UDF's SQL translation, sql_udfs.py: a macro, or for filterstopwords a whole query)
         import sql_udfs
         sql_udfs.install(con, args.udfbench)
-        name = udf_of(u, manifest)
-        q = f"SELECT sum(hash(v)) FROM ({sql_udfs.SCAN_QUERY[name]})" if name in sql_udfs.SCAN_QUERY else \
-            f"SELECT sum(hash({sql_udfs.QUALIFIED}{name}_sql({', '.join(cols)}))) FROM t"
+        q = f"SELECT sum(hash({sql_udfs.QUALIFIED}{udf_of(u, manifest)}_sql({', '.join(cols)}))) FROM t"
     runs = []        # [(seconds, checksum, fallbacks, retries)] per run
     for _ in range(args.repeat):
         seed_random(con)
@@ -216,8 +214,11 @@ def main():
                     continue
                 if v == "cpython" and ref is None:
                     ref = runs[0][1]
+                import sql_udfs
+                comparable = not (v == "sql" and udf_of(u, manifest) in sql_udfs.RANDOM)
                 for i, (secs, check, fb, rt) in enumerate(runs):
-                    ok = "" if ref is None else check == ref
+                    # (an inlined UDF drawing random numbers cannot give CPython's: not compared)
+                    ok = "" if ref is None or not comparable else check == ref
                     kind = "cold" if i < args.cold else "hot"
                     print(f"{u:17s} {v:16s} run {i} ({kind}) {rows:8d} rows {secs:9.3f} s "
                           f"{1e9 * secs / max(rows, 1):10.0f} ns/row  fallbacks={fb} retries={rt} matches_cpython={ok}",
