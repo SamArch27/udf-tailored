@@ -453,6 +453,8 @@ class float(Value):
             return val
         elif intrinsics.isa(val, int):
             return intrinsics.call_builtin("scalar.float.from_int", float, [val])
+        elif intrinsics.isa(val, str):
+            return intrinsics.call_builtin("scalar.float.from_string", float, [val])
         else:
             return float._cast_to_float(val)
 
@@ -721,11 +723,60 @@ class str(Value):
         return intrinsics.call_builtin("scalar.string.length", int, [self])
 
     @hipy.compiled_function
-    def strip(self):
-        return intrinsics.call_builtin("scalar.string.strip", str, [self])
+    def strip(self, chars=None):
+        if chars is None:
+            return intrinsics.call_builtin("scalar.string.strip", str, [self])
+        return self._strip_chars("scalar.string.strip_chars", chars)
+
     @hipy.compiled_function
-    def rstrip(self):
-        return intrinsics.call_builtin("scalar.string.rstrip", str, [self])
+    def rstrip(self, chars=None):
+        if chars is None:
+            return intrinsics.call_builtin("scalar.string.rstrip", str, [self])
+        return self._strip_chars("scalar.string.rstrip_chars", chars)
+
+    @hipy.compiled_function
+    def lstrip(self, chars=None):
+        if chars is None:
+            # (whitespace: what strip() removes, from the left only)
+            return _lstrip_ws(self)
+        return self._strip_chars("scalar.string.lstrip_chars", chars)
+
+    @hipy.compiled_function
+    def _strip_chars(self, op, chars):
+        # (a constant ASCII `chars`, stripped byte by byte: builtin_pyformat.h)
+        if _is_const_ascii(chars):
+            return intrinsics.call_builtin(op, str, [self, chars])
+        else:
+            intrinsics.not_implemented()
+
+    @hipy.compiled_function
+    def zfill(self, width):
+        if intrinsics.isa(width, int):
+            return intrinsics.call_builtin("scalar.string.zfill", str, [self, width])
+        else:
+            intrinsics.not_implemented()
+
+    @staticmethod
+    @hipy.raw
+    def maketrans(x, y=None, z=None, _context=None):
+        # str.maketrans(from, to) of two constant ASCII strings of one length: a table only
+        # str.translate reads (other tables: not compiled)
+        def const(v):
+            match v:
+                case ValueHolder(value=CValue(cval=c)) if isinstance(c, builtins.str):
+                    return c
+            raise NotImplementedError("str.maketrans: constant strings only")
+        frm, to = const(x), const(y)
+        if z is not None or builtins.len(frm) != builtins.len(to) or not (frm + to).isascii():
+            raise NotImplementedError("str.maketrans: two ASCII strings of one length only")
+        return ValueHolder(_translation(_context.constant(frm), _context.constant(to)), _context)
+
+    @hipy.compiled_function
+    def translate(self, table):
+        if intrinsics.isa(table, _translation):
+            return _translate_call(self, table)
+        else:
+            intrinsics.not_implemented()
     @hipy.compiled_function
     def __add__(self, other):
         if intrinsics.isa(other, str):
@@ -986,6 +1037,149 @@ class _const_str(CValue, str):
 
 
 @hipy.classdef
+class _translation(static_object["frm", "to"]):
+    """str.maketrans(frm, to) of constant ASCII strings (str.translate's table)."""
+    def __init__(self, frm, to):
+        super().__init__(lambda args: _translation(*args), frm, to)
+
+    @hipy.compiled_function
+    def __topython__(self):
+        return intrinsics.import_pymodule("builtins").str.maketrans(self.frm, self.to)
+
+
+@hipy.raw
+def _translate_call(s, table, _context):
+    frm, to = table.value.frm.value.cval, table.value.to.value.cval
+    return ValueHolder(_context.call_builtin("scalar.string.translate", str.__hipy_create_type__(), [s],
+                                             side_effects=False, attributes={"from": frm, "to": to}), _context)
+
+
+@hipy.raw
+def _is_const_ascii(v, _context):
+    match v:
+        case ValueHolder(value=CValue(cval=c)) if isinstance(c, builtins.str) and c.isascii():
+            return _context.constant(True)
+    return _context.constant(False)
+
+
+@hipy.compiled_function
+def _lstrip_ws(s):
+    # s.lstrip(): s without what s.strip() removes at its right end
+    stripped = s.strip()
+    if len(stripped) == 0:
+        return stripped
+    return s[s.find(stripped):]
+
+
+# Python's format-specification mini-language, the part compiled (builtin_pyformat.h's Spec):
+# [[fill]align][sign][0][width][,|_][.precision][type], type d (int), f / F / none without a
+# precision (float), s / none (str). Anything else is not compiled.
+_FORMAT_SPEC = __import__("re").compile(
+    r"(?:(?P<fill>.)?(?P<align>[<>=^]))?(?P<sign>[-+ ])?(?P<zero>0)?(?P<width>\d+)?(?P<grouping>[,_])?"
+    r"(?:\.(?P<precision>\d+))?(?P<type>[a-zA-Z%])?", __import__("re").S)
+
+
+def _parse_format_spec(spec, kind):
+    m = _FORMAT_SPEC.fullmatch(spec)
+    if m is None:
+        raise NotImplementedError(f"format spec {spec!r}")
+    g = m.groupdict()
+    fill, align = g["fill"] or "", g["align"] or ""
+    if g["zero"]:
+        if kind == "string" or g["grouping"]:
+            raise NotImplementedError(f"format spec {spec!r}: zero padding of text, or with grouping")
+        fill = fill or "0"
+        align = align or "="
+    t = g["type"] or ""
+    ok = {"int": ("", "d"), "float": ("", "f", "F"), "string": ("", "s")}[kind]
+    if t not in ok or (kind == "int" and g["precision"]) or (kind == "float" and t == "" and g["precision"]) \
+            or (kind == "string" and (g["sign"] or g["grouping"] or align == "=")):
+        raise NotImplementedError(f"format spec {spec!r} for {kind}")
+    num = builtins.int        # (int here is HiPy's)
+    return {"fill": fill or " ", "align": align, "sign": g["sign"] or "-", "width": num(g["width"] or -1),
+            "grouping": g["grouping"] or "", "precision": num(g["precision"] if g["precision"] else -1), "type": t}
+
+
+@hipy.raw
+def _format_call(value, spec, kind, _context):
+    match spec:
+        case ValueHolder(value=CValue(cval=sp)) if isinstance(sp, builtins.str):
+            pass
+        case _:
+            raise NotImplementedError("format(): a format spec computed at run time")
+    k = kind.value.cval
+    attrs = _parse_format_spec(sp, k)
+    return ValueHolder(_context.call_builtin(f"scalar.{k}.format", str.__hipy_create_type__(), [value],
+                                             side_effects=False, attributes=attrs), _context)
+
+
+@hipy.compiled_function
+def format(value, format_spec=""):
+    # (format(x, "") is str(x) for the builtin types)
+    if format_spec == "":
+        return str(value)
+    if intrinsics.isa(value, bool):
+        intrinsics.not_implemented()
+    elif intrinsics.isa(value, int):
+        return _format_call(value, format_spec, "int")
+    elif intrinsics.isa(value, float):
+        return _format_call(value, format_spec, "float")
+    elif intrinsics.isa(value, str):
+        return _format_call(value, format_spec, "string")
+    else:
+        return intrinsics.import_pymodule("builtins").format(value, format_spec)
+
+
+@hipy.compiled_function
+def _pct_int(value):
+    # the argument of a %d / %i in "..." % args (the compiler's %-format rewrite): an int, or a
+    # float truncated to one, as Python's % does
+    if intrinsics.isa(value, int):
+        return value
+    elif intrinsics.isa(value, float):
+        return int(value)
+    else:
+        intrinsics.not_implemented()
+
+
+@hipy.compiled_function
+def abs(x):
+    if intrinsics.isa(x, float):
+        return intrinsics.call_builtin("scalar.float.abs", float, [x])
+    elif intrinsics.isa(x, bool):
+        return int(x)
+    elif intrinsics.isa(x, int):
+        return intrinsics.call_builtin("scalar.int.abs", int, [x])
+    else:
+        return x.__abs__()
+
+
+@hipy.compiled_function
+def round(number, ndigits=None):
+    if intrinsics.isa(number, float):
+        if ndigits is None:
+            return intrinsics.call_builtin("scalar.float.round_int", int, [number])
+        elif intrinsics.isa(ndigits, int):
+            return intrinsics.call_builtin("scalar.float.round_ndigits", float, [number, ndigits])
+        else:
+            intrinsics.not_implemented()
+    elif intrinsics.isa(number, int):
+        if ndigits is None:
+            return number
+        elif intrinsics.isa(ndigits, int):
+            if ndigits < 0:
+                intrinsics.request_fallback()    # (round(123, -1) == 120: CPython's row)
+            return number
+        else:
+            intrinsics.not_implemented()
+    elif ndigits is None:
+        # (another type -- a NumPy scalar, say: Python's own round, as before there was this one)
+        return intrinsics.import_pymodule("builtins").round(number)
+    else:
+        return intrinsics.import_pymodule("builtins").round(number, ndigits)
+
+
+@hipy.classdef
 class list(Value):
     def __init__(self, value, element_type):
         super().__init__(value)
@@ -1221,6 +1415,19 @@ class list(Value):
             if i == item:
                 found = True
         return found
+
+    @hipy.compiled_function
+    def index(self, item):
+        # the first position holding item; ValueError where none does
+        pos = -1
+        i = 0
+        for v in self:
+            if pos == -1 and v == item:
+                pos = i
+            i += 1
+        if pos == -1:
+            intrinsics.call_builtin("error.raise", None, [], attributes={"msg": "list.index(x): x not in list"})
+        return pos
 
 
 def _common_type(types):
@@ -2400,6 +2607,9 @@ def sorted(input):
     # wrong the moment the caller looks at `input` again after calling
     # sorted() on it. A comprehension always builds a genuinely new
     # list regardless of what `input` is, so it's used here instead.
+    if intrinsics.isa(input, str):
+        # (a str's characters, sorted: one call, builtin_pyformat.h's sorted_chars_into)
+        return intrinsics.call_builtin("scalar.string.sorted_chars", intrinsics.create_type(list, str), [input])
     l = [v for v in input]
     l.sort()
     return l

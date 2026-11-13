@@ -138,6 +138,15 @@ from hipy.opt.escape_analysis import _all_ops, _ModuleIndex
 
 _VIEW_SAFE_ARG = {
     "scalar.int.from_string": {0},
+    # (builtin_pyformat.h: each reads its std::string_view arguments during the call only)
+    "scalar.float.from_string": {0},
+    "scalar.string.format": {0},
+    "scalar.string.lstrip_chars": {0, 1},
+    "scalar.string.rstrip_chars": {0, 1},
+    "scalar.string.strip_chars": {0, 1},
+    "scalar.string.zfill": {0},
+    "scalar.string.translate": {0},
+    "scalar.string.sorted_chars": {0},
     # Broadened from the original int_from_string-only cut: every op
     # below has had its C++ implementation (cppbackend/builtin.h) audited
     # and, where needed, widened to take std::string_view at these

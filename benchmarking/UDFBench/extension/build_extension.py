@@ -108,7 +108,8 @@ for _m in pkgutil.iter_modules(hipy.lib.__path__):
     if _m.name not in ("numpy", "pandas", "sklearn"):
         importlib.import_module(f"hipy.lib.{_m.name}")
 
-SQL_TYPES = {"VARCHAR": hb.str, "BIGINT": hb.int, "DOUBLE": hb.float}
+import hipy.lib.datetime as hdt               # noqa: E402
+SQL_TYPES = {"VARCHAR": hb.str, "BIGINT": hb.int, "DOUBLE": hb.float, "DATE": hdt.date}
 
 
 def sql_type(a):
@@ -341,7 +342,9 @@ def build(sources, out_dir, jobs):
         import package_build
         inc = [f"-I{os.path.join(DUCKDB_SRC, 'src', 'include')}"] + \
               [f"-I{os.path.join(DUCKDB_SRC, d)}" for d in package_build.third_party_includes()] + inc
-    flags = ["-std=c++20", "-O3", "-march=native", "-fPIC", "-fvisibility=hidden", "-DNDEBUG", "-w"]
+    # (-ffp-contract=off: no fused multiply-add -- GCC would otherwise contract a*b + c into one
+    # rounding where Python rounds twice, and a float result could differ in its last digit)
+    flags = ["-std=c++20", "-O3", "-march=native", "-ffp-contract=off", "-fPIC", "-fvisibility=hidden", "-DNDEBUG", "-w"]
     if FORCEABLE_GUARDS:
         flags.append("-DHIPY_FORCEABLE_GUARDS")     # (the hint-correctness sweep: see builtin_commons.h)
     objs, procs = [], []
@@ -351,7 +354,7 @@ def build(sources, out_dir, jobs):
         objs.append(obj)
         if os.path.exists(obj) and os.path.getmtime(obj) > os.path.getmtime(src) \
                 and all(os.path.getmtime(obj) > os.path.getmtime(os.path.join(cpp, h))
-                        for h in ("builtin.h", "builtin_commons.h", "hipy_duckdb_values.h")):
+                        for h in ("builtin.h", "builtin_commons.h", "hipy_duckdb_values.h", "builtin_pyformat.h", "builtin_datetime.h")):
             continue
         while len([p for p in procs if p[0].poll() is None]) >= jobs:
             time.sleep(0.5)
@@ -387,6 +390,9 @@ def main():
     ap.add_argument("--out", default=os.path.join(REPO, "cppbackend", "build-ext"))
     ap.add_argument("--predictions", default=os.path.join(HERE, "predictions.json"))
     ap.add_argument("--udf", action="append", help="only these UDFs (SQL names); default: all")
+    ap.add_argument("--suites", default="udfbench,qure,zillow",
+                    help="whose UDFs: udfbench, qure (TPC-H + the QURE paper's UDFs), zillow (QFusor's Zillow "
+                         "queries); suites.py")
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 1)
     ap.add_argument("--duckdb-src", help="a DuckDB source checkout (e.g. v2.0.0) to build against; "
                                          "the extension then loads into that version")
@@ -437,15 +443,25 @@ def main():
 
     sources, registrations, skipped, manifest, notes = [], [], {}, {}, {}
     import row_udfs
-    # (sql name, function, [arg SQL types], return SQL type, struct fields, CPython function or None)
-    entries = [(n, f, a, r, None, None) for n, f, a, r in scalar_udfs(args.udfbench)]
-    entries += [(n, f, a, r, fields, getattr(row_udfs, f + "_py")) for n, f, a, r, fields in row_udfs.ROW_UDFS]
-    for sql_name, fn_name, arg_types, ret, struct_fields, fallback_fn in entries:
+    import suites
+    wanted = args.suites.split(",")
+    # (sql name, function, [arg SQL types], return SQL type, struct fields, CPython function or None,
+    # the suite whose UDF it is)
+    entries = []
+    if "udfbench" in wanted:
+        entries += [(n, f, a, r, None, None, "udfbench") for n, f, a, r in scalar_udfs(args.udfbench)]
+        entries += [(n, f, a, r, fields, getattr(row_udfs, f + "_py"), "udfbench") for n, f, a, r, fields in row_udfs.ROW_UDFS]
+    if "qure" in wanted:
+        entries += [(n, f, a, r, None, None, "qure") for n, f, a, r in suites.qure_udfs()]
+    if "zillow" in wanted:
+        entries += [(n, f, a, r, None, None, "zillow") for n, f, a, r in suites.zillow_udfs()]
+    for sql_name, fn_name, arg_types, ret, struct_fields, fallback_fn, suite in entries:
         if args.udf and sql_name not in args.udf:
             continue
         pred = predictions.get(sql_name, {})
         try:
-            pyfunc = load_udf(args.udfbench, fn_name) if fallback_fn is None else getattr(row_udfs, fn_name)
+            pyfunc = getattr(row_udfs, fn_name) if fallback_fn is not None else load_udf(args.udfbench, fn_name) \
+                if suite == "udfbench" else suites.load(suite, fn_name)
         except Exception as e:
             skipped[sql_name] = f"cannot load: {e}"
             continue
@@ -519,7 +535,8 @@ def main():
         sources.append(src)
         registrations.append(sql_name)
         manifest[sql_name] = {"function": fn_name if fallback_fn is None else fallback_fn.__name__,
-                              "module": None if fallback_fn is None else "row_udfs", "args": arg_types, "returns": ret,
+                              "module": "row_udfs" if fallback_fn is not None else None if suite == "udfbench" else suite,
+                              "suite": suite, "args": arg_types, "returns": ret,
                               "types": predicted, "shapes": pred.get("shapes"), "variants": built,
                               "notes": notes.get(sql_name, {})}
         print(f"{sql_name}: {', '.join(built)}", flush=True)

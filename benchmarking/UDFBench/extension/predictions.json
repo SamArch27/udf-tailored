@@ -166,5 +166,38 @@
       "GBP": 0.08,
       "$": 0.04
     }
+  },
+  "extract_pcode": {
+    "shapes": {
+      "val": "\\d{5}"
+    }
+  },
+  "qure_q4": {
+    "shapes": {
+      "key": [
+        "AIR",
+        "MAIL",
+        "RAIL",
+        "SHIP",
+        "TRUCK",
+        "REG AIR"
+      ]
+    }
+  },
+  "extract_price": {
+    "shapes": {
+      "val": [
+        "\\$\\d{3},\\d{3}",
+        "\\$\\d,\\d{3},\\d{3}"
+      ]
+    }
+  },
+  "strip_dollar_sign": {
+    "shapes": {
+      "val": [
+        "\\$\\d{3},\\d{3}",
+        "\\$\\d,\\d{3},\\d{3}"
+      ]
+    }
   }
 }

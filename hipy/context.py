@@ -1176,6 +1176,29 @@ class Context:
                 ir.RecordGet(self.block, o.value.__hipy_get_type__().ir_type(), res_record, f"val{i}").result, self))
                 for i, o in enumerate(iter_vals)]
             return tuple(res_vals)
+    def loop_seed(self, over, _action_id=None):
+        """A value of the type `for x in over` binds x to, before the loop (compiler: a loop
+        variable read after its loop): the first element of a constant sequence, else unset."""
+        with self.handle_action(_action_id):
+            try:
+                with self.no_fallback():
+                    const_iter = self.perform_call(self.get_attr(over, "__constiter__"), [])
+                match const_iter:
+                    case ValueHolder(value=ConstIterValue(values=values)) if values:
+                        return values[0]
+            except (NotImplementedError, TypeError, AttributeError):
+                pass
+            iter_val = self.perform_call(self.get_attr(over, "__iter__"), [])
+            iter_type = self.perform_call(self.get_attr(iter_val, "__itertype__"), [])
+            match iter_type:
+                case ValueHolder(value=HLCClassValue(cls=cls)):
+                    t = cls.__hipy_create_type__()
+                case ValueHolder(value=TypeValue(type=t)):
+                    pass
+                case _:
+                    raise NotImplementedError(f"loop_seed: element type {iter_type}")
+            return self.wrap(t.construct(ir.Undef(self.block, t.ir_type()).result, self))
+
     def _for(self, over, target, body, iter_vals, read_only_inputs, _action_id, stop_unless=None):
         class NoConstIter(Exception):
             pass

@@ -17,6 +17,10 @@ steps belong to; a UDF without a type gets the unboxing, copy elision and pipeli
 every UDF: one it cannot compile (JSON without a type) hands every row to CPython (the fallback
 flag). A step's time is a scan's total seconds over its input and the same per row. --threads n:
 SET threads = n for scans and queries (without it, DuckDB's default: every core).
+
+queries --suite qure / zillow: the TPC-H queries with the QURE paper's UDFs, or QFusor's Zillow
+queries (suites.py), --db their database. --end-to-end: only CPython, HiPy, Tailored and the
+inlined SQL, not the steps between (the multi-threaded runs).
 """
 import argparse
 import csv
@@ -43,6 +47,21 @@ LANE_OF_STEP = {"t_guard": "type", "t_unbox": "type", "t_copy": "type", "t_pipe"
                 "x_hotcold": "structure", "x_regex": "structure", "x_tries": "structure"}
 # (UDFBench queries: their UDFs, by the names in the manifest)
 QDIR = None
+# UDFBench queries left out: q17 (it runs out of memory at the large scale with CPython's UDFs,
+# and on the small scale returns no rows)
+EXCLUDED_QUERIES = {"q17"}
+END_TO_END = ("cpython", "hipy", "tailored", "sql")
+
+
+def default_queries(udfbench, suite="udfbench"):
+    """Every query of a suite: UDFBench's (but EXCLUDED_QUERIES; one without a compiled UDF runs as
+    CPython in every variant), or another suite's (suites.py)."""
+    if suite != "udfbench":
+        import run_queries
+        return [q for q, _ in run_queries.suite_queries(suite)]
+    qdir = os.path.join(udfbench, "engines", "duckdb", "queries")
+    return sorted((f[:-4] for f in os.listdir(qdir) if re.fullmatch(r"q\d+\.sql", f) and f[:-4] not in EXCLUDED_QUERIES),
+                  key=lambda q: int(q[1:]))
 
 
 def _variant_code(src, udf, variant):
@@ -100,9 +119,14 @@ def all_steps(ext_dir):
     return {u: udf_steps(ext_dir, manifest, u) for u in manifest["udfs"] if os.path.exists(os.path.join(ext_dir, f"udf_{u}.cpp"))}
 
 
-def query_udfs(udfbench, manifest, q):
-    sql = open(os.path.join(udfbench, "engines", "duckdb", "queries", q + ".sql")).read()
-    return [n for n in manifest["udfs"] if re.search(rf"\b{re.escape(n)}\s*\(", sql, re.I)]
+def query_udfs(udfbench, manifest, q, suite="udfbench"):
+    if suite == "udfbench":
+        sql = open(os.path.join(udfbench, "engines", "duckdb", "queries", q + ".sql")).read()
+    else:
+        import run_queries
+        sql = dict(run_queries.suite_queries(suite))[q]
+    return [n for n, i in manifest["udfs"].items() if i.get("suite", "udfbench") == suite
+            and re.search(rf"\b{re.escape(n)}\s*\(", sql, re.I)]
 
 
 def query_steps(steps, udfs):
@@ -134,7 +158,10 @@ def main():
     ap.add_argument("--inputs", default="scan_inputs")
     ap.add_argument("--full-inputs", action="store_true", help="scans: each UDF's whole input (scan_udfs.py)")
     ap.add_argument("--udfs", help="scan inputs (default: every one scan_udfs.py has for a built UDF)")
-    ap.add_argument("--queries", help="default: q1,q2,q7,...,q21 (every query that calls a compiled UDF)")
+    ap.add_argument("--queries", help="default: every query of the suite (UDFBench's but q17)")
+    ap.add_argument("--suite", choices=("udfbench", "qure", "zillow"), default="udfbench")
+    ap.add_argument("--end-to-end", action="store_true",
+                    help="queries: CPython, HiPy, Tailored and the inlined SQL only (no steps between)")
     ap.add_argument("--rounds", type=int, default=3, help="rounds, variant order reversed every other round")
     ap.add_argument("--only", help="queries: run only these variants (e.g. cpython: more CPython runs)")
     ap.add_argument("--first-round", type=int, default=0, help="number the rounds from here (to resume, or to run one round at a time)")
@@ -187,18 +214,17 @@ def main():
     else:
         w.writerow(["query", "udfs", "step", "step_label", "variant", "round", "run", "run_kind", "seconds", "rows",
                     "fallbacks", "type_retries", "matches_cpython"])
-        qdir = os.path.join(args.udfbench, "engines", "duckdb", "queries")
-        # (every query: one without a compiled UDF runs as CPython in every variant)
-        queries = args.queries.split(",") if args.queries else \
-            sorted((f[:-4] for f in os.listdir(qdir) if re.fullmatch(r"q\d+\.sql", f)), key=lambda q: int(q[1:]))
+        queries = args.queries.split(",") if args.queries else default_queries(args.udfbench, args.suite)
         tmp = args.out + ".tmp.csv"
         for r in range(args.first_round, args.first_round + args.rounds):
             for q in queries:
-                udfs = query_udfs(args.udfbench, manifest, q)
+                udfs = query_udfs(args.udfbench, manifest, q, args.suite)
                 kept = query_steps(steps, udfs)
                 # (the inlined variant: where every compiled UDF the query calls has a SQL translation)
-                if udfs and all(u in sql_udfs.MACROS for u in udfs):
+                if udfs and all(sql_udfs.translatable(u) for u in udfs):
                     kept = kept + [("sql", "sql")]
+                if args.end_to_end:
+                    kept = [(s, v) for s, v in kept if s in END_TO_END]
                 # (CPython -- minutes per query -- in the first round only, which also checks every
                 # variant's result against it: run_queries.py compares to the first CPython run)
                 variants = (["cpython"] if r == 0 else []) + [v for _, v in kept]
@@ -219,7 +245,8 @@ def main():
                     done = f"{part}.{v}.csv"
                     if not os.path.exists(done):
                         cmd = [sys.executable, os.path.join(HERE, "run_queries.py"), "--udfbench", args.udfbench,
-                               "--db", args.db, "--external", args.external, "--extension", args.extension,
+                               "--suite", args.suite, "--db", args.db,
+                               *(["--external", args.external] if args.external else []), "--extension", args.extension,
                                "--queries", q, "--variants", v, "--repeat", str(args.repeat), "--cold", str(args.cold),
                                *(["--threads", str(args.threads)] if args.threads else []),
                                "--reference", f"{part}.ref.pkl", "--no-dictionary", "--out", tmp]
