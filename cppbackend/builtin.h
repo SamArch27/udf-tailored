@@ -2574,7 +2574,10 @@ namespace builtin::string {
         size_t ncold = 0, nfull = 0;
         // (a hot tier the SIMD test cannot probe -- not a PackedTable -- : every piece the whole way)
         constexpr bool hot_ok = !Parts::tiered || phf::is_packed<typename Parts::Hot>::value;
-#if defined(__AVX512BW__) && defined(__AVX512VL__) && defined(__AVX512DQ__) && defined(__AVX512VBMI2__)
+        // (AVX-512 F/BW/VL/DQ only, the instructions this step uses: on a CPU without VBMI2, e.g.
+        // Skylake-SP or Cascade Lake, step 1 finds the separators the scalar way, and this step still
+        // runs by SIMD -- as lookup_costs_bench.cpp measures it, and so the hot-tier cost model assumes)
+#if defined(__AVX512F__) && defined(__AVX512BW__) && defined(__AVX512VL__) && defined(__AVX512DQ__)
         constexpr bool simd = hot_ok;
 #else
         constexpr bool simd = false;
