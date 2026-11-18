@@ -136,8 +136,8 @@ def _choose(hot, keys, batched, costs):
 
 
 _FLAT = {"hot_simd": {b: 0.5 for b in range(3, 16)}, "hot_scalar": {b: 2.0 for b in range(3, 16)},
-         "hashed": {16: 12.0, 65536: 12.0}}
-_LONG = [f"longer-key-{i}" for i in range(500)]       # (more than 7 bytes: the table behind is hashed)
+         "hashset": {16: 12.0, 65536: 12.0}}
+_LONG = [f"longer-key-{i}" for i in range(500)]       # (more than 7 bytes: the table behind is a hash set)
 
 
 def test_cost_model_takes_every_key_that_pays():
@@ -159,7 +159,7 @@ def test_cost_model_no_tier_when_it_does_not_pay():
     # converttoeuro's case: the whole table is a PackedTable already, as cheap as a hot tier
     eu = ["EUR", "", "NOK", "AUD", "CAD", "$", "USD", "GBP", "CHF", "ZAR", "SGD", "INR"]
     assert _choose({"EUR": 0.45, "USD": 0.35, "GBP": 0.08, "$": 0.04}, eu, False, _FLAT) == []
-    # tiny shares in front of a hashed table: 0.01 * 12 ns saved < 0.5 ns paid
+    # tiny shares in front of a hash set: 0.01 * 12 ns saved < 0.5 ns paid
     assert _choose({"the": 0.005, "of": 0.005}, ["the", "of"] + _LONG, True, _FLAT) == []
 
 

@@ -10,7 +10,7 @@ and cached:
 
     hot_simd[bits]    ns/key, the batched lookups' hot-tier test (8 keys at a time), 2^bits slots
     hot_scalar[bits]  ns/key, PackedTable::index (one key at a time), 2^bits slots
-    hashed[n]         ns/key, HashedTable::index of an n-key table (a hit)
+    hashset[n]        ns/key, HashSetTable::count of an n-key table (a hit): the table behind a hot tier
 
 If the benchmark cannot be built (no compiler, no headers), DEFAULTS below -- measured on the Xeon
 the UDFBench numbers come from -- stand in, so compilation never fails for want of a measurement.
@@ -31,7 +31,7 @@ DEFAULTS = {
                  12: 0.468, 13: 0.509, 14: 0.693, 15: 0.607},
     "hot_scalar": {3: 1.799, 4: 1.864, 5: 1.865, 6: 1.892, 7: 2.398, 8: 3.891, 9: 4.497, 10: 4.264, 11: 4.4,
                    12: 5.426, 13: 6.856, 14: 7.64, 15: 6.768},
-    "hashed": {16: 11.772, 64: 10.836, 256: 11.436, 1024: 11.464, 4096: 11.869, 16384: 13.291, 65536: 20.829},
+    "hashset": {16: 18.951, 64: 18.195, 256: 19.072, 1024: 21.832, 4096: 21.645, 16384: 22.29, 65536: 26.312},
 }
 _costs = None
 
@@ -81,6 +81,8 @@ def get():
         try:
             with open(path) as f:
                 raw = json.load(f)
+            if not set(DEFAULTS) <= set(raw):
+                raise ValueError("measured by an older lookup_costs_bench.cpp")     # (measure again)
             _costs = {name: {int(k): float(v) for k, v in tbl.items()} for name, tbl in raw.items()}
         except (OSError, ValueError):
             _costs = measure()

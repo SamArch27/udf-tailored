@@ -3,8 +3,9 @@
 //   hot_simd[bits]    ns per key: the batched lookups' hot-tier test (filter_join_lookup step 2:
 //                     pack, multiply, shift, gather from a 2^bits-slot PackedTable, compare), 8 keys at a time
 //   hot_scalar[bits]  ns per key: PackedTable::index, one key at a time (Tiered::find's first probe)
-//   hashed[n]         ns per key: HashedTable::index of an n-key table, a hit, keys of 2..12 bytes
-//                     taken from a text buffer in their order there (filter_join_lookup step 3)
+//   hashset[n]        ns per key: HashSetTable::count of an n-key table (the table behind a hot tier),
+//                     a hit, keys of 2..12 bytes taken from a text buffer in their order there
+//                     (filter_join_lookup step 3)
 #define PY_ENABLED 0
 #define ARROW_ENABLED 0
 #define NUMPY_ENABLED 0
@@ -80,43 +81,26 @@ int main() {
             for (size_t i = 0; i < scalar.size(); i++) std::printf("%s\"%u\": %.3f", i ? ", " : "", scalar[i].first, scalar[i].second);
         }
     }
-    // ---- the main table: a HashedTable of n keys, every probe a hit ----
-    std::printf("}, \"hashed\": {");
+    // ---- the main table: a hash set (HashSetTable) of n keys, every probe a hit ----
+    std::printf("}, \"hashset\": {");
     bool first = true;
     for (size_t n : {16, 64, 256, 1024, 4096, 16384, 65536}) {
-        size_t slot_bits = 1; while ((size_t(1) << slot_bits) < n * 115 / 100) slot_bits++;
-        size_t bucket_bits = 0; while ((size_t(1) << bucket_bits) < std::max<size_t>(1, n / 4)) bucket_bits++;
-        std::vector<uint16_t> pilots(size_t(1) << bucket_bits);
-        for (auto& p : pilots) p = static_cast<uint16_t>(rng());
         std::vector<std::string> store(n);
-        std::vector<std::string_view> keys(size_t(1) << slot_bits, std::string_view(nullptr, SIZE_MAX));
-        std::vector<uint8_t> used(keys.size(), 0);
-        phf::HashedTable<bool> ht{pilots.data(), keys.data(), used.data(), nullptr,
-                                  bucket_bits ? unsigned(64 - bucket_bits) : 64u, (uint64_t(1) << slot_bits) - 1};
-        // each key at the slot it hashes to (a later key taking an earlier one's slot: the earlier is
-        // simply not in the table, and not probed)
-        std::vector<size_t> at(n);
-        for (size_t i = 0; i < n; i++) {
-            store[i] = random_word(2, 12);
-            const uint64_t h = phf::hash_bytes(store[i]);
-            const uint64_t b = ht.bucket_shift >= 64 ? 0 : h >> ht.bucket_shift;
-            at[i] = static_cast<size_t>(phf::mix(h ^ (pilots[b] * 0x9E3779B97F4A7C15ULL)) & ht.mask);
-            keys[at[i]] = store[i]; used[at[i]] = 1;
-        }
-        std::vector<size_t> present;
-        for (size_t i = 0; i < n; i++) if (keys[at[i]].data() == store[i].data()) present.push_back(i);
+        for (auto& k : store) k = random_word(2, 12);
+        std::vector<std::string_view> views(store.begin(), store.end());
+        const phf::HashSetTable<bool> ht(views.data(), n, nullptr);
         // the probes: copies in one text buffer, in random order (as the pieces of split texts)
         std::string text;
         std::vector<std::pair<uint32_t, uint32_t>> pos(N);
         for (size_t i = 0; i < N; i++) {
-            const std::string& w = store[present[rng() % present.size()]];
+            const std::string& w = store[rng() % n];
             pos[i] = {static_cast<uint32_t>(text.size()), static_cast<uint32_t>(w.size())};
             text += w; text += ' ';
         }
         text.append(16, '\0');
         const double ns = best_ns(N, [&] {
             uint64_t h = 0;
-            for (auto [a, l] : pos) h += ht.index(std::string_view(text.data() + a, l)) >= 0;
+            for (auto [a, l] : pos) h += ht.count(std::string_view(text.data() + a, l));
             return h;
         });
         std::printf("%s\"%zu\": %.3f", first ? "" : ", ", n, ns);

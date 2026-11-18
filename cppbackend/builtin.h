@@ -2393,33 +2393,11 @@ namespace builtin::phf {
         size_t count(std::string_view s) const { return index(s) >= 0; }
     };
 
-    // Any keys (PTHash-style): the hash's top bits pick a bucket, the bucket's pilot places it:
-    // slot = mix(h ^ pilot * C) & mask. A slot is confirmed by comparing length and bytes.
-    template <class V>
-    struct HashedTable {
-        const uint16_t* pilots;
-        const std::string_view* keys;   // empty slots: data() == nullptr, size() == SIZE_MAX never matches
-        const uint8_t* used;
-        const Entry<V>* entries;        // nullptr for a set
-        unsigned bucket_shift;          // 64 - bucket bits (64: one bucket)
-        uint64_t mask;
-
-        int64_t index(std::string_view s) const {
-            const uint64_t h = hash_bytes(s);
-            const uint64_t b = bucket_shift >= 64 ? 0 : h >> bucket_shift;
-            const size_t i = static_cast<size_t>(mix(h ^ (pilots[b] * 0x9E3779B97F4A7C15ULL)) & mask);
-            return used[i] && key_equal(keys[i], s) ? static_cast<int64_t>(i) : -1;
-        }
-        const Entry<V>* find(std::string_view s) const { int64_t i = index(s); return i < 0 ? nullptr : entries + i; }
-        const Entry<V>* end() const { return nullptr; }
-        bool contains(std::string_view s) const { return index(s) >= 0; }
-        size_t count(std::string_view s) const { return index(s) >= 0; }
-    };
-
     // An ordinary hash set (builtin::string_set: open addressing, each key's hash beside it) as a
-    // table: what a table is with perfect hashing switched off ("perfect_hash", the paper's
-    // progressive measurement), alone or as a tier. Keys and entries in key order; the set is
-    // built once, when the constant is initialized.
+    // table: any key set a PackedTable cannot hold (a key longer than 7 bytes, or too many keys for
+    // one multiplier), and every table with perfect hashing switched off ("perfect_hash", the
+    // paper's progressive measurement), alone or as a tier. Keys and entries in key order; the set
+    // is built once, when the constant is initialized.
     template <class V>
     struct HashSetTable {
         builtin::string_set set;

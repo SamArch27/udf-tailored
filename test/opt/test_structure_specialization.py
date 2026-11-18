@@ -51,7 +51,7 @@ def test_converttoeuro_packed():
         fn_converttoeuro, "\n" + "\n".join(str(converttoeuro(100.0, y)) for y in CURRENCIES) + "\n", debug=False)
 
 
-# --- a larger, longer, non-ASCII key set -> the two-level hashed table ------------------------
+# --- a larger, longer, non-ASCII key set -> an ordinary hash set ------------------------------
 WORDS = sorted({f"wörd{i}" for i in range(300)} | {"a", "", "a much longer key than seven bytes", "日本"})
 PROBES = ["wörd0", "wörd299", "wörd300", "word0", "", "a", "b", "日本", "日", "a much longer key than seven bytes",
           "a much longer key than seven byte"]
@@ -72,9 +72,9 @@ def fn_stop():
         print(_stop(not_constant(w)))
 
 
-def test_set_hashed():
-    # keys longer than 7 bytes: the PTHash-style table over the whole string (304 keys: with a Bloom
-    # filter in front, structure_specialization.MIN_BLOOM)
+def test_set_hashset():
+    # keys longer than 7 bytes: no packed table, an ordinary hash set (304 keys: with a Bloom filter
+    # in front, structure_specialization.MIN_BLOOM)
     assert set(_tables(fn_stop)) == {"filtered"}
     hipy.interpreter.check_prints(fn_stop, "\n" + "\n".join(str(stop(w)) for w in PROBES) + "\n", debug=False)
 
@@ -108,6 +108,3 @@ def test_builders_are_perfect():
     keys = [w.encode() for w in ("EUR", "", "NOK", "AUD", "CAD", "$", "USD", "GBP", "CHF", "ZAR", "SGD", "INR")]
     m, bits = ss.build_packed(keys)
     assert len({((ss.pack7(k) * m) & ss._MASK) >> (64 - bits) for k in keys}) == len(keys)
-    many = [f"key{i}".encode() for i in range(5000)]
-    bucket_bits, slot_bits, pilots, slot_of = ss.build_hashed(many)
-    assert len(set(slot_of)) == len(many) and max(slot_of) < (1 << slot_bits)

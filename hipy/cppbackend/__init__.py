@@ -629,7 +629,7 @@ class CPPBackend:
         if table["kind"] == "filtered":
             table["inner"]["val_type"] = table["val_type"]
             return f"builtin::phf::Filtered<{self.phf_cpp_type(table['inner'])}>"
-        cls = {"packed": "PackedTable", "hashset": "HashSetTable"}.get(table["kind"], "HashedTable")
+        cls = {"packed": "PackedTable", "hashset": "HashSetTable"}[table["kind"]]
         return f"builtin::phf::{cls}<{v}>"
 
     @staticmethod
@@ -708,21 +708,12 @@ class CPPBackend:
             vals = ", ".join("{" + (self._phf_value(vt, table["values"][i]) if i is not None else zero) + "}" for i in slots)
             lines.append(f"static const builtin::phf::Entry<{v_cpp}> {name}_entries[{len(slots)}] = {{{vals}}};")
             entries = f"{name}_entries"
-        if table["kind"] == "packed":
-            from hipy.opt.structure_specialization import pack7
-            keys = ", ".join(f"0x{pack7(table['keys'][i]):x}ULL" if i is not None else "~0ULL" for i in slots)
-            lines.append(f"static const uint64_t {name}_keys[{len(slots)}] = {{{keys}}};")
-            lines.append(f"static const {cls} {name}{{{name}_keys, {entries}, 0x{table['mul']:x}ULL, "
-                         f"{64 - table['bits']}u, {table['maxlen']}u}};")
-        else:
-            keys = ", ".join(self._phf_bytes(table["keys"][i]) if i is not None else "std::string_view()" for i in slots)
-            used = ", ".join("1" if i is not None else "0" for i in slots)
-            pilots = ", ".join(str(p) for p in table["pilots"])
-            lines.append(f"static const std::string_view {name}_keys[{len(slots)}] = {{{keys}}};")
-            lines.append(f"static const uint8_t {name}_used[{len(slots)}] = {{{used}}};")
-            lines.append(f"static const uint16_t {name}_pilots[{len(table['pilots'])}] = {{{pilots}}};")
-            lines.append(f"static const {cls} {name}{{{name}_pilots, {name}_keys, {name}_used, {entries}, "
-                         f"{64 - table['bucket_bits']}u, 0x{(1 << table['slot_bits']) - 1:x}ULL}};")
+        # (packed: the one-level perfect hash table, structure_specialization.build_packed)
+        from hipy.opt.structure_specialization import pack7
+        keys = ", ".join(f"0x{pack7(table['keys'][i]):x}ULL" if i is not None else "~0ULL" for i in slots)
+        lines.append(f"static const uint64_t {name}_keys[{len(slots)}] = {{{keys}}};")
+        lines.append(f"static const {cls} {name}{{{name}_keys, {entries}, 0x{table['mul']:x}ULL, "
+                     f"{64 - table['bits']}u, {table['maxlen']}u}};")
         self.global_constants += "\n".join(lines) + "\n"
         return name
 

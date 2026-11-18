@@ -25,10 +25,12 @@
 #     such that (k * M) >> (64 - b) is collision-free over the keys, with 2^b >= n slots. A
 #     lookup is: a length check, one load of the probe's own bytes, one multiply, one compare.
 #     converttoeuro's 12 currency codes take this form (16 slots).
-#   * hashed (PTHash-style two-level): any keys. A 64-bit hash of the bytes picks a bucket;
-#     each bucket stores a "pilot" found here such that mix(h ^ pilot * C) lands every key of
-#     the bucket on a free slot. A lookup is: hash, one pilot load, one mix, one length + byte
-#     compare. Used for larger or longer key sets (filterstopwords' 3,881 words).
+#   * hashset: any other key set -- a key longer than 7 bytes, or more keys than a single
+#     multiplier can place (filterstopwords' 3,881 words) -- is an ordinary hash set
+#     (builtin::string_set: open addressing, each key's hash beside it), filled once, when the
+#     compiled UDF is loaded. (A two-level perfect hash table, PTHash-style, was no faster than
+#     this on filterstopwords' lookups, and slower behind a hot tier: its misses -- most lookups
+#     there -- always compared the stored key, where the hash set's stored hashes reject them.)
 #
 # Runs last in the pipeline (after escape analysis, view analysis and record_by_ref): it changes
 # the C++ type of the constant and of every record field that carries it (DictType/SetType
@@ -50,31 +52,6 @@ _LOOKUP_ARG = {"dict.get": 0, "dict.contains": 0, "set.contains": 0,
 _BATCHED = {"scalar.string.split.filter_join_lookup", "scalar.string.split_whitespace.filter_join_lookup"}
 MIN_BLOOM = 256
 _MASK = (1 << 64) - 1
-_PILOT_MUL = 0x9E3779B97F4A7C15
-
-
-def _mix(x):
-    x &= _MASK
-    x ^= x >> 30
-    x = (x * 0xBF58476D1CE4E5B9) & _MASK
-    x ^= x >> 27
-    x = (x * 0x94D049BB133111EB) & _MASK
-    x ^= x >> 31
-    return x
-
-
-def hash_bytes(b: bytes) -> int:
-    """builtin::phf::hash_bytes: the bytes 8 at a time (little-endian, the last chunk zero-padded),
-    each folded in with one multiply and a shift, seeded with the length and finalized with
-    splitmix64's mix. (FNV-1a, a dependent multiply per byte, made a lookup of a 7-byte word cost
-    four times as much.)"""
-    n = len(b)
-    h = (0x9E3779B97F4A7C15 ^ (n * 0xC2B2AE3D27D4EB4F)) & _MASK
-    for i in range(0, n, 8):
-        c = int.from_bytes(b[i:i + 8].ljust(8, b"\0"), "little")
-        h = ((h ^ c) * 0xBF58476D1CE4E5B9) & _MASK
-        h ^= h >> 29
-    return _mix(h)
 
 
 def pack7(b: bytes) -> int:
@@ -96,41 +73,6 @@ def build_packed(keys):
                 return m, bits
     return None
 
-
-def build_hashed(keys):
-    """(bucket_bits, slot_bits, pilots, slot_of_key) for the two-level table."""
-    n = len(keys)
-    hashes = [hash_bytes(k) for k in keys]
-    for extra in range(0, 3):
-        slot_bits = max(1, (int(n * 1.15) - 1).bit_length()) + extra
-        mask = (1 << slot_bits) - 1
-        bucket_bits = max(0, (max(1, n // 4) - 1).bit_length())
-        buckets = [[] for _ in range(1 << bucket_bits)]
-        for i, h in enumerate(hashes):
-            buckets[h >> (64 - bucket_bits) if bucket_bits else 0].append(i)
-        taken = [False] * (1 << slot_bits)
-        pilots = [0] * (1 << bucket_bits)
-        slot_of = [0] * n
-        ok = True
-        for b in sorted(range(len(buckets)), key=lambda b: -len(buckets[b])):
-            members = buckets[b]
-            if not members:
-                continue
-            for p in range(1 << 16):
-                pm = (p * _PILOT_MUL) & _MASK
-                slots = [_mix(hashes[i] ^ pm) & mask for i in members]
-                if len(set(slots)) == len(slots) and not any(taken[s] for s in slots):
-                    for i, s in zip(members, slots):
-                        taken[s] = True
-                        slot_of[i] = s
-                    pilots[b] = p
-                    break
-            else:
-                ok = False
-                break
-        if ok:
-            return bucket_bits, slot_bits, pilots, slot_of
-    return None
 
 
 # ---------------------------------------------------------------- analysis ---
@@ -284,7 +226,7 @@ def choose_hot(keys, batched):
 
     per lookup. h and m are measured once per machine (lookup_costs.py): h is the hot tier's
     probe -- 8 keys at a time by SIMD for batched lookups, one PackedTable::index otherwise -- at
-    the size the top k need; m is the probe of the table behind it (a HashedTable of the remaining
+    the size the top k need; m is the probe of the table behind it (a hash set of the remaining
     keys, or a PackedTable if they all fit one). The k with the largest gain wins, if its gain is
     positive. h grows only in steps (when the hot table outgrows a cache level), so k stops where
     the next keys' shares no longer pay for the next step, or at the keys that cannot be in a
@@ -305,7 +247,7 @@ def choose_hot(keys, batched):
         n_rest = len(keys) - k
         packed_rest = all(len(kk) <= 7 for kk in keys) and n_rest <= 4096
         m = lookup_costs.by_bits(costs["hot_scalar"], _packed_bits(n_rest)) if packed_rest \
-            else lookup_costs.at(costs["hashed"], n_rest)
+            else lookup_costs.at(costs["hashset"], n_rest)
         h = lookup_costs.by_bits(h_tbl, _packed_bits(k))
         gain = P * m - h
         trace.append((k, round(P, 4), round(h, 3), round(m, 3), round(gain, 3)))
@@ -354,7 +296,10 @@ def build_table(keys, values, bloom=False, batched=False):
         if t_hot is not None and t_cold is not None and t_hot["kind"] in ("packed", "hashset"):
             return {"kind": "tiered", "hot": t_hot, "cold": filtered(t_cold, pick(cold)[0]), "keys": keys, "values": values}
         hot = hot[:len(hot) * 3 // 4] if len(hot) > MIN_HOT else []
-    return filtered(_build_one(keys, values), keys)
+    t = filtered(_build_one(keys, values), keys)
+    # (a plain hash set -- no packed table, no hot tier, no Bloom filter -- is what the constant
+    # already is: nothing to specialize, and the code stays the step before's)
+    return None if t is not None and t["kind"] == "hashset" else t
 
 
 def _perfect_hash_enabled():
@@ -375,15 +320,8 @@ def _build_one(keys, values):
                 slots[((pack7(k) * m) & _MASK) >> (64 - bits)] = i
             return {"kind": "packed", "mul": m, "bits": bits, "maxlen": max(len(k) for k in keys),
                     "slots": slots, "keys": keys, "values": values}
-    found = build_hashed(keys)
-    if found is None:
-        return None
-    bucket_bits, slot_bits, pilots, slot_of = found
-    slots = [None] * (1 << slot_bits)
-    for i, s in enumerate(slot_of):
-        slots[s] = i
-    return {"kind": "hashed", "bucket_bits": bucket_bits, "slot_bits": slot_bits, "pilots": pilots,
-            "slots": slots, "keys": keys, "values": values}
+    # (longer keys, or no collision-free multiplier: an ordinary hash set)
+    return {"kind": "hashset", "keys": keys, "values": values}
 
 
 ENABLED = True
