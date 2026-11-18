@@ -80,8 +80,10 @@ def install_fallbacks(udfbench, manifest):
     from build_extension import load_udf
     exec(hipy.compiler._FALLBACK_HELPER, __main__.__dict__)
     import row_udfs
+    import suites
     for info in manifest["udfs"].values():
         fn = getattr(row_udfs, info["function"]) if info.get("module") == "row_udfs" \
+            else suites.load(info["module"], info["function"]) if info.get("module") in ("qure", "zillow") \
             else load_udf(udfbench, info["function"])
         setattr(__main__, info["function"], fn)
         # (the compiled variants' fallback: a copy whose json.loads can take the row's document
@@ -89,12 +91,63 @@ def install_fallbacks(udfbench, manifest):
         setattr(__main__, info["function"] + "__hipy_reuse", __main__._hipy_reuse_copy(fn))
 
 
+def query_sql(query):
+    """A query's SQL: a UDFBench query is its file's path, another suite's (name, SQL)."""
+    return query[1] if isinstance(query, tuple) else open(query).read()
+
+
+def query_name(query):
+    return query[0] if isinstance(query, tuple) else os.path.basename(query)[:-4]
+
+
+def suite_queries(suite, names=None):
+    """[(name, SQL)] of a suite other than UDFBench (suites.py), all or these."""
+    import suites
+    if suite == "qure":
+        qs = [(f"q{n}", suites.qure_query(n)) for n in suites.qure_numbers()]
+    else:
+        qs = [(q, suites.zillow_query(q)) for q in suites.ZILLOW_QUERIES]
+    return [q for q in qs if names is None or q[0] in names]
+
+
+def run_one_suite(args, manifest, query, variant):
+    """One run of a TPC-H/QURE or Zillow query (suites.py), end to end: the query's whole result
+    consumed by count(*) and sum(hash(row)) -- timed, the UDF run on every row of it, and what the
+    variants' results are compared by (a result of millions of rows -- every lineitem row, in
+    most QURE queries -- is never brought into Python)."""
+    import suites
+    # (not read-only: the inlined variant's macros live in an attached in-memory database, which a
+    # read-only connection cannot attach; the queries only read)
+    con = duckdb.connect(args.db, read_only=False, config={"allow_unsigned_extensions": "true",
+                                                          "autoinstall_known_extensions": "false",
+                                                          "autoload_known_extensions": "false"})
+    if args.threads:
+        con.execute(f"SET threads = {args.threads}")
+    if getattr(args, "memory_limit", None):
+        con.execute(f"SET memory_limit='{args.memory_limit}'")
+    suites.register_cpython(con, args.suite)
+    con.execute(f"LOAD '{args.extension}'")
+    if variant == "sql":
+        import sql_udfs
+        sql_udfs.install(con, args.udfbench, suite=args.suite)
+    sql = rewrite(query_sql(query), manifest, variant, args.suite).strip().rstrip(";")
+    fb0, rt0 = con.execute("select hipy_fallbacks(), hipy_retries()").fetchone()
+    t0 = time.perf_counter()
+    n, h = con.execute(f"SELECT count(*), sum(hash(__hipy_r)) FROM ({sql}) __hipy_r").fetchone()
+    secs = time.perf_counter() - t0
+    fb, rt = con.execute("select hipy_fallbacks(), hipy_retries()").fetchone()
+    con.close()
+    return secs, [(n, int(h) if h is not None else None)], fb - fb0, rt - rt0
+
+
 def statements(sql):
     sql = "\n".join(l for l in sql.splitlines() if not l.lstrip().startswith("--"))   # (whole-line comments)
     return [s for s in (p.strip() for p in re.split(r"(?<=;)", sql)) if s]
 
 
-def rewrite(sql, manifest, variant):
+def rewrite(sql, manifest, variant, suite="udfbench"):
+    # (only the suite's own UDFs: a name of another suite's UDF in the SQL is something else)
+    manifest = dict(manifest, udfs={n: i for n, i in manifest["udfs"].items() if i.get("suite", "udfbench") == suite})
     if variant == "cpython":
         return sql
     if variant == "sql":
@@ -119,7 +172,7 @@ def comparable(query, variant, manifest):
     if variant != "sql":
         return True
     import sql_udfs
-    sql = open(query).read()
+    sql = query_sql(query)
     return not any(re.search(rf"\b{re.escape(n)}\s*\(", sql, re.IGNORECASE) for n in sql_udfs.RANDOM)
 
 
@@ -186,7 +239,7 @@ def run_one(args, harness, manifest, query, variant):
         raise RuntimeError("UDFBench's createfunctions failed")
     register_python_row_udfs(_SpecialNulls(con))
     con.execute(f"LOAD '{args.extension}'")
-    sql = rewrite(open(query).read(), manifest, variant)
+    sql = rewrite(query_sql(query), manifest, variant)
     if variant == "sql":
         import sql_udfs
         sql_udfs.install(con, args.udfbench)
@@ -208,7 +261,7 @@ def run_one(args, harness, manifest, query, variant):
         # DuckDB's per-operator profile of the final statement (profile_queries.py reads them)
         os.makedirs(args.profile_dir, exist_ok=True)
         con.execute("PRAGMA enable_profiling='json'")
-        con.execute(f"PRAGMA profiling_output='{os.path.join(args.profile_dir, os.path.basename(query)[:-4] + '_' + variant + '.json')}'")
+        con.execute(f"PRAGMA profiling_output='{os.path.join(args.profile_dir, query_name(query) + '_' + variant + '.json')}'")
     t0 = time.perf_counter()
     for st in sts[:-1]:
         con.execute(st).fetchall()
@@ -231,9 +284,12 @@ def run_one(args, harness, manifest, query, variant):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--udfbench", required=True)
+    ap.add_argument("--suite", choices=("udfbench", "qure", "zillow"), default="udfbench",
+                    help="whose queries: UDFBench's (the default), qure (TPC-H with the QURE paper's UDFs; --db: a TPC-H "
+                         "database, suites.create_tpch_db) or zillow (QFusor's Zillow queries; --db: suites.create_zillow_db)")
     ap.add_argument("--db", required=True)
     ap.add_argument("--csvs")
-    ap.add_argument("--external", required=True)
+    ap.add_argument("--external", help="UDFBench's external files (UDFBench's queries only)")
     ap.add_argument("--extension", default=os.path.join(REPO, "cppbackend", "build-ext", "hipy_udfbench.duckdb_extension"))
     ap.add_argument("--queries", help="comma-separated, e.g. q7,q8 (default: every query that calls a compiled UDF)")
     ap.add_argument("--variants", help="comma-separated (default: cpython and every variant the extension has)")
@@ -276,16 +332,18 @@ def main():
 
     manifest = json.load(open(os.path.join(os.path.dirname(args.extension), "manifest.json")))
     install_fallbacks(args.udfbench, manifest)
-    harness = udfbench_harness(args.udfbench)
+    harness = udfbench_harness(args.udfbench) if args.suite == "udfbench" else None
     qdir = os.path.join(args.udfbench, "engines", "duckdb", "queries")
-    if args.queries:
+    if args.suite != "udfbench":
+        queries = suite_queries(args.suite, args.queries.split(",") if args.queries else None)
+    elif args.queries:
         queries = [os.path.join(qdir, q + ".sql") for q in args.queries.split(",")]
     else:
         names = list(manifest["udfs"])
         queries = sorted((os.path.join(qdir, f) for f in os.listdir(qdir) if f.endswith(".sql")
                           and any(re.search(rf"\b{n}\s*\(", open(os.path.join(qdir, f)).read(), re.I) for n in names)),
                          key=lambda p: int(re.search(r"q(\d+)", p).group(1)))
-    if args.sql_aggregates:
+    if args.sql_aggregates and args.suite == "udfbench":
         # UDFBench's Python aggregates (aggregate_avg/count/max/median, and the table functions
         # aggregate_top and JGROUPORDERED, which also only run a SQL string and group its result
         # in pandas) replaced by the equivalent SQL: queries_sql/<q>.sql where one exists
@@ -299,7 +357,7 @@ def main():
         w = csv.writer(f)
         w.writerow(["query", "variant", "run", "run_kind", "seconds", "rows", "fallbacks", "type_retries", "matches_cpython"])
         for q in queries:
-            qname = os.path.basename(q)[:-4]
+            qname = query_name(q)
             saved = {}
             if args.reference and os.path.exists(args.reference):
                 with open(args.reference, "rb") as rf:
@@ -308,7 +366,8 @@ def main():
             for v in variants:
                 for run in range(args.repeat):
                     try:
-                        secs, rows, fb, rt = run_one(args, harness, manifest, q, v)
+                        secs, rows, fb, rt = run_one(args, harness, manifest, q, v) if args.suite == "udfbench" \
+                            else run_one_suite(args, manifest, q, v)
                     except Exception as e:
                         print(f"{qname:4s} {v:18s} FAILED: {type(e).__name__}: {str(e)[:300]}", flush=True)
                         w.writerow([qname, v, run, "cold" if run < args.cold else "hot", "", "", "", "",

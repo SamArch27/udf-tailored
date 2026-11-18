@@ -87,7 +87,7 @@ _CONTAINER_CREATE = {"list.create", "dict.create", "set.create"}
 # that fills a caller-owned container instead of always heap-allocating
 # one -- see e.g. builtin::string::split_into.
 _BULK_CONTAINER_PRODUCE = {
-    "scalar.string.split", "scalar.string.split_whitespace",
+    "scalar.string.split", "scalar.string.split_whitespace", "scalar.string.sorted_chars",
     "set.to_list", "dict.top_n_keys_by_value",
     "json.loads_list_str",
     "re.findall_group1",

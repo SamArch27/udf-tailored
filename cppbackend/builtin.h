@@ -2698,4 +2698,7 @@ namespace builtin::string {
 
 }
 
+#include "builtin_pyformat.h"
+#include "builtin_datetime.h"
+
 #endif //BUILTIN_H

@@ -206,6 +206,28 @@ class IntType:
         return self
 
 
+class DateType:
+    """A calendar date (Python's datetime.date), held as the days since 1970-01-01 in 32 bits --
+    DuckDB's DATE (hipy/lib/datetime.py)."""
+    def __str__(self):
+        return 'date'
+
+    def serialize(self):
+        return {"kind": "type", "name": "date"}
+
+    def mangle(self):
+        return str(self)
+
+    def __hash__(self):
+        return hash(self.mangle())
+
+    def __eq__(self, other):
+        return isinstance(other, DateType)
+
+    def get_generic(self):
+        return self
+
+
 class DictType:
     # See ListType's `boxed` docstring -- same meaning here.
     def __init__(self, key_type, val_type, boxed=True):
@@ -433,6 +455,7 @@ f32 = FloatType(32)
 f64 = FloatType(64)
 string = StringType()
 pyobj = PyObjType()
+date = DateType()
 json = JsonType()
 
 ssa_value_ctr = 0

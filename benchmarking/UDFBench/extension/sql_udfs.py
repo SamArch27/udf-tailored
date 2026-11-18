@@ -510,7 +510,7 @@ def bound(name):
     body with a subquery (lambdas cannot hold one) by a derived table."""
     import re
     params, expr = MACROS[name]
-    if not expensive(expr):
+    if name in _SELF_BOUND or not expensive(expr):
         return f"({expr})"
     names = [x.strip() for x in params.split(",")]
     types = TYPES.get(name, ("VARCHAR",) * len(names))
@@ -531,7 +531,7 @@ def translatable(name):
     return name in MACROS
 
 
-def install(con, udfbench):
+def install(con, udfbench, suite=None):
     """The translations as macros hipy_sql.main.<name>_sql in an attached in-memory database
     (see the top), and filterstopwords' stopwords as its table hipy_sql.main.stopwords."""
     con.execute("ATTACH IF NOT EXISTS ':memory:' AS hipy_sql")
@@ -543,9 +543,22 @@ def install(con, udfbench):
         con.execute(f"CREATE OR REPLACE MACRO {QUALIFIED}{name}_sql({params}) AS {bound(name)}")
 
 
+# the TPC-H/QURE and Zillow UDFs' translations (sql_suites.py, which takes its helpers from this
+# module: as a script, this file prints the translations of the module proper, below)
+if __name__ != "__main__":
+    import sql_suites as _suites                     # noqa: E402
+    _SELF_BOUND = set(_suites.MACROS)                # (their arguments bound already: sql_suites.bind_args)
+    MACROS.update(_suites.MACROS)
+    TYPES.update(_suites.TYPES)
+    KIND.update(_suites.KIND)
+
+
 if __name__ == "__main__":
+    import sql_udfs as _module                       # noqa: E402
+    MACROS, KIND, QUALIFIED, bound = _module.MACROS, _module.KIND, _module.QUALIFIED, _module.bound
     # the translations as SQL: `python sql_udfs.py > translations.sql`
-    print("-- UDFBench's UDFs translated into DuckDB SQL (benchmarking/UDFBench/extension/sql_udfs.py).")
+    print("-- The UDFs translated into DuckDB SQL: UDFBench's (benchmarking/UDFBench/extension/sql_udfs.py), then")
+    print("-- TPC-H/QURE's (qure_q<N>) and Zillow's (sql_suites.py).")
     print("-- hipy_sql.main.stopwords holds filterstopwords' stopwords (install() creates it).\n")
     notes = {"exact": "", "json": "  (exact on JSON holding strings; DuckDB's JSON dialect differs on other input)",
              "random": "  (DuckDB's random numbers, not Python's: not comparable)"}

@@ -1,3 +1,4 @@
+import re
 import abc
 import ast
 import builtins
@@ -146,8 +147,107 @@ class BindFreeVars(ast.NodeTransformer):
             return node
 
 
+def _call(name, args, lineno, col_offset):
+    return ast.Call(func=ast.Name(id=name, ctx=ast.Load(), lineno=lineno, col_offset=col_offset), args=args,
+                    keywords=[], lineno=lineno, col_offset=col_offset)
+
+
+def _concat(parts, lineno, col_offset):
+    """parts (str-valued expressions) joined by +, or "" for none."""
+    if not parts:
+        return ast.Constant(value="", lineno=lineno, col_offset=col_offset)
+    out = parts[0]
+    for p in parts[1:]:
+        out = ast.BinOp(left=out, op=ast.Add(), right=p, lineno=lineno, col_offset=col_offset)
+    return out
+
+
+def _fstring_parts(expr, lineno, col_offset):
+    """An f-string as the str-valued pieces it joins: its text, and each {value!conv:spec} as
+    format(value, spec) -- str(value) for no spec, which is format(value, "") for the builtin
+    types (a spec with {...} in it is not compiled)."""
+    parts = []
+    for v in expr.values:
+        match v:
+            case ast.Constant(value=text):
+                if text:
+                    parts.append(ast.Constant(value=text, lineno=lineno, col_offset=col_offset))
+            case ast.FormattedValue(value=value, conversion=conversion, format_spec=spec):
+                if conversion == ord("r"):
+                    value = _call("repr", [value], lineno, col_offset)
+                elif conversion == ord("s"):
+                    value = _call("str", [value], lineno, col_offset)
+                elif conversion == ord("a"):
+                    raise NotImplementedError("f-string !a conversion")
+                if spec is None:
+                    parts.append(_call("str", [value], lineno, col_offset))
+                else:
+                    if not all(isinstance(x, ast.Constant) for x in spec.values):
+                        raise NotImplementedError("f-string with a format spec computed at run time")
+                    text = "".join(x.value for x in spec.values)
+                    parts.append(_call("format", [value, ast.Constant(value=text, lineno=lineno, col_offset=col_offset)],
+                                       lineno, col_offset))
+            case _:
+                raise NotImplementedError(f"f-string part {type(v).__name__}")
+    return parts
+
+
+# "..." % args: Python's printf-style conversions, the ones compiled
+_PERCENT = re.compile(r"%(?P<flags>[-+ #0]*)(?P<width>\d+)?(?:\.(?P<prec>\d+))?(?P<conv>[diouxXeEfFgGcrsa%])")
+
+
+def _percent_parts(fmt, args, lineno, col_offset):
+    """fmt % args as str-valued pieces: each conversion as format() of its argument with the
+    same flags (%d of int(arg), %f of float(arg), %s of str(arg)), the text between as is."""
+    parts, pos, k = [], 0, 0
+    for m in _PERCENT.finditer(fmt):
+        if m.start() > pos:
+            parts.append(ast.Constant(value=fmt[pos:m.start()], lineno=lineno, col_offset=col_offset))
+        pos = m.end()
+        conv, flags, width, prec = m.group("conv"), m.group("flags"), m.group("width") or "", m.group("prec")
+        if conv == "%":
+            parts.append(ast.Constant(value="%", lineno=lineno, col_offset=col_offset))
+            continue
+        if k >= len(args) or "#" in flags or conv not in "disfF":
+            raise NotImplementedError(f"%-format {m.group(0)!r}")
+        arg = args[k]
+        k += 1
+        align = "<" if "-" in flags else ""
+        sign = "+" if "+" in flags else " " if " " in flags else ""
+        zero = "0" if "0" in flags and not align and conv != "s" else ""
+        if conv in "di":
+            if prec is not None:
+                raise NotImplementedError(f"%-format {m.group(0)!r}")
+            spec = f"{align}{sign}{zero}{width}d"
+            value = _call("int", [arg], lineno, col_offset)
+        elif conv in "fF":
+            spec = f"{align}{sign}{zero}{width}.{prec if prec is not None else 6}{conv}"
+            value = _call("float", [arg], lineno, col_offset)
+        else:
+            if sign:
+                raise NotImplementedError(f"%-format {m.group(0)!r}")
+            spec = f"{'<' if align else '>' if width else ''}{width}" + (f".{prec}" if prec is not None else "")
+            value = _call("str", [arg], lineno, col_offset)
+        parts.append(_call("format", [value, ast.Constant(value=spec, lineno=lineno, col_offset=col_offset)],
+                           lineno, col_offset) if spec else value)
+    if fmt[pos:]:
+        if "%" in fmt[pos:]:
+            raise NotImplementedError(f"%-format {fmt[pos:]!r}")
+        parts.append(ast.Constant(value=fmt[pos:], lineno=lineno, col_offset=col_offset))
+    if k != len(args):
+        raise NotImplementedError("%-format: not all arguments converted")
+    return parts
+
+
 def stage_expr(expr, context: StageContext):
     match expr:
+        case ast.JoinedStr(lineno=lineno, col_offset=col_offset):
+            return stage_expr(_concat(_fstring_parts(expr, lineno, col_offset), lineno, col_offset), context)
+        case ast.BinOp(left=ast.Constant(value=fmt), op=ast.Mod(), right=right, lineno=lineno, col_offset=col_offset) \
+                if isinstance(fmt, str):
+            # ("..." % (a, b) / "..." % a, the format a constant: format() of each argument)
+            args = right.elts if isinstance(right, ast.Tuple) else [right]
+            return stage_expr(_concat(_percent_parts(fmt, args, lineno, col_offset), lineno, col_offset), context)
         case ast.Constant(value=val, lineno=lineno, col_offset=col_offset):
             return stage_context_call("constant",
                                       {"val": ast.Constant(value=val, lineno=lineno, col_offset=col_offset)}, lineno,
@@ -970,6 +1070,22 @@ def stage_stmt(stmt, context: StageContext):
         case ast.For(target=target, iter=over, body=body, orelse=[], lineno=lineno,
                      col_offset=col_offset):
 
+            if getattr(stmt, "_hipy_seed_target", False) and isinstance(target, ast.Name) \
+                    and target.id not in context.available_variables:
+                # (Python's loop variable outlives the loop, and this one is read after it: the
+                # loop carries it out, as it does for a name defined before the loop -- here defined
+                # first as a value of the element type that no one reads before the loop binds it;
+                # the iterable evaluated once, into a variable)
+                over_name = get_tmp_name()
+                stage_stmt(ast.Assign(targets=[ast.Name(id=over_name, ctx=ast.Store(), lineno=lineno, col_offset=col_offset)],
+                                      value=over, lineno=lineno, col_offset=col_offset), context)
+                over = ast.Name(id=over_name, ctx=ast.Load(), lineno=lineno, col_offset=col_offset)
+                seed = stage_context_call("loop_seed", {"over": stage_expr(over, context)}, lineno, col_offset, context)
+                context.block.append(ast.Assign(targets=[ast.Name(id=target.id, ctx=ast.Store(), lineno=lineno,
+                                                                  col_offset=col_offset)],
+                                                value=seed, lineno=lineno, col_offset=col_offset))
+                context.available_variables.add(target.id)
+
             available_variables = context.available_variables
             body_analyzer = VariableAnalyzer()
             for body_stmt in body:
@@ -1696,6 +1812,34 @@ def rewrite_loop_return(body):
     return flatten([rewriter.visit(stmt) for stmt in body])
 
 
+def _mark_loop_targets_read_after(body):
+    """Marks each `for x in ...` whose x is read outside the loop (Python keeps the last x bound):
+    the loop then carries x out (stage_stmt's For)."""
+    def scope(nodes):
+        # (this function's own nodes: not those of a nested function, lambda or comprehension, which
+        # are scopes of their own -- a nested function is staged, and marked, by itself)
+        out, todo = [], list(nodes)
+        while todo:
+            n = todo.pop()
+            out.append(n)
+            for c in ast.iter_child_nodes(n):
+                if not isinstance(c, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ListComp, ast.SetComp,
+                                      ast.DictComp, ast.GeneratorExp, ast.ClassDef)):
+                    todo.append(c)
+        return out
+    nodes = scope(body)
+    for loop in nodes:
+        if isinstance(loop, ast.For) and isinstance(loop.target, ast.Name):
+            name = loop.target.id
+            # (a read inside a loop that binds the same name -- this one, or a later `for name in`
+            # -- reads that loop's binding, not this one's)
+            rebinding = [n for n in nodes if isinstance(n, ast.For) and isinstance(n.target, ast.Name) and n.target.id == name]
+            inside = {id(x) for n in rebinding for x in scope([n])}
+            if any(isinstance(n, ast.Name) and n.id == name and isinstance(n.ctx, ast.Load) and id(n) not in inside
+                   for n in nodes):
+                loop._hipy_seed_target = True
+
+
 def rewrite_func(body):
     body = rewrite_loop_return(body)
     body = rewrite_if_return(body)
@@ -1711,6 +1855,7 @@ def stage_function(func, globals, nested=False, outer_context=None):
             _MarkTestedValues().visit(func)
             _mark_assigned_then_tested(func)
             body = rewrite_func(body)
+            _mark_loop_targets_read_after(body)
             res_body = []
             # a name this function defines itself (a nested def, a parameter) shadows an outer
             # function of the same name: a call to it is not a recursive call of that one

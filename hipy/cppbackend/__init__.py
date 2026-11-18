@@ -155,6 +155,9 @@ def get_duckdb_type(t):
                     return logical("DOUBLE"), "double"
         case ir.StringType():
             return logical("VARCHAR"), "duckdb::string_t"
+        case ir.DateType():
+            # (DuckDB's date_t: its int32 days since 1970-01-01, the same four bytes)
+            return logical("DATE"), "int32_t"
     raise NotImplementedError(f"no DuckDB vectorized-UDF mapping for type {t}")
 
 
@@ -758,6 +761,8 @@ class CPPBackend:
                         raise NotImplementedError(f"Int width {w} not implemented")
             case ir.BoolType():
                 return "bool"
+            case ir.DateType():
+                return "int32_t"
             case ir.PyObjType():
                 self.enable_python |= True
                 return "py::object"
@@ -956,6 +961,14 @@ class CPPBackend:
         if member not in names or not isinstance(op.result.type.members[names.index(member)][1], ir.BoolType):
             return ""
         return f"if (!std::get<{names.index(member)}>({self.generate_value(op.result)})) break;"
+
+    @staticmethod
+    def _format_spec(attrs):
+        """builtin::pyfmt::Spec{...} of a format spec parsed by hipy/lib/builtins.py's
+        _parse_format_spec (attributes fill, align, sign, width, grouping, precision, type)."""
+        ch = lambda c: f"static_cast<char>({ord(c) if c else 0})"
+        return (f"builtin::pyfmt::Spec{{{ch(attrs['fill'])}, {ch(attrs['align'])}, {ch(attrs['sign'])}, "
+                f"{int(attrs['width'])}, {ch(attrs['grouping'])}, {int(attrs['precision'])}, {ch(attrs['type'])}}}")
 
     def _raise_or_fail(self, msg: str):
         """Statement for a runtime error with a HiPy-generated check (index
@@ -1369,6 +1382,19 @@ class CPPBackend:
                 return f"{self.generate_result(op.result)} =  builtin::string::concat({self.generate_value(a)},{self.generate_value(b)});"
             case "scalar.int.to_string":
                 return f"{self.generate_result(op.result)} =  std::to_string({self.generate_value(op.args[0])});"
+            case "scalar.float.from_string":
+                # float(str): ValueError for no float literal; text beyond ASCII is CPython's row
+                x, r = self.generate_value(op.args[0]), self.generate_result(op.result)
+                fail = self._fail_try_stmt() if self._in_try_fn else \
+                    'throw builtin::HipyError("could not convert string to float");'
+                return f"""
+    {r};
+    switch (builtin::pyfmt::parse_float({x}, {self.generate_value(op.result)})) {{
+        case 1: break;
+        case -1: builtin::hipy_request_fallback(); {fail}
+        default: {fail}
+    }}
+    """
             case "scalar.int.from_string":
                 if self._in_try_fn:
                     # See _failable_loads_into: no exception on a malformed
@@ -1418,27 +1444,149 @@ class CPPBackend:
     if ({self.generate_value(op.args[0])} {bad}) {{
         {self._raise_or_fail("math domain error")}
     }}
-    {self.generate_result(op.result)} = {fn}({self.generate_value(op.args[0])});
+    {self.generate_result(op.result)} = {fn}(builtin::opaque({self.generate_value(op.args[0])}));
     """
             case "scalar.float.log10":
                 return f"""
     if ({self.generate_value(op.args[0])} <= 0) {{
         {self._raise_or_fail("math domain error")}
     }}
-    {self.generate_result(op.result)} = std::log10({self.generate_value(op.args[0])});
+    {self.generate_result(op.result)} = std::log10(builtin::opaque({self.generate_value(op.args[0])}));
     """
             case "scalar.float.exp":
-                return f"{self.generate_result(op.result)} =  std::exp({self.generate_value(op.args[0])});"
+                # (math.exp: OverflowError where the result does not fit a double)
+                x = self.generate_value(op.args[0])
+                return f"""
+    {self.generate_result(op.result)} = std::exp(builtin::opaque({x}));
+    if (std::isinf({self.generate_value(op.result)}) && std::isfinite({x})) {{
+        {self._raise_or_fail("math range error")}
+    }}
+    """
+            case "scalar.float.sin_checked" | "scalar.float.cos_checked":
+                # (math.sin / math.cos: ValueError for an infinite argument)
+                x = self.generate_value(op.args[0])
+                fn = "std::sin" if op.name == "scalar.float.sin_checked" else "std::cos"
+                return f"""
+    if (std::isinf({x})) {{
+        {self._raise_or_fail("math domain error")}
+    }}
+    {self.generate_result(op.result)} = {fn}(builtin::opaque({x}));
+    """
+            case "scalar.float.acos" | "scalar.float.asin_checked":
+                x = self.generate_value(op.args[0])
+                fn = "std::acos" if op.name == "scalar.float.acos" else "std::asin"
+                return f"""
+    if ({x} < -1.0 || {x} > 1.0) {{
+        {self._raise_or_fail("math domain error")}
+    }}
+    {self.generate_result(op.result)} = {fn}(builtin::opaque({x}));
+    """
+            case "scalar.date.days":
+                return f"{self.generate_result(op.result)} = static_cast<int64_t>({self.generate_value(op.args[0])});"
+            case "scalar.date.to_python":
+                self.enable_python |= True
+                return f"{self.generate_result(op.result)} = builtin::date_to_py({self.generate_value(op.args[0])});"
+            case "scalar.date.isoformat":
+                return f"{self.generate_result(op.result)} = builtin::date_isoformat({self.generate_value(op.args[0])});"
+            case "scalar.date.repr_args":
+                return f"{self.generate_result(op.result)} = builtin::date_repr_args({self.generate_value(op.args[0])});"
+            case "scalar.float.atan2":
+                return f"{self.generate_result(op.result)} = std::atan2(builtin::opaque({self.generate_value(op.args[0])}), builtin::opaque({self.generate_value(op.args[1])}));"
+            case "scalar.float.abs":
+                return f"{self.generate_result(op.result)} = std::fabs({self.generate_value(op.args[0])});"
+            case "scalar.int.abs":
+                # (|INT64_MIN| is a Python int beyond 64 bits: CPython's row)
+                x, r = self.generate_value(op.args[0]), self.generate_value(op.result)
+                return f"""
+    {self.generate_result(op.result)};
+    if ({x} == INT64_MIN) {{ builtin::hipy_request_fallback(); {r} = 0; }}
+    else {{ {r} = {x} < 0 ? -{x} : {x}; }}
+    """
+            case "scalar.float.ceil_int" | "scalar.float.floor_int" | "scalar.float.round_int":
+                # math.ceil / math.floor / round(x): a Python int -- ValueError for NaN,
+                # OverflowError for an infinity, and beyond 64 bits CPython's row
+                x = self.generate_value(op.args[0])
+                fn = {"scalar.float.ceil_int": "std::ceil", "scalar.float.floor_int": "std::floor",
+                      "scalar.float.round_int": "std::nearbyint"}[op.name]
+                r = self.generate_value(op.result)
+                return f"""
+    {self.generate_result(op.result)};
+    if (std::isnan({x})) {{
+        {self._raise_or_fail("cannot convert float NaN to integer")}
+    }}
+    if (std::isinf({x})) {{
+        {self._raise_or_fail("cannot convert float infinity to integer")}
+    }}
+    {{
+        double __hipy_r = {fn}({x});
+        if (!(__hipy_r >= -9223372036854775808.0 && __hipy_r < 9223372036854775808.0)) {{
+            builtin::hipy_request_fallback(); {r} = 0;
+        }} else {{
+            {r} = static_cast<int64_t>(__hipy_r);
+        }}
+    }}
+    """
+            case "scalar.float.round_ndigits":
+                # round(x, n): a negative n (tens, hundreds) is CPython's row
+                x, n = self.generate_value(op.args[0]), self.generate_value(op.args[1])
+                r = self.generate_value(op.result)
+                return f"""
+    {self.generate_result(op.result)};
+    if ({n} < 0) {{ builtin::hipy_request_fallback(); {r} = 0.0; }}
+    else {{ {r} = builtin::pyfmt::round_ndigits({x}, {n}); }}
+    """
+            case "scalar.int.format" | "scalar.float.format" | "scalar.string.format":
+                spec = self._format_spec(op.attributes)
+                x = self.generate_value(op.args[0])
+                if op.name == "scalar.int.format":
+                    call = f"builtin::pyfmt::format_int({x}, {spec})"
+                elif op.name == "scalar.float.format":
+                    call = f"builtin::pyfmt::format_float({x}, {spec}, [](double d) {{ return builtin::float_to_string(d); }})"
+                else:
+                    call = f"builtin::pyfmt::format_str({x}, {spec})"
+                return f"{self.generate_result(op.result)} = {call};"
+            case "scalar.string.lstrip_chars" | "scalar.string.rstrip_chars" | "scalar.string.strip_chars":
+                x, chars = self.generate_value(op.args[0]), self.generate_value(op.args[1])
+                if op.name == "scalar.string.lstrip_chars":
+                    e = f"builtin::pyfmt::lstrip_chars({x}, {chars})"
+                elif op.name == "scalar.string.rstrip_chars":
+                    e = f"builtin::pyfmt::rstrip_chars({x}, {chars})"
+                else:
+                    e = f"builtin::pyfmt::rstrip_chars(builtin::pyfmt::lstrip_chars({x}, {chars}), {chars})"
+                return f"{self.generate_result(op.result)} = std::string({e});"
+            case "scalar.string.zfill":
+                return f"{self.generate_result(op.result)} = builtin::pyfmt::zfill({self.generate_value(op.args[0])}, {self.generate_value(op.args[1])});"
+            case "scalar.string.translate":
+                frm, to = op.attributes["from"], op.attributes["to"]
+                return (f"{self.generate_result(op.result)} = builtin::pyfmt::translate({self.generate_value(op.args[0])}, "
+                        f"\"{self.escape_for_cpp(frm)}\", \"{self.escape_for_cpp(to)}\");")
             case "scalar.float.erf":
-                return f"{self.generate_result(op.result)} =  std::erf({self.generate_value(op.args[0])});"
+                return f"{self.generate_result(op.result)} =  std::erf(builtin::opaque({self.generate_value(op.args[0])}));"
             case "scalar.float.sin":
-                return f"{self.generate_result(op.result)} =  std::sin({self.generate_value(op.args[0])});"
+                return f"{self.generate_result(op.result)} =  std::sin(builtin::opaque({self.generate_value(op.args[0])}));"
             case "scalar.float.cos":
-                return f"{self.generate_result(op.result)} =  std::cos({self.generate_value(op.args[0])});"
+                return f"{self.generate_result(op.result)} =  std::cos(builtin::opaque({self.generate_value(op.args[0])}));"
             case "scalar.float.arcsin":
-                return f"{self.generate_result(op.result)} =  std::asin({self.generate_value(op.args[0])});"
+                return f"{self.generate_result(op.result)} =  std::asin(builtin::opaque({self.generate_value(op.args[0])}));"
             case "scalar.float.pow":
-                return f"{self.generate_result(op.result)} =  std::pow({self.generate_value(op.args[0])},{self.generate_value(op.args[1])});"
+                # x ** y as CPython's float_pow: ZeroDivisionError for 0.0 ** negative, a complex
+                # result (negative ** fractional) CPython's row, OverflowError where the result
+                # does not fit; else libm's pow, as CPython calls it (builtin::libm_pow)
+                x, y = self.generate_value(op.args[0]), self.generate_value(op.args[1])
+                r = self.generate_value(op.result)
+                return f"""
+    {self.generate_result(op.result)};
+    if ({x} == 0.0 && {y} < 0.0 && std::isfinite({y})) {{
+        {self._raise_or_fail("0.0 cannot be raised to a negative power")}
+    }} else if ({x} < 0.0 && std::isfinite({x}) && std::isfinite({y}) && {y} != std::floor({y})) {{
+        builtin::hipy_request_fallback(); {r} = 0.0;
+    }} else {{
+        {r} = builtin::libm_pow({x}, {y});
+        if (std::isinf({r}) && std::isfinite({x}) && std::isfinite({y})) {{
+            {self._raise_or_fail("Numerical result out of range")}
+        }}
+    }}
+    """
             case "random.rand":
                 return f"{self.generate_result(op.result)} =  drand48();"
             case "random.gauss":
@@ -1463,6 +1611,9 @@ class CPPBackend:
                 # (a list of std::string_view when hipy/opt/list_views.py proved the pieces only read)
                 into = (f"builtin::string::split_into(__hipy_out, {self.generate_value(op.args[0])},"
                         f"{self.generate_value(op.args[1])},{self.generate_value(op.args[2])});")
+                return self.generate_bulk_fill(op, f"std::vector<{self.generate_type(op.result.type.element_type)}>", into)
+            case "scalar.string.sorted_chars":
+                into = f"builtin::pyfmt::sorted_chars_into(__hipy_out, {self.generate_value(op.args[0])});"
                 return self.generate_bulk_fill(op, f"std::vector<{self.generate_type(op.result.type.element_type)}>", into)
             case "scalar.string.split_whitespace":
                 into = (f"builtin::string::split_whitespace_into(__hipy_out, {self.generate_value(op.args[0])},"
@@ -3316,7 +3467,11 @@ class CPPBackend:
             # (hipy/compiler.py) wraps it so that the result is None or of the declared type,
             # converted the way DuckDB converts a native Python UDF's result.
             ret_sql = None if nested else re.search(r"LogicalTypeId::(\w+)", ret_logical).group(1)
-            py_args = ", ".join(f"py::cast(*{c})" if isinstance(arg_phys[i], tuple) else f"py::cast({c})"
+            # (a DATE argument reaches the Python UDF as a datetime.date, as DuckDB's own Python
+            # UDFs get it)
+            py_args = ", ".join(f"py::cast(*{c})" if isinstance(arg_phys[i], tuple)
+                                else f"builtin::date_to_py({c})" if isinstance(func.args[i].type, ir.DateType)
+                                else f"py::cast({c})"
                                 for i, c in enumerate(call_args))
             lines.append("        fallback_flag = false;")
             lines.append(f"        decltype({call}) res{{}};")
@@ -3350,7 +3505,8 @@ class CPPBackend:
                 # the arguments as named objects: the slot names the very string object the UDF's
                 # json.loads must be called with to take the prebuilt document instead of parsing
                 for i, c in enumerate(call_args):
-                    cast = f"py::cast(*{c})" if isinstance(arg_phys[i], tuple) else f"py::cast({c})"
+                    cast = f"py::cast(*{c})" if isinstance(arg_phys[i], tuple) else \
+                        f"builtin::date_to_py({c})" if isinstance(func.args[i].type, ir.DateType) else f"py::cast({c})"
                     lines.append(f"            py::object pa{i} = {cast};")
                 lines.append("            bool slot_set = false;")
                 lines.append("            if (!py_slot->is_none()) {")
