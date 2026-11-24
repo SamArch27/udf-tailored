@@ -366,7 +366,9 @@ def build(sources, out_dir, jobs):
               [f"-I{os.path.join(DUCKDB_SRC, d)}" for d in package_build.third_party_includes()] + inc
     # (-ffp-contract=off: no fused multiply-add -- GCC would otherwise contract a*b + c into one
     # rounding where Python rounds twice, and a float result could differ in its last digit)
-    flags = ["-std=c++20", "-O3", "-march=native", "-ffp-contract=off", "-fPIC", "-fvisibility=hidden", "-DNDEBUG", "-w"]
+    # (-fno-builtin-sin: GCC would otherwise merge the cos+sin pair in PyRandom::gauss into one
+    # glibc sincos() call, which rounds differently from CPython's separate cos()/sin())
+    flags = ["-std=c++20", "-O3", "-march=native", "-ffp-contract=off", "-fno-builtin-sin", "-fPIC", "-fvisibility=hidden", "-DNDEBUG", "-w"]
     if FORCEABLE_GUARDS:
         flags.append("-DHIPY_FORCEABLE_GUARDS")     # (the hint-correctness sweep: see builtin_commons.h)
     objs, procs = [], []
