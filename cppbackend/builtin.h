@@ -908,6 +908,48 @@ namespace builtin {
 #endif
     }
 
+    // The same guard for a whole chunk of rows, 4 at a time, over DuckDB's strings as they are
+    // stored (duckdb::string_t, 16 bytes: a 4-byte length, then the bytes inline if there are at
+    // most 12 of them). `lo16`/`span16` cover all 16 bytes of one string_t -- the length (lanes
+    // 0-3: exactly n), the shape's ranges (lanes 4..4+n-1) and don't-care lanes (span 255) -- so
+    // one 64-byte load (4 strings, when the rows are consecutive; else 4 16-byte loads into one
+    // register), one subtract and one compare check 4 rows, length included. Only for n <= 12: a
+    // longer string keeps only a 4-byte prefix inline. A string of another length fails at its
+    // length lanes, whatever the rest of its 16 bytes holds (a pointer, for a long string).
+    // `at(r)`: the address of row r's string_t; ok[r] = 1 iff row r has the shape.
+    template <bool Consecutive, class At>
+    inline void shape_rows16(size_t count, At at, const uint8_t* lo16, const uint8_t* span16, uint8_t* ok) {
+        size_t r = 0;
+#if defined(__AVX512BW__) && defined(__AVX512VL__)
+        const __m128i lo1 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(lo16));
+        const __m128i span1 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(span16));
+        const __m512i lo = _mm512_broadcast_i32x4(lo1), span = _mm512_broadcast_i32x4(span1);
+        for (; r + 4 <= count; r += 4) {
+            __m512i v;
+            if constexpr (Consecutive) {
+                v = _mm512_loadu_si512(at(r));
+            } else {
+                v = _mm512_castsi128_si512(_mm_loadu_si128(reinterpret_cast<const __m128i*>(at(r))));
+                v = _mm512_inserti32x4(v, _mm_loadu_si128(reinterpret_cast<const __m128i*>(at(r + 1))), 1);
+                v = _mm512_inserti32x4(v, _mm_loadu_si128(reinterpret_cast<const __m128i*>(at(r + 2))), 2);
+                v = _mm512_inserti32x4(v, _mm_loadu_si128(reinterpret_cast<const __m128i*>(at(r + 3))), 3);
+            }
+            const uint64_t m = _mm512_cmple_epu8_mask(_mm512_sub_epi8(v, lo), span);
+            ok[r] = static_cast<uint16_t>(m) == 0xFFFFu;
+            ok[r + 1] = static_cast<uint16_t>(m >> 16) == 0xFFFFu;
+            ok[r + 2] = static_cast<uint16_t>(m >> 32) == 0xFFFFu;
+            ok[r + 3] = static_cast<uint16_t>(m >> 48) == 0xFFFFu;
+        }
+#endif
+        for (; r < count; r++) {        // (the last rows of the chunk, or no AVX-512)
+            const uint8_t* p = reinterpret_cast<const uint8_t*>(at(r));
+            bool good = true;
+            for (size_t i = 0; i < 16; i++)
+                good &= static_cast<uint8_t>(p[i] - lo16[i]) <= span16[i];
+            ok[r] = good;
+        }
+    }
+
     // prefix + sep.join(json.dumps(e) for e in v) (hipy/opt/peepholes.py's _fuse_join_loops: the
     // loop json.dumps(list[str]) is traced to): every element escaped onto one buffer, reserved
     // for the unescaped size plus quotes.

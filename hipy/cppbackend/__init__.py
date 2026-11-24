@@ -902,6 +902,18 @@ class CPPBackend:
                                 todo.append(a.producer.func)
         return id(op) in self._once_ops
 
+    @staticmethod
+    def shape_rows_masks(shape):
+        """(lo, span), 16 bytes each over one duckdb::string_t -- its 4-byte length, then its
+        inline bytes -- for builtin::shape_rows16 (4 rows per compare), or None if `shape` is
+        longer than DuckDB keeps inline (12 bytes) or a position is not one byte range."""
+        n = len(shape)
+        if not (0 < n <= 12 and all(sorted(a) == list(range(min(a), max(a) + 1)) for a in shape)):
+            return None
+        lo = list(n.to_bytes(4, "little")) + [min(a) for a in shape] + [0] * (12 - n)
+        span = [0, 0, 0, 0] + [max(a) - min(a) for a in shape] + [255] * (12 - n)
+        return lo, span
+
     def shape_guard(self, shape, s_):
         """(declarations, C++ bool expression): does the string `s_` have exactly `shape`
         (hipy/lib/shaped.py: one set of allowed bytes per position)?"""
@@ -3303,13 +3315,36 @@ class CPPBackend:
             return [f"{indent}out_data[row] = static_cast<{ret_phys}>(res);"]
 
         if shape_fast:
-            # Pass 1: the rows with a predicted shape, straight into their fast path. (Rows are
-            # still run one after another -- each guard is one SIMD compare of the row's string --
-            # but in a loop with nothing else in it.) Every other row is left for pass 2.
+            # Pass 1: the rows with a predicted shape, straight into their fast path. Every other
+            # row is left for pass 2. The guards come first, for the whole chunk: a shape of at most
+            # 12 bytes is checked 4 rows per SIMD compare on DuckDB's strings in place
+            # (builtin::shape_rows16); a longer one, row by row in the loop (shape_ranges16).
             lines.append("    // pass 1: every row whose arguments have a predicted shape, through its fast path")
             lines.append("    duckdb::idx_t slow_rows[STANDARD_VECTOR_SIZE];")
             lines.append("    bool slow_forced[STANDARD_VECTOR_SIZE];      // (the sweep's forced guard misses)")
             lines.append("    duckdb::idx_t n_slow = 0;")
+            rows_ok = {}            # (fast path, argument position) -> its per-row result array
+            for k, fp in enumerate(shape_fast):
+                for i, shape in sorted(fp["shapes"].items()):
+                    masks = self.shape_rows_masks(shape) if arg_phys[i] == "duckdb::string_t" else None
+                    if masks is None:
+                        continue
+                    if not rows_ok:
+                        lines.append("    static_assert(sizeof(duckdb::string_t) == 16 && duckdb::string_t::INLINE_LENGTH == 12);")
+                    name = f"__hipy_rows{self.generate_unique_id()}"
+                    lo, span = masks
+                    lines.append(f"    alignas(16) static constexpr uint8_t {name}_lo[16] = {{{', '.join(map(str, lo))}}};")
+                    lines.append(f"    alignas(16) static constexpr uint8_t {name}_span[16] = {{{', '.join(map(str, span))}}};")
+                    ok = f"ok{k}_{i}"
+                    lines.append(f"    uint8_t {ok}[STANDARD_VECTOR_SIZE];")
+                    at = f"reinterpret_cast<const char*>(in{i}_data + {{}})"
+                    lines.append(f"    if (!in{i}.sel->IsSet())      // (a flat vector: its rows' strings one after another)")
+                    lines.append(f"        builtin::shape_rows16<true>(count, [&](size_t r) {{ return {at.format('r')}; }}, "
+                                 f"{name}_lo, {name}_span, {ok});")
+                    lines.append("    else")
+                    lines.append(f"        builtin::shape_rows16<false>(count, [&](size_t r) {{ return {at.format(f'in{i}.sel->get_index(r)')}; }}, "
+                                 f"{name}_lo, {name}_span, {ok});")
+                    rows_ok[(k, i)] = ok
             for k, fp in enumerate(shape_fast):
                 if not fp["views"]:
                     for i in fp["shapes"]:
@@ -3332,6 +3367,9 @@ class CPPBackend:
             for k, fp in enumerate(shape_fast):
                 decls, conds = [], []
                 for i, shape in sorted(fp["shapes"].items()):
+                    if (k, i) in rows_ok:
+                        conds.append(f"{rows_ok[(k, i)]}[row]")
+                        continue
                     d, e = self.shape_guard(shape, f"sv{i}")
                     decls.append(d)
                     conds.append(e)
