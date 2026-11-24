@@ -629,7 +629,7 @@ class CPPBackend:
         if table["kind"] == "filtered":
             table["inner"]["val_type"] = table["val_type"]
             return f"builtin::phf::Filtered<{self.phf_cpp_type(table['inner'])}>"
-        cls = {"packed": "PackedTable", "hashset": "HashSetTable"}[table["kind"]]
+        cls = {"packed": "PackedTable", "hashed": "HashedTable", "hashset": "HashSetTable"}[table["kind"]]
         return f"builtin::phf::{cls}<{v}>"
 
     @staticmethod
@@ -708,12 +708,21 @@ class CPPBackend:
             vals = ", ".join("{" + (self._phf_value(vt, table["values"][i]) if i is not None else zero) + "}" for i in slots)
             lines.append(f"static const builtin::phf::Entry<{v_cpp}> {name}_entries[{len(slots)}] = {{{vals}}};")
             entries = f"{name}_entries"
-        # (packed: the one-level perfect hash table, structure_specialization.build_packed)
-        from hipy.opt.structure_specialization import pack7
-        keys = ", ".join(f"0x{pack7(table['keys'][i]):x}ULL" if i is not None else "~0ULL" for i in slots)
-        lines.append(f"static const uint64_t {name}_keys[{len(slots)}] = {{{keys}}};")
-        lines.append(f"static const {cls} {name}{{{name}_keys, {entries}, 0x{table['mul']:x}ULL, "
-                     f"{64 - table['bits']}u, {table['maxlen']}u}};")
+        # (the one-level perfect hash table, structure_specialization.build_perfect: packed keys, or
+        # each key's hash beside the key itself)
+        from hipy.opt.structure_specialization import pack7, hash_bytes
+        if table["kind"] == "hashed":
+            hashes = ", ".join(f"0x{hash_bytes(table['keys'][i]):x}ULL" if i is not None else "0ULL" for i in slots)
+            keys = ", ".join(self._phf_bytes(table["keys"][i]) if i is not None else "std::string_view()" for i in slots)
+            lines.append(f"static const uint64_t {name}_hashes[{len(slots)}] = {{{hashes}}};")
+            lines.append(f"static const std::string_view {name}_keys[{len(slots)}] = {{{keys}}};")
+            lines.append(f"static const {cls} {name}{{{name}_hashes, {name}_keys, {entries}, 0x{table['mul']:x}ULL, "
+                         f"{64 - table['bits']}u, {table['maxlen']}u}};")
+        else:
+            keys = ", ".join(f"0x{pack7(table['keys'][i]):x}ULL" if i is not None else "~0ULL" for i in slots)
+            lines.append(f"static const uint64_t {name}_keys[{len(slots)}] = {{{keys}}};")
+            lines.append(f"static const {cls} {name}{{{name}_keys, {entries}, 0x{table['mul']:x}ULL, "
+                         f"{64 - table['bits']}u, {table['maxlen']}u}};")
         self.global_constants += "\n".join(lines) + "\n"
         return name
 

@@ -20,13 +20,19 @@
 # The facts recorded for each literal: number of keys, maximum key length in UTF-8 bytes, the
 # value type. They pick the table:
 #
-#   * packed: every key is at most 7 bytes. A key is packed into one 64-bit word (its bytes,
-#     little-endian, and its length in the top byte), and a single multiplier M is searched for
-#     such that (k * M) >> (64 - b) is collision-free over the keys, with 2^b >= n slots. A
-#     lookup is: a length check, one load of the probe's own bytes, one multiply, one compare.
-#     converttoeuro's 12 currency codes take this form (16 slots).
-#   * hashset: any other key set -- a key longer than 7 bytes, or more keys than a single
-#     multiplier can place (filterstopwords' 3,881 words) -- is an ordinary hash set
+#   * perfect (at most MAX_PERFECT keys): each key becomes one 64-bit word, and a single odd
+#     multiplier M is searched for such that (word * M) >> (64 - b) is collision-free over the
+#     keys, with 2^b slots, 2^b = 1, 2, 4 or 8 times |keys| rounded up to a power of two
+#     (PERFECT_TRIES multipliers per size). The word is
+#       - packed, if every key is at most 7 bytes: the key itself (its bytes, little-endian, and
+#         its length in the top byte). A lookup is a length check, one load of the probe's own
+#         bytes, one multiply, one compare -- and 8 of them fit one AVX-512 register, which the
+#         batched lookups use. converttoeuro's 12 currency codes take this form (16 slots).
+#       - hashed, otherwise: a 64-bit hash of the key (builtin::phf::hash_bytes). A lookup hashes
+#         the probe, multiplies, and compares the stored hash, then the stored key. Packing is
+#         only the faster case of the same table.
+#   * hashset: any other key set -- more keys than MAX_PERFECT (filterstopwords' 3,881 words), or
+#     no collision-free multiplier found -- is an ordinary hash set
 #     (builtin::string_set: open addressing, each key's hash beside it), filled once, when the
 #     compiled UDF is loaded. (A two-level perfect hash table, PTHash-style, was no faster than
 #     this on filterstopwords' lookups, and slower behind a hot tier: its misses -- most lookups
@@ -54,23 +60,60 @@ MIN_BLOOM = 256
 _MASK = (1 << 64) - 1
 
 
+# A perfect hash table holds at most MAX_PERFECT keys: past that the multiplier search rarely
+# succeeds (a random multiplier is collision-free over 128 keys in 1,024 slots with probability
+# ~2.5e-4, so PERFECT_TRIES of them all fail with probability ~3.5e-6), and its largest table,
+# 1,024 slots of 8 bytes, still fits in L1.
+MAX_PERFECT = 128
+PERFECT_TRIES = 50_000
+
+
 def pack7(b: bytes) -> int:
     """builtin::phf::pack7: up to 7 bytes, little-endian, the length in the top byte."""
     return int.from_bytes(b, "little") | (len(b) << 56)
 
 
-def build_packed(keys):
-    """(multiplier, bits) with (pack7(k) * M) >> (64 - bits) collision-free, or None."""
-    packed = [pack7(k) for k in keys]
-    n = len(packed)
+def _mix(x: int) -> int:
+    x ^= x >> 30; x = (x * 0xBF58476D1CE4E5B9) & _MASK
+    x ^= x >> 27; x = (x * 0x94D049BB133111EB) & _MASK
+    return x ^ (x >> 31)
+
+
+def hash_bytes(b: bytes) -> int:
+    """builtin::phf::hash_bytes: 8 bytes at a time, little-endian, the tail zero-padded."""
+    n = len(b)
+    h = 0x9E3779B97F4A7C15 ^ ((n * 0xC2B2AE3D27D4EB4F) & _MASK)
+    for i in range(0, n, 8):
+        h = ((h ^ int.from_bytes(b[i:i + 8], "little")) * 0xBF58476D1CE4E5B9) & _MASK
+        h ^= h >> 29
+    return _mix(h)
+
+
+def is_packable(keys) -> bool:
+    return all(len(k) <= 7 for k in keys)
+
+
+def perfect_word(k: bytes, packed: bool) -> int:
+    """The 64-bit word a perfect hash table multiplies: the packed key, or its hash."""
+    return pack7(k) if packed else hash_bytes(k)
+
+
+def build_perfect(keys):
+    """(multiplier, bits, packed) with (perfect_word(k) * M) >> (64 - bits) collision-free over
+    `keys`, or None."""
+    packed = is_packable(keys)
+    words = [perfect_word(k, packed) for k in keys]
+    n = len(words)
+    if n > MAX_PERFECT or len(set(words)) < n:      # (two keys with one 64-bit hash: no multiplier separates them)
+        return None
     lo = max(1, (n - 1).bit_length())
     rng = random.Random(0x5EED)
-    for bits in range(lo, lo + 4):
+    for bits in range(lo, lo + 4):                  # (1, 2, 4, 8 times the keys, rounded up to a power of two)
         shift = 64 - bits
-        for _ in range(20000):
+        for _ in range(PERFECT_TRIES):
             m = rng.getrandbits(64) | 1
-            if len({((k * m) & _MASK) >> shift for k in packed}) == n:
-                return m, bits
+            if len({((w * m) & _MASK) >> shift for w in words}) == n:
+                return m, bits, packed
     return None
 
 
@@ -203,13 +246,13 @@ def _candidate(op):
 # tier if at least MIN_HOT do -- for tests that need a tier whatever the costs.)
 HOT_KEYS = frozenset()
 MIN_HOT = 4
-MAX_HOT = 128           # (build_packed finds a collision-free multiplier for ~150 keys at most)
+MAX_HOT = MAX_PERFECT   # (the hot tier is a perfect hash table)
 # What choose_hot decided, per table it was asked about (for tests and the extension's manifest)
 DECISIONS = []
 
 
 def _packed_bits(n):
-    """The slot bits build_packed typically ends up with for n keys (its first tries, lo..lo+3, are
+    """The slot bits build_perfect typically ends up with for n keys (its first tries, lo..lo+3, are
     collision-free only with room to spare): for the cost estimate only."""
     return max(1, (n - 1).bit_length()) + 2
 
@@ -225,15 +268,17 @@ def choose_hot(keys, batched):
         gain(k) = (p_1 + ... + p_k) * m  -  h(slots(k))
 
     per lookup. h and m are measured once per machine (lookup_costs.py): h is the hot tier's
-    probe -- 8 keys at a time by SIMD for batched lookups, one PackedTable::index otherwise -- at
-    the size the top k need; m is the probe of the table behind it (a hash set of the remaining
-    keys, or a PackedTable if they all fit one). The k with the largest gain wins, if its gain is
-    positive. h grows only in steps (when the hot table outgrows a cache level), so k stops where
-    the next keys' shares no longer pay for the next step, or at the keys that cannot be in a
-    PackedTable (more than 7 bytes), or at MAX_HOT."""
+    probe -- 8 keys at a time by SIMD for batched lookups, one PackedTable::index otherwise (or
+    HashedTable::index, once a hot key is longer than 7 bytes) -- at the size the top k need; m is
+    the probe of the table behind it (a perfect hash table of the remaining keys if there are at
+    most MAX_PERFECT of them, packed or hashed, else a hash set). The k with the largest gain wins,
+    if its gain is positive. h grows only in steps (when the hot table outgrows a cache level, or
+    its keys stop fitting 7 bytes), so k stops where the next keys' shares no longer pay for the
+    next step, or at MAX_HOT. Batched lookups probe the hot tier by SIMD only if it is packed, so
+    for them a hot key must be at most 7 bytes."""
     if not HOT_KEYS:
         return []
-    fits = [i for i, k in enumerate(keys) if k in HOT_KEYS and len(k) <= 7]
+    fits = [i for i, k in enumerate(keys) if k in HOT_KEYS and (len(k) <= 7 or not batched)]
     if not isinstance(HOT_KEYS, dict):
         return fits if MIN_HOT <= len(fits) < len(keys) else []
     from hipy.opt import lookup_costs
@@ -241,14 +286,23 @@ def choose_hot(keys, batched):
     simd = batched and costs["hot_simd"] and min(costs["hot_simd"].values()) > 0
     h_tbl = costs["hot_simd"] if simd else costs["hot_scalar"]
     fits.sort(key=lambda i: -HOT_KEYS[keys[i]])
+
+    def perfect_cost(n, packed, tbl=costs["hot_scalar"]):
+        return lookup_costs.by_bits(tbl if packed else costs["hashed_scalar"], _packed_bits(n))
+
     best_k, best_gain, P, trace = 0, 0.0, 0.0, []
+    hot_packed = True
+    long_rest = sum(1 for kk in keys if len(kk) > 7)     # (keys of more than 7 bytes outside the top k)
     for k in range(1, min(len(fits), MAX_HOT, len(keys) - 1) + 1):
-        P += HOT_KEYS[keys[fits[k - 1]]]
+        key = keys[fits[k - 1]]
+        P += HOT_KEYS[key]
+        if len(key) > 7:
+            hot_packed = False
+            long_rest -= 1
         n_rest = len(keys) - k
-        packed_rest = all(len(kk) <= 7 for kk in keys) and n_rest <= 4096
-        m = lookup_costs.by_bits(costs["hot_scalar"], _packed_bits(n_rest)) if packed_rest \
+        m = perfect_cost(n_rest, long_rest == 0) if n_rest <= MAX_PERFECT \
             else lookup_costs.at(costs["hashset"], n_rest)
-        h = lookup_costs.by_bits(h_tbl, _packed_bits(k))
+        h = perfect_cost(k, True, h_tbl) if hot_packed else perfect_cost(k, False)
         gain = P * m - h
         trace.append((k, round(P, 4), round(h, 3), round(m, 3), round(gain, 3)))
         if gain > best_gain + 1e-9:
@@ -284,16 +338,16 @@ def build_table(keys, values, bloom=False, batched=False):
         if t is None or not bloom:
             return t
         return {"kind": "filtered", "inner": t, "bloom": build_bloom(ks), "keys": ks, "values": None}
-    # (hot keys of at most 7 bytes: the hot tier is a PackedTable, which the batched lookups probe
-    # 8 keys at a time; if no collision-free multiplier is found for the chosen keys, the ones with
-    # the smallest shares are dropped until one is)
+    # (the hot tier is a perfect hash table -- packed, which the batched lookups probe 8 keys at a
+    # time, if its keys are at most 7 bytes; if no collision-free multiplier is found for the chosen
+    # keys, the ones with the smallest shares are dropped until one is)
     hot = choose_hot(keys, batched)
     while hot:
         hot_set = set(hot)
         cold = [i for i in range(len(keys)) if i not in hot_set]
         pick = lambda idx: ([keys[i] for i in idx], None if values is None else [values[i] for i in idx])
         t_hot, t_cold = _build_one(*pick(hot)), _build_one(*pick(cold))
-        if t_hot is not None and t_cold is not None and t_hot["kind"] in ("packed", "hashset"):
+        if t_hot is not None and t_cold is not None and t_hot["kind"] in ("packed", "hashed", "hashset"):
             return {"kind": "tiered", "hot": t_hot, "cold": filtered(t_cold, pick(cold)[0]), "keys": keys, "values": values}
         hot = hot[:len(hot) * 3 // 4] if len(hot) > MIN_HOT else []
     t = filtered(_build_one(keys, values), keys)
@@ -311,16 +365,15 @@ def _build_one(keys, values):
     if not _perfect_hash_enabled():
         # (the progressive measurement's step before perfect hashing: an ordinary hash set)
         return {"kind": "hashset", "keys": keys, "values": values}
-    if all(len(k) <= 7 for k in keys) and len(keys) <= 4096:
-        found = build_packed(keys)
-        if found is not None:
-            m, bits = found
-            slots = [None] * (1 << bits)
-            for i, k in enumerate(keys):
-                slots[((pack7(k) * m) & _MASK) >> (64 - bits)] = i
-            return {"kind": "packed", "mul": m, "bits": bits, "maxlen": max(len(k) for k in keys),
-                    "slots": slots, "keys": keys, "values": values}
-    # (longer keys, or no collision-free multiplier: an ordinary hash set)
+    found = build_perfect(keys)
+    if found is not None:
+        m, bits, packed = found
+        slots = [None] * (1 << bits)
+        for i, k in enumerate(keys):
+            slots[((perfect_word(k, packed) * m) & _MASK) >> (64 - bits)] = i
+        return {"kind": "packed" if packed else "hashed", "mul": m, "bits": bits,
+                "maxlen": max(len(k) for k in keys), "slots": slots, "keys": keys, "values": values}
+    # (more than MAX_PERFECT keys, or no collision-free multiplier: an ordinary hash set)
     return {"kind": "hashset", "keys": keys, "values": values}
 
 

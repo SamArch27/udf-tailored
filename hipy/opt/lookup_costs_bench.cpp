@@ -3,6 +3,7 @@
 //   hot_simd[bits]    ns per key: the batched lookups' hot-tier test (filter_join_lookup step 2:
 //                     pack, multiply, shift, gather from a 2^bits-slot PackedTable, compare), 8 keys at a time
 //   hot_scalar[bits]  ns per key: PackedTable::index, one key at a time (Tiered::find's first probe)
+//   hashed_scalar[bits] ns per key: HashedTable::index (keys of 8..16 bytes), one key at a time
 //   hashset[n]        ns per key: HashSetTable::count of an n-key table (the table behind a hot tier),
 //                     a hit, keys of 2..12 bytes taken from a text buffer in their order there
 //                     (filter_join_lookup step 3)
@@ -76,9 +77,26 @@ int main() {
         std::vector<std::string> words(N);
         for (size_t i = 0; i < N; i++) { uint64_t k = probes[i]; words[i].assign(reinterpret_cast<const char*>(&k), lens[i]); }
         scalar.emplace_back(bits, best_ns(N, [&] { uint64_t h = 0; for (const auto& w : words) h += pt.index(w) >= 0; return h; }));
+        // the same table over keys longer than 7 bytes (HashedTable: hash, multiply, compare the
+        // stored hash, then the key), half of the probes hits
+        static std::vector<std::pair<unsigned, double>> hashed;
+        {
+            std::vector<std::string> lwords(N);
+            std::vector<uint64_t> hs(slots, 0);
+            std::vector<std::string_view> ks(slots);
+            for (size_t i = 0; i < N; i++) {
+                lwords[i] = random_word(8, 16);
+                const uint64_t h = phf::hash_bytes(lwords[i]);
+                if (i % 2 == 0) { const size_t j = (h * mul) >> (64 - bits); hs[j] = h; ks[j] = lwords[i]; }
+            }
+            phf::HashedTable<bool> ht{hs.data(), ks.data(), nullptr, mul, 64 - bits, 16};
+            hashed.emplace_back(bits, best_ns(N, [&] { uint64_t h = 0; for (const auto& w : lwords) h += ht.index(w) >= 0; return h; }));
+        }
         if (bits == 15) {
             std::printf("}, \"hot_scalar\": {");
             for (size_t i = 0; i < scalar.size(); i++) std::printf("%s\"%u\": %.3f", i ? ", " : "", scalar[i].first, scalar[i].second);
+            std::printf("}, \"hashed_scalar\": {");
+            for (size_t i = 0; i < hashed.size(); i++) std::printf("%s\"%u\": %.3f", i ? ", " : "", hashed[i].first, hashed[i].second);
         }
     }
     // ---- the main table: a hash set (HashSetTable) of n keys, every probe a hit ----

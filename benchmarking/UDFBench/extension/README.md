@@ -33,13 +33,13 @@ For DuckDB 2.0 (the main target), build against its source and load into `duckdb
   each with its predicted share of all lookups (`{"the": 0.06, "of": 0.04, ...}`). `json.loads` /
   `json.dumps` compile only with these annotations.
 * Hot keys: `hipy/opt/structure_specialization.py`'s `choose_hot` puts the top k keys by share
-  in a small PackedTable probed first, for the k with the largest `(sum of shares) * m - h` per
+  in a small perfect hash table probed first, for the k with the largest `(sum of shares) * m - h` per
   lookup (`h`: the hot tier's probe, `m`: the main table's), and no hot tier if none gains. `h`
   and `m` are measured once per machine on the real tables (`hipy/opt/lookup_costs_bench.cpp`,
   ~12 s on first use) and cached in `~/.cache/hipy/lookup_costs-<cpu>.json`
   (`HIPY_LOOKUP_COSTS` overrides the path; built-in defaults if it cannot be compiled). The
   decision per table is in the manifest's `notes.hot_tier`. A plain list (no shares) puts every
-  listed key of at most 7 bytes in the hot tier.
+  listed key in the hot tier (only keys of at most 7 bytes for batched lookups, which probe it by SIMD).
 * `run_queries.py` rewrites a query's UDF names per variant (also inside the SQL strings the
   aggregate UDFs run), runs writes in a rolled-back transaction, seeds NumPy and checks each
   variant's result against CPython's. `--sql-aggregates` uses `queries_sql/` (SQL in place of

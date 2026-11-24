@@ -10,10 +10,12 @@ and cached:
 
     hot_simd[bits]    ns/key, the batched lookups' hot-tier test (8 keys at a time), 2^bits slots
     hot_scalar[bits]  ns/key, PackedTable::index (one key at a time), 2^bits slots
+    hashed_scalar[bits] ns/key, HashedTable::index (keys longer than 7 bytes), 2^bits slots
     hashset[n]        ns/key, HashSetTable::count of an n-key table (a hit): the table behind a hot tier
 
 If the benchmark cannot be built (no compiler, no headers), DEFAULTS below -- measured on the Xeon
-the UDFBench numbers come from -- stand in, so compilation never fails for want of a measurement.
+the UDFBench numbers come from (hashed_scalar: on another AVX-512 machine) -- stand in, so
+compilation never fails for want of a measurement.
 """
 import json
 import math
@@ -31,6 +33,8 @@ DEFAULTS = {
                  12: 0.468, 13: 0.509, 14: 0.693, 15: 0.607},
     "hot_scalar": {3: 1.799, 4: 1.864, 5: 1.865, 6: 1.892, 7: 2.398, 8: 3.891, 9: 4.497, 10: 4.264, 11: 4.4,
                    12: 5.426, 13: 6.856, 14: 7.64, 15: 6.768},
+    "hashed_scalar": {3: 5.482, 4: 5.479, 5: 5.481, 6: 5.686, 7: 5.497, 8: 5.722, 9: 5.656, 10: 5.92, 11: 6.096,
+                      12: 6.712, 13: 8.128, 14: 9.545, 15: 11.137},
     "hashset": {16: 18.951, 64: 18.195, 256: 19.072, 1024: 21.832, 4096: 21.645, 16384: 22.29, 65536: 26.312},
 }
 _costs = None
@@ -125,6 +129,6 @@ def at(tbl, x):
 
 
 def by_bits(tbl, bits):
-    """A PackedTable cost (keyed by slot bits) at `bits`, clamped to the measured range."""
+    """A PackedTable or HashedTable cost (keyed by slot bits) at `bits`, clamped to the measured range."""
     ks = sorted(tbl)
     return tbl[min(max(bits, ks[0]), ks[-1])]

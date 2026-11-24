@@ -2311,7 +2311,7 @@ namespace builtin::phf {
         return x;
     }
 
-    // (hipy/opt/structure_specialization.py's hash_bytes, which the tables are built with)
+    // (hipy/opt/structure_specialization.py's hash_bytes, which HashedTable is built with)
     inline uint64_t hash_bytes(std::string_view s) {
         const size_t n = s.size();
         uint64_t h = 0x9E3779B97F4A7C15ULL ^ (n * 0xC2B2AE3D27D4EB4FULL);
@@ -2393,9 +2393,34 @@ namespace builtin::phf {
         size_t count(std::string_view s) const { return index(s) >= 0; }
     };
 
+    // A key longer than 7 bytes: the same one-multiplier table over the key's 64-bit hash,
+    // slot = (hash_bytes(key) * mul) >> shift, collision-free over the keys. Each slot holds its
+    // key's hash beside the key: a probe whose hash differs (most misses) is rejected without
+    // touching the key; an empty slot's key has no data, so even an equal hash cannot match it.
+    template <class V>
+    struct HashedTable {
+        const uint64_t* hashes;
+        const std::string_view* keys;
+        const Entry<V>* entries;        // nullptr for a set
+        uint64_t mul;
+        unsigned shift;
+        size_t maxlen;
+
+        int64_t index(std::string_view s) const {
+            if (s.size() > maxlen) return -1;
+            const uint64_t h = hash_bytes(s);
+            const size_t i = static_cast<size_t>((h * mul) >> shift);
+            return hashes[i] == h && keys[i].data() != nullptr && key_equal(keys[i], s) ? static_cast<int64_t>(i) : -1;
+        }
+        const Entry<V>* find(std::string_view s) const { int64_t i = index(s); return i < 0 ? nullptr : entries + i; }
+        const Entry<V>* end() const { return nullptr; }
+        bool contains(std::string_view s) const { return index(s) >= 0; }
+        size_t count(std::string_view s) const { return index(s) >= 0; }
+    };
+
     // An ordinary hash set (builtin::string_set: open addressing, each key's hash beside it) as a
-    // table: any key set a PackedTable cannot hold (a key longer than 7 bytes, or too many keys for
-    // one multiplier), and every table with perfect hashing switched off ("perfect_hash", the
+    // table: any key set a perfect hash table cannot hold (more than 128 keys, or no collision-free
+    // multiplier found), and every table with perfect hashing switched off ("perfect_hash", the
     // paper's progressive measurement), alone or as a tier. Keys and entries in key order; the set
     // is built once, when the constant is initialized.
     template <class V>
@@ -2419,7 +2444,8 @@ namespace builtin::phf {
     // Two tiers (hipy/opt/structure_specialization.py, with predicted hot keys): the keys the
     // workload looks up most -- predicted, e.g. a stop list's English function words -- in a small
     // table of their own, probed first, the rest behind it. A hot key is answered by the cheap
-    // small table (usually a PackedTable: one multiply, one load); any other key pays one extra
+    // small table (usually a PackedTable: one multiply, one load; a HashedTable if a hot key is
+    // longer than 7 bytes); any other key pays one extra
     // probe of it. Both tiers are ordinary tables; `find` returns the entry of whichever has it.
     template <class V, class Hot, class Cold>
     struct Tiered {
