@@ -266,8 +266,9 @@ def compile_shaped(pyfunc, shapes, inner=None, fold=True):
     # Each fast path on its own, without its guard: (the shapes it was traced for, by argument
     # position; the function). A build that runs a whole chunk of rows at once
     # (cppbackend.generate_duckdb_wrapper's shape_fast) checks the shapes itself and calls this
-    # directly on the rows that have them; every other row goes through `hlc` as before.
-    hlc.shape_fast = []
+    # directly on the rows that have them, and the generic path on its own (`shape_generic`, again
+    # without the guards) on the rows that do not.
+    hlc.shape_fast, hlc.shape_generic = [], None
     if fold:
         for k, combo in enumerate(itertools.product(*(range(len(options[a])) for a in shaped_params))):
             chosen = dict(zip(shaped_params, combo))
@@ -279,4 +280,9 @@ def compile_shaped(pyfunc, shapes, inner=None, fold=True):
             fast.python_fallback = pyfunc
             by_position = {params.index(a): shaped.parse_shape(options[a][chosen[a]]) for a in chosen}
             hlc.shape_fast.append((by_position, fast))
+        generic_name = f"{name}__generic"
+        args = ", ".join(params)
+        _exec_generated(f"def {generic_name}({args}):\n    return __udf({args})\n", f"<shaped:{generic_name}>", g)
+        hlc.shape_generic = HLCFunction(g[generic_name])
+        hlc.shape_generic.python_fallback = pyfunc
     return hlc

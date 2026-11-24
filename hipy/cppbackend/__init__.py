@@ -3214,7 +3214,8 @@ class CPPBackend:
             for nested in op.get_nested_blocks():
                 yield from CPPBackend._all_ops(nested)
 
-    def generate_duckdb_wrapper(self, sql_name=None, extension=False, ret_logical=None, shape_fast=None):
+    def generate_duckdb_wrapper(self, sql_name=None, extension=False, ret_logical=None, shape_fast=None,
+                                shape_generic=None):
         """Emit a DuckDB vectorized-scalar-UDF wrapper around the entry function.
 
         Produces `static void <fn>_duckdb(DataChunk&, ExpressionState&, Vector&)`
@@ -3234,8 +3235,10 @@ class CPPBackend:
         fail, return None or ask for the fallback (hipy/opt/arg_views.py)}. Then the chunk is run
         in two passes: first every row whose arguments have one of the shapes, through that fast
         path directly -- DuckDB's strings read in place, and for a pure fast path no flags, no
-        try, nothing after the call -- and then the other rows through the entry function as
-        before.
+        try, nothing after the call -- and then the other rows: through `shape_generic` (its
+        namespace, its function, its parameters' C++ types), the generic path without the guards,
+        which pass 1 has already evaluated for every row; or, without one (a shape whose fast path
+        did not compile, say), through the entry function as before, guards included.
         """
         func = self.module.func(self.fn_name)
         fallback = self.module.udf_fallback
@@ -3323,6 +3326,16 @@ class CPPBackend:
             lines.append("    duckdb::idx_t slow_rows[STANDARD_VECTOR_SIZE];")
             lines.append("    bool slow_forced[STANDARD_VECTOR_SIZE];      // (the sweep's forced guard misses)")
             lines.append("    duckdb::idx_t n_slow = 0;")
+            # (the generic path takes the arguments as the entry function does: a std::string, or
+            # a view; only a view cannot be passed where it wants a std::string)
+            if shape_generic and any("string_view" in self._generate_fn_param_type(func, i) and "string_view" not in t
+                                     for i, t in enumerate(shape_generic["param_types"])):
+                shape_generic = None
+            # A row whose shape matched but whose fast path asked for the fallback is run again from
+            # its guard (the fallback is counted there), not by the generic path.
+            slow_retry = bool(shape_generic and fallback and any(not fp["pure"] for fp in shape_fast))
+            if slow_retry:
+                lines.append("    bool slow_retry[STANDARD_VECTOR_SIZE];       // (a fast path asked for the fallback)")
             rows_ok = {}            # (fast path, argument position) -> its per-row result array
             for k, fp in enumerate(shape_fast):
                 for i, shape in sorted(fp["shapes"].items()):
@@ -3360,6 +3373,8 @@ class CPPBackend:
                 lines.append("        }")
             lines.append("        builtin::hipy_next_row_guard();")
             lines.append("        const bool forced = builtin::hipy_forced_miss();")
+            if slow_retry:
+                lines.append("        bool retry = false;")
             for i in range(n):
                 if arg_phys[i] == "duckdb::string_t":
                     lines.append(f"        const std::string_view sv{i}(in{i}_data[idx{i}].GetData(), in{i}_data[idx{i}].GetSize());")
@@ -3435,7 +3450,8 @@ class CPPBackend:
                     lines.append("                }")
                     if fallback:
                         # (pass 2 runs the row again, from its guard: the fallback is counted there)
-                        lines.append("                if (fallback_flag) { fallback_flag = false; null_flag = false; to_slow = true; }")
+                        lines.append("                if (fallback_flag) { fallback_flag = false; null_flag = false; to_slow = true; "
+                                     + ("retry = true; " if slow_retry else "") + "}")
                     lines.append("                if (!to_slow) {")
                     lines.append("                    if (builtin::hipy_take(null_flag)) { set_null(row); continue; }")
                     lines.extend(write_result("                    "))
@@ -3448,9 +3464,12 @@ class CPPBackend:
                 lines.append("            }")
             lines.append("        }")
             lines.append("        slow_forced[n_slow] = forced;")
+            if slow_retry:
+                lines.append("        slow_retry[n_slow] = retry;")
             lines.append("        slow_rows[n_slow++] = row;")
             lines.append("    }")
-            lines.append("    // pass 2: every other row, through the entry function (its guards again, then the generic path)")
+            lines.append("    // pass 2: every other row, through the " + ("generic path (pass 1 checked its shapes)" if shape_generic
+                         else "entry function (its guards again, then the generic path)"))
         loop_at = len(lines)      # (where per-call buffers are declared, see below)
         if shape_fast:
             lines.append("    for (duckdb::idx_t slow = 0; slow < n_slow; slow++) {")
@@ -3495,6 +3514,9 @@ class CPPBackend:
         else:
             lines.append("        builtin::hipy_next_row_guard();")    # (forced guard misses: off unless built for them)
         call = f"{self.fn_name}({', '.join(call_args)})"
+        if shape_fast and shape_generic:
+            generic_call = f"{shape_generic['ns']}::{shape_generic['entry']}({', '.join(call_args)})"
+            call = f"(slow_retry[slow] ? {call} : {generic_call})" if slow_retry else generic_call
         if not fallback:
             lines.append(f"        auto res = {call};")
         else:

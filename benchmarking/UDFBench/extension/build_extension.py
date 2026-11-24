@@ -235,13 +235,23 @@ def _compile(pyfunc, arg_types, json_types, shapes, disabled, fallback_fn, emit,
                          "views": arg_views.mark_arg_views(fm, entry, sorted(positions)),
                          "pure": arg_views.fast_path_is_pure(fm, entry),
                          "layout": arg_views.output_layout(fm, entry, positions)})
+        # The generic path on its own, without the guards: what the wrapper runs on the other rows.
+        # Only if every fast path compiled -- a row of a shape left out above still needs its guard.
+        generic, generic_fn = None, getattr(fn, "shape_generic", None)
+        if generic_fn is not None and len(fast) == len(fn.shape_fast):
+            generic_fn.python_fallback = fn.python_fallback
+            try:
+                gm = hipy.compiler.compile(generic_fn, [sql_type(a) for a in arg_types], fallback=False, debug=False)
+                generic = {"module": gm, "entry": generic_fn.get_name()}
+            except Exception:
+                pass        # (pass 2 then goes through `module`'s guards)
     finally:
         hipy_opt.DISABLED.clear()
         hipy_opt.DISABLED.update(saved)
         structure_specialization.HOT_KEYS = frozenset()
     # (C++ generation refuses code that would call into Python: a type the UDF's code cannot
     # be compiled for natively)
-    return emit(module, fn.get_name(), fast)
+    return emit(module, fn.get_name(), fast, generic)
 
 
 def compile_variant(pyfunc, arg_types, json_types, shapes, disabled, fallback_fn, emit, dumps_type=None,
@@ -282,9 +292,10 @@ def struct_type(fields):
             + ", ".join(f'{{"{n}", {logical_type(t)}}}' for n, t in fields) + "})")
 
 
-def variant_source(ns, module, entry, sql_name, ret_logical=None, fast=()):
+def variant_source(ns, module, entry, sql_name, ret_logical=None, fast=(), generic=None):
     """C++ for one variant inside `namespace ns`, and its registration call. `fast`: its shape
-    fast paths (_compile), each in a namespace of its own inside `ns`."""
+    fast paths, `generic`: its generic path without the guards (_compile), each in a namespace of
+    its own inside `ns`."""
     fast_code, shape_fast = "", []
     for k, fp in enumerate(fast):
         fb = cppbackend.CPPBackend(fp["entry"], fp["module"], True)
@@ -295,10 +306,21 @@ def variant_source(ns, module, entry, sql_name, ret_logical=None, fast=()):
                       f"{fparams['method_definitions']}\n}} // namespace fast{k}\n")
         shape_fast.append({"ns": f"fast{k}", "entry": fp["entry"], "shapes": fp["shapes"],
                            "views": fp["views"], "pure": fp["pure"], "layout": fp["layout"]})
+    shape_generic = None
+    if generic is not None and len(shape_fast) == len(fast):     # (no fast path left out just above)
+        gb = cppbackend.CPPBackend(generic["entry"], generic["module"], True)
+        gparams = gb.run()
+        if not gb.enable_python:
+            fast_code += (f"namespace generic {{\n{gparams['global_constants']}\n{gparams['global_py_decl']}\n"
+                          f"{gparams['method_definitions']}\n}} // namespace generic\n")
+            gfunc = generic["module"].func(generic["entry"])
+            shape_generic = {"ns": "generic", "entry": generic["entry"],
+                             "param_types": [gb._generate_fn_param_type(gfunc, i) for i in range(len(gfunc.args))]}
     backend = cppbackend.CPPBackend(entry, module, True)
     params = backend.run()
     wrapper = backend.generate_duckdb_wrapper(sql_name=sql_name, extension=True, ret_logical=ret_logical,
-                                              shape_fast=shape_fast if SHAPE_BATCHING else None)
+                                              shape_fast=shape_fast if SHAPE_BATCHING else None,
+                                              shape_generic=shape_generic if SHAPE_BATCHING else None)
     code = (f"namespace {ns} {{\n{params['global_constants']}\n{params['global_py_decl']}\n"
             f"{params['method_definitions']}\n{fast_code if SHAPE_BATCHING else ''}{wrapper}\n}} // namespace {ns}\n")
     return code, f"{ns}::register_{entry}(loader);"
@@ -489,8 +511,8 @@ def main():
             json_types = predicted if use_types == "all" else predicted[:1] if use_types == "top1" else None
             shapes = pred.get("shapes") if use_shape else None
             try:
-                emit = lambda module, entry, fast=(), ns=f"hipy_{sql_name}_{vname}", sn=f"{sql_name}_{vname}": \
-                    variant_source(ns, module, entry, sn, ret_logical, fast)
+                emit = lambda module, entry, fast=(), generic=None, ns=f"hipy_{sql_name}_{vname}", sn=f"{sql_name}_{vname}": \
+                    variant_source(ns, module, entry, sn, ret_logical, fast, generic)
                 dumps_type = pred.get("dumps") if use_types else None
                 (c, r), compiled_types = compile_variant(pyfunc, arg_types, json_types, shapes, disabled,
                                                          fallback_fn, emit, dumps_type,
