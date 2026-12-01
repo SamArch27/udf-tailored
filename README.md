@@ -1,234 +1,156 @@
-# Tailored UDF Compilation
+# Tailored Compilation for Python UDFs
 
-Leverage a UDF's code, comments, and constants, to generate fast paths for Python UDFs.
+This repository is the artifact for the PVLDB paper *Tailored Compilation: Harnessing Code Style to
+Generate Fast Paths for Python UDFs*. It contains Haberdasher, which compiles Python UDFs for DuckDB
+into code specialized to hints an LLM predicts from each UDF's code, comments and constants (likely
+types, input shapes and data-structure access patterns), with guards that fall back to generic code
+when a hint is wrong. Haberdasher is built on a fork of HiPy.
 
-## Building HiPy 
+This README explains how to reproduce the paper's experiments. Developer documentation (the test
+suite, speculative JSON typing, profiling) is in [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md).
 
-Using Python 3.12, CMake, and a C++20 compiler, run the following commands:
+## Contents
+
+| Path | What it is |
+|---|---|
+| `hipy/` | the compiler: HiPy plus the type, shape and structure specialization pipelines |
+| `cppbackend/` | the C++ runtime and the build of the generated code |
+| `benchmarking/UDFBench/extension/` | the DuckDB extension holding every compiled UDF variant, and the experiment drivers |
+| `benchmarking/UDFBench/extension/predictions.json` | the LLM's hints for every UDF (types, shapes, hot keys) |
+| `benchmarking/QURE/python/` | the 27 QURE UDFs and queries (TPC-H) |
+| `benchmarking/Zillow/` | QFusor's Zillow UDFs and queries |
+| `test/` | unit tests and differential tests against CPython |
+
+## Hardware and software
+
+The paper's numbers were measured on a dual-socket Intel Xeon Gold 5218R (20 cores per socket, 2×
+hyper-threading, AVX-512), with 192 GB of DRAM and a 960 GB NVMe SSD.
+
+* **AVX-512 is needed** for the vectorized shape guards and batched lookups. On a CPU without it,
+  the speedups for shape and structure specialization will differ from the paper.
+* Python 3.12, CMake, and a C++20 compiler.
+* DuckDB v2.0.0: the Python package (`duckdb==2.0.0`) and a source checkout of the same version
+  (the extension is built against it).
+* About 100 GB of free disk space for the datasets and builds. <!-- TODO: check -->
+* Running everything takes about <!-- TODO: hours --> hours, most of it the multi-threaded queries
+  and the hint-correctness sweep.
+
+## 1. Build Haberdasher
 
 ```sh
-# 1. Python side: install the compiler and its deps
 python3 -m venv venv && source venv/bin/activate
-pip install -e .            # runs setup.py; installs the `hipy` package
-pip install -r requirements.txt   # pins exact numpy/pandas versions used by the codegen
+pip install -e .                        # installs the `hipy` package
+pip install -r requirements.txt         # exact numpy/pandas versions used by the code generator
+pip install duckdb==2.0.0 pyarrow pandas nltk scikit-learn pybind11
 
-# 2. Let pyarrow expose its C++ libs/headers for linking
+# Let pyarrow expose its C++ libraries and headers for linking
 python -c "import pyarrow; pyarrow.create_library_symlinks()"
 
-# 3. Configure the C++ "standalone" project HiPy compiles generated code into
+# Configure the C++ project that generated code is compiled into
 cd cppbackend
-touch standalone.cpp                     # placeholder, HiPy overwrites it each run
+touch standalone.cpp                    # placeholder; overwritten on each compile
 cmake -B build-release -DPYTHON_EXECUTABLE=$(which python) -DCMAKE_BUILD_TYPE=Release .
 cd ..
 
-# 4. Point HiPy at that build dir (compiler.py/interpreter.py read these env vars)
 export HIPY_STANDALONE_SOURCE=$(pwd)/cppbackend
 export HIPY_STANDALONE_BUILD=$(pwd)/cppbackend/build-release
 export PYTHONPATH=".:$PYTHONPATH"
-
-# 5. Run the test suite (each test end-to-end compiles a HiPy fn to C++ and runs it);
-#    see "Running the tests" below for the DuckDB tests this skips by default
-pytest test
-
-# 6. To run the standalone binary by itself you can run
-cmake --build ./cppbackend/build-release/ --target standalone
 ```
 
-## Running the tests
+Optionally, check the build with `pytest test` (a few minutes; see `docs/DEVELOPMENT.md`).
 
-`pytest test` runs everything except the differential tests in `test/differential`, which show up
-as a row of `s` (skipped). Those compare compiled UDFs with CPython inside DuckDB and need a DuckDB
-build directory, so they only run when `HIPY_DUCKDB_BUILD` is set (see "Checking against CPython"
-below for what they do):
+Get the DuckDB source the extension is built against:
 
 ```sh
-pip install duckdb pyarrow                                   # the reference side; skipped without them
-export HIPY_DUCKDB_BUILD=$(pwd)/cppbackend/build-duckdb      # any directory; configured on first use
-pytest test                                                  # now including test/differential
+git clone --branch v2.0.0 --depth 1 https://github.com/duckdb/duckdb.git ../duckdb
 ```
 
-Each differential test builds its own DuckDB bench binary (about 30-60 s each, 66 of them), so
-expect roughly an hour on top of the rest of the suite. A complete run has nothing skipped.
+## 2. Get the datasets
 
-* `HIPY_DIFF_ROWS` (default 3000) and `HIPY_DIFF_SEED` (default 1) set how many fuzzed rows each
-  test checks and which ones.
-* To run a few: `pytest test/differential -k "jsonparse or clean or probe_none"`.
-* If a bench crashes with an illegal instruction (SIGILL) inside simdjson, build without its
-  AVX-512 kernel:
-  `export HIPY_DUCKDB_CMAKE_ARGS="-DCMAKE_CXX_FLAGS=-DSIMDJSON_IMPLEMENTATION_ICELAKE=0"`
-  (then delete the `HIPY_DUCKDB_BUILD` directory so it is configured again).
-
-Two more checks are scripts rather than tests:
+**UDFBench** (the large dataset). Clone [UDFBench](https://github.com/athenarc/UDFBench) next to
+this repository and use its scripts to download the dataset from Zenodo and load it into DuckDB:
 
 ```sh
-python test/differential/run.py                    # the same fuzz, larger: all UDFs, 20000 rows each
-python test/differential/expressions.py            # ~220 small Python snippets vs CPython; no DuckDB, ~5 min
+git clone https://github.com/athenarc/UDFBench.git ../UDFBench
+cd ../UDFBench
+./automations/deploy_udfbench.sh ssd yes yes yes duckdb    # download, install, deploy; see its instructions.md
+cd -
 ```
 
-## Speculating on JSON types
+This produces the large DuckDB database (below, `udfbench_large.duckdb`) and the external files
+the queries read (`<dataset>/externalfiles/large`). <!-- TODO: exact paths the script produces -->
 
-`json.loads` can return anything, and a compiled UDF needs static types. `hipy.speculative.compile_typed`
-compiles a UDF *as if* every `json.loads(...)` in it returned a given type, and falls back to CPython
-for the rows where that turns out to be wrong:
+**TPC-H (QURE)** and **Zillow** need no manual steps: the experiment driver generates TPC-H at scale
+factor 10 with DuckDB's `dbgen`, and downloads the Zillow data from
+[QFusor's Zenodo archive](https://zenodo.org/records/15608271).
 
-```python
-from hipy.speculative import compile_typed
+## 3. Run the experiments
 
-typed = compile_typed(jsonparse, "list[dict[str,str]]")      # str, list[T], dict[str,T], nested
-module = hipy.compiler.compile(typed, [str_type, str_type], fallback=False, debug=False)
-cppbackend.write_duckdb_bench(typed.pyfunc.__name__, module, "jsonparse_bench.cpp")
-```
-
-* `json.loads` parses the text and returns a typed *handle* into the parsed document. Nothing is
-  converted or checked up front, and nothing is boxed.
-* Every read through a handle checks only the value it touches. A value of another type sets a
-  thread-local "fallback requested" flag and yields an empty stand-in; the compiled code runs on.
-* The DuckDB wrapper checks the flag after each row and, if it is set, throws the compiled result
-  away and calls the original Python function for that row.
-
-So the type describes what the UDF *reads*: a UDF that only looks at the first element of a list
-only has its first element checked, and the rest of the document can be anything. Handles are
-read-only (iteration, `len`, indexing, slicing, `in`, `.get`, `.keys()/.values()/.items()`,
-`isinstance`); mutating one, or calling `json.loads` inside a loop, is a compile error -- copy it
-first (`list(h)`, `sorted(h)`, `[x for x in h]`).
-
-The same flag covers everything else the compiled code cannot answer the way CPython does. Inside
-a `compile_typed` UDF these hand the row to CPython instead of answering wrongly:
-
-* string operations whose compiled form is only right for ASCII (`lower`, `upper`, `strip`,
-  `split()`, `find`, indexing, slicing, iterating characters, `isdigit`, `repr`) on non-ASCII text;
-* `+`, `-`, `*` on ints whose result does not fit 64 bits, `int()` of such a float or text;
-* iterating a `dict` built by the UDF that has more than one key (it is a hash table, without
-  Python's insertion order);
-* a `None` that is used: HiPy has no Optional type, so where a function returns `None` on one path
-  and a value on another (`d.get(k)`), the `None` only stays on the compiled path if it is
-  returned as it is (`return d.get(k)`, through any number of calls -- it becomes SQL NULL) or
-  only tested for truth (`if d.get(k):`, `d.get(k) or ""`). Assigned to a variable, compared,
-  or passed on, it is a row for CPython.
-
-`and` / `or` are exactly Python's in such a UDF: the right operand is evaluated only when Python
-evaluates it, and the result is the operand that decided (operands of two different types are
-only accepted where the result is just tested, as in an `if`).
-
-`benchmarking/UDFBench/dump_duckdb_benches.py` generates the bench for UDFBench's q14 this way.
-
-### Checking against CPython
-
-`test/differential` compares compiled UDFs with CPython through DuckDB: the reference is the
-original Python function registered as a native DuckDB Python UDF, the candidate is the bench built
-from `compile_typed`, and both run over a fuzz corpus (well-typed documents, documents that leave
-the type in read and unread places, the corners where simdjson and Python's `json` differ,
-random mutations, non-ASCII text, SQL NULLs). A row passes if both give the same SQL value, or
-both fail.
+One command runs every measurement in the paper and writes the results as CSV files to
+`paper_results/results`:
 
 ```sh
-export HIPY_DUCKDB_BUILD=$(pwd)/cppbackend/build-duckdb        # any directory; configured on first use
-python test/differential/run.py                                # all UDFs, 20000 rows each
-python test/differential/run.py jsonparse clean --n 100000 --seed 7 --report mismatches.json
-pytest test/differential                                       # the same, smaller, as tests
+python benchmarking/UDFBench/extension/paper_experiments.py \
+    --udfbench ../UDFBench \
+    --db udfbench_large.duckdb \
+    --external <dataset>/externalfiles/large \
+    --duckdb-src ../duckdb \
+    --out paper_results
 ```
 
-`test/differential/expressions.py` is a quicker sweep of the language itself rather than of JSON
-documents: each snippet in `expressions.txt` (an expression or a short function body over two
-strings) is compiled with `compile_typed` and run on a grid of inputs, and the result -- value,
-None, exception or fallback -- is compared with CPython's. Add a snippet there to have it checked.
+It runs these stages in order (`--only build,data,...` runs a subset):
 
-`test/differential/udfs.py` lists what is covered: the UDFBench JSON UDFs (`jsonparse`,
-`jsoncount`, `jsort`, `jsortvalues`, `removeshortterms`, `clean`, `jaccard`) and a set of small
-probes, one per handle operation, string operation and Python rule the compiled code has to get
-right (None, `and`/`or`, slices, integer overflow, dict order, ...). Add a UDF there to have it
-fuzzed.
+| Stage | What it does |
+|---|---|
+| `build` | builds the DuckDB extension with every compiled variant of the UDFBench, QURE and Zillow UDFs |
+| `data` | creates the TPC-H and Zillow databases, unless they already exist |
+| `steps` | records each UDF's sequence of optimizations, one per progressive step |
+| `scans` | runs each UDF alone over its input: CPython, and each progressive step |
+| `queries` | runs every query end to end: with 1 thread, CPython, HiPy, inlined SQL, and each progressive step; with 2–32 threads, CPython, HiPy, Haberdasher and inlined SQL |
+| `sweep` | the robustness sweep: makes 0–100% of each UDF's hints wrong, and compares against the same code without hints |
+| `tables` | writes the CSV files of results |
 
-## Profiling with `perf`
+**Method.** Each measurement is 7 consecutive runs in one process. The first 2 are warm-up runs
+and the reported time is the mean of the other 5. Every result is checked against CPython's.
 
-The `CMakeLists.txt` has a `PROFILE_BUILD` option that adds `-fno-omit-frame-pointer -g`
-and forces `RelWithDebInfo`, so `perf` can produce usable call graphs and
-line-level annotation without touching your normal `build-release` build.
+**Interruptions.** Each measurement is saved as soon as it completes, so rerunning the same command
+continues where it stopped. All measurements must come from one machine: a run started after a
+reboot or on another machine stops, unless you pass `--allow-machine-change`.
 
-### 1. Configure and build `build-profile`
+**Shorter runs.** Scans use a 200,000-row sample of each UDF's input by default (`--full-inputs`
+uses the whole input, which takes hours longer). To run fewer thread counts, pass
+`--threads 1,8,32`; to run one benchmark, `--benchmarks udfbench`.
+
+## 4. Make the figures
+
+The figures are drawn by `plot_scripts/make_figures.py` from four CSV files in
+`plot_scripts/data/`. <!-- TODO: check where make_figures.py lives in this repo -->
 
 ```sh
-cd cppbackend
-cmake -B build-profile -DPYTHON_EXECUTABLE=$(which python) -DPROFILE_BUILD=ON .
-cmake --build build-profile --target clean_bench
-cd ..
+cp paper_results/results/{queries,scans,sweep}.csv plot_scripts/data/
+# break_even_final.csv: see the note on Figure 10b below
+pip install matplotlib seaborn          # and the Linux Biolinum font
+python plot_scripts/make_figures.py     # writes plots/*.pdf
 ```
 
-### 2. One-time machine setup
+## Where each result comes from
 
-Install `perf` matching your running kernel (Ubuntu package names are
-version-pinned to `uname -r`; if the exact `linux-tools-$(uname -r)` package
-is broken/empty for your kernel, symlink an existing `perf` binary instead —
-see `/usr/lib/linux-tools-*/perf`):
+| In the paper | Data | Figure function |
+|---|---|---|
+| Figure 5: UDFBench queries, single-threaded | `queries.csv` (`threads = 1`, `benchmark = udfbench`) | `fig_udfbench_queries` |
+| Figure 6: QURE and Zillow queries, single-threaded | `queries.csv` (`threads = 1`, `benchmark = qure, zillow`) | `fig_qure_zillow_queries` |
+| Table 1: average and maximum speedups | `queries.csv` | — |
+| Figure 7: scaling with threads | `queries.csv` (all thread counts) | `fig_udfbench_threads` |
+| Figures 8 and 9: progressive optimizations (waterfalls) | `scans.csv` | `fig_progressive` |
+| Figure 10a: worst-case overhead | `sweep.csv` (`hint_correct_pct = 0`) | `fig_robustness` |
+| Figure 10b: break-even hit rate | `break_even_final.csv` | `fig_robustness` |
+| Table 2: hint prediction under obfuscation | <!-- TODO --> | — |
 
-```sh
-sudo apt update
-sudo apt install linux-tools-common linux-tools-generic linux-tools-$(uname -r)
-```
+**Figure 10b.** The `sweep` stage changes the share of correct hints in steps of 10%. The figure
+uses a finer rerun in steps of 1% for the UDFs whose break-even point is above 0%
+(`break_even_final.csv`). <!-- TODO: the command for the 1% rerun -->
 
-Allow perf event access and kernel symbol resolution (only needs to be done
-once per machine; add to `/etc/sysctl.d/` to persist across reboots):
-
-```sh
-sudo sysctl kernel.perf_event_paranoid=-1
-sudo sysctl kernel.kptr_restrict=0
-```
-
-### 3. Record a profile
-
-`clean_bench` takes a mode argument (`unfused`, `fused`, or `both`) so a
-single recording attributes samples to one implementation only. On hybrid
-Intel CPUs (P-cores + E-cores), pin to the P-core cycles event so `perf
-report` doesn't split output across `cpu_atom`/`cpu_core` groups:
-
-```sh
-perf record -F 999 -g --call-graph dwarf -e cpu_core/cycles/ -- \
-  ./cppbackend/build-profile/clean_bench ../../large.db unfused
-```
-
-### 4. Inspect the profile
-
-Text report, sorted by self-time:
-
-```sh
-perf report --stdio --sort=overhead,symbol | head -50
-```
-
-Line-level annotation of a specific hot function (needs the debug info from
-`PROFILE_BUILD=ON`):
-
-```sh
-perf annotate clean
-```
-
-Interactive TUI:
-
-```sh
-perf report
-```
-
-### 5. Generate a flame graph
-
-```sh
-git clone https://github.com/brendangregg/FlameGraph
-
-perf script > out.perf
-./FlameGraph/stackcollapse-perf.pl out.perf > out.folded
-./FlameGraph/flamegraph.pl out.folded > unfused.svg
-```
-
-Open `unfused.svg` in a browser (not an image viewer — it's an interactive
-SVG with click-to-zoom and Ctrl+F search):
-
-```sh
-xdg-open unfused.svg
-```
-
-To compare against the hand-fused implementation, repeat steps 3–5 with
-`fused` as the mode argument (`fused.svg`), then generate a differential
-flame graph — red frames grew, blue frames shrank, relative to `unfused`:
-
-```sh
-./FlameGraph/difffolded.pl out.folded out_fused.folded > diff.folded
-./FlameGraph/flamegraph.pl diff.folded > diff.svg
-```
+**Table 2 and `predictions.json`.** The experiments use the hints stored in
+`predictions.json`, so reproducing the performance results needs no LLM access. Table 2 measures
+how well two LLMs (Claude Fable 5.2 and GPT-6.2 Astra) predict those hints from the original UDFs
+and from obfuscated versions, with 5 samples per model.
