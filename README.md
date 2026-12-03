@@ -7,13 +7,14 @@ types, input shapes and data-structure access patterns), with guards that fall b
 when a hint is wrong. Haberdasher is built on a fork of HiPy.
 
 This README explains how to reproduce the paper's experiments. Developer documentation (the test
-suite, speculative JSON typing, profiling) is in [`DEVELOPMENT.md`](DEVELOPMENT.md).
+suite, hint extraction, speculative JSON typing) is in [`DEVELOPMENT.md`](DEVELOPMENT.md).
 
 ## Contents
 
 | Path | What it is |
 |---|---|
 | `hipy/` | the compiler: HiPy plus the type, shape and structure specialization pipelines |
+| `hipy/hints/` | hint extraction: the AST extractor, the hint predictor interface, and validation |
 | `cppbackend/` | the C++ runtime and the build of the generated code |
 | `benchmarking/UDFBench/extension/` | the DuckDB extension holding every compiled UDF variant, and the experiment drivers |
 | `benchmarking/UDFBench/extension/predictions.json` | the LLM's hints for every UDF (types, shapes, hot keys) |
@@ -55,7 +56,7 @@ export HIPY_STANDALONE_BUILD=$(pwd)/cppbackend/build-release
 export PYTHONPATH=".:$PYTHONPATH"
 ```
 
-Optionally, check the build with `pytest test` (a few minutes; see `docs/DEVELOPMENT.md`).
+Optionally, check the build with `pytest test` (a few minutes; see [`DEVELOPMENT.md`](DEVELOPMENT.md)).
 
 Get the DuckDB source the extension is built against:
 
