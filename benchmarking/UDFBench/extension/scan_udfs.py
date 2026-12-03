@@ -3,7 +3,7 @@
 
     python benchmarking/UDFBench/extension/scan_udfs.py --udfbench <UDFBench repo> \\
         --db udfbench_large.duckdb --external <dataset>/externalfiles/large \\
-        [--inputs scan_inputs] [--udfs clean,stem] [--variants cpython,generic,tailored] \\
+        [--inputs scan_inputs] [--udfs clean,stem] [--variants cpython,hipy,tailored] \\
         [--repeat 3] [--out scan_results.csv]
 
 Inputs. For each UDF, its argument columns exactly as a query hands them over (e.g. stem gets

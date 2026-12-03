@@ -106,5 +106,5 @@ def test_iterated_dict_keeps_hash_map():
 # --- the table builders themselves -------------------------------------------------------------
 def test_builders_are_perfect():
     keys = [w.encode() for w in ("EUR", "", "NOK", "AUD", "CAD", "$", "USD", "GBP", "CHF", "ZAR", "SGD", "INR")]
-    m, bits = ss.build_packed(keys)
-    assert len({((ss.pack7(k) * m) & ss._MASK) >> (64 - bits) for k in keys}) == len(keys)
+    m, bits, packed = ss.build_perfect(keys)
+    assert len({((ss.perfect_word(k, packed) * m) & ss._MASK) >> (64 - bits) for k in keys}) == len(keys)
