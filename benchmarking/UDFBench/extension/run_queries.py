@@ -4,7 +4,7 @@
     python benchmarking/UDFBench/extension/run_queries.py --udfbench <UDFBench repo> \\
         --db udfbench_large.duckdb [--csvs <dataset>/csvs/large] --external <dataset>/externalfiles/large \\
         [--extension cppbackend/build-ext/hipy_udfbench.duckdb_extension] \\
-        [--queries q7,q8,q16] [--variants cpython,generic,tailored,no_type,no_shape,no_structure] [--repeat 3] \\
+        [--queries q7,q8,q16] [--variants cpython,hipy,tailored] [--repeat 3] \\
         [--threads 1] [--out results.csv]
 
 One process, one DuckDB (Python's duckdb==1.5.5), per query and variant a fresh connection with:
@@ -351,7 +351,7 @@ def main():
         queries = [os.path.join(sqld, os.path.basename(q)) if os.path.exists(os.path.join(sqld, os.path.basename(q)))
                    else q for q in queries]
     variants = args.variants.split(",") if args.variants else \
-        ["cpython"] + manifest.get("variants", ["generic", "tailored"] + [f"no_{p}" for p in manifest["passes"]])
+        ["cpython"] + manifest["variants"]
 
     with open(args.out, "w", newline="") as f:
         w = csv.writer(f)

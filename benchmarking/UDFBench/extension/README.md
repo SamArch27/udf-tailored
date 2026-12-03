@@ -19,19 +19,29 @@ For DuckDB 2.0 (the main target), build against its source and load into `duckdb
 | Name in SQL | What runs |
 |---|---|
 | `jsort` (UDFBench's own name) | the original Python UDF (DuckDB's Python UDF path) |
-| `jsort_generic` | HiPy without predictions, structure specialization or regex compilation; a UDF using `json.loads` / `json.dumps` does not compile there (no type annotation) and is CPython |
-| `jsort_tailored` | the predicted JSON types, shapes, structure specialization and regex compilation, every pass |
-| `jsort_no_<pass>` | `_tailored` without one pass: `pipelining`, `unboxing`, `copy_elision`, `structure`, `regex`, `batching` (a filter's set lookups 8 at a time), `bloom` (a Bloom filter in front of a large set probed that way) |
-| `jsort_no_type`, `_top1_type`, `_no_shape` | `_tailored` without the predicted types / with only the most likely one / without shapes |
-| `jsort_no_hot_keys`, `_no_hot_keys_bloom` | `_tailored` without the predicted hot keys (one table per constant set/dict) / without hot keys and without the Bloom filter |
+| `jsort_hipy` | HiPy as it was: signature-based compilation, no hints and none of the added optimizations; a UDF using `json.loads` / `json.dumps` does not compile there (no type) and hands every row to CPython |
+| `jsort_t_guard` ... `jsort_x_tries` | cumulative steps, each adding one optimization to the step before (type specialization: `t_guard`, `t_unbox`, `t_copy`, `t_pipe`; shape: `s_guard`, `s_fold`; structure: `x_phf`, `x_bloom`, `x_simd`, `x_hotcold`, `x_regex`, `x_tries`; see `build_extension.py`) |
+| `jsort_tailored` | everything: every hint, every pass |
 | `hipy_fallbacks()`, `hipy_retries()` | rows the compiled code handed to CPython / to the next predicted type since loading |
 
-* `predictions.json` stands in for the LLM: per UDF the three most likely JSON types, the
+`--variant-set sweep` builds only `_hipy` and `_tailored` (and `_nohint`, `_hk<pct>` for the
+hint-correctness sweep; `paper_experiments.py` does this).
+
+* Hints (`hipy/hints`): for each UDF the AST extractor lists what a hint can
+  be about -- its `json.loads` / `json.dumps` calls, its string arguments and what is done to them,
+  the constant sets, dicts and regexes it reads -- the hint predictor predicts them, and
+  validation drops the hints that do not fit the UDF (a malformed type, a shape that is not a
+  fixed-width regex or is for an argument the UDF does not have, a hot key that is not a key of
+  one of its constant sets/dicts). The manifest records each UDF's `features`, and in its notes
+  the `rejected_hints` and why.
+* `predictions.json` is the hint predictor for now, standing in for the LLM
+  (`hipy.hints.FilePredictor`; `--predictions`): per UDF the three most likely JSON types, the
   argument shapes (a fixed-length regex, or a list of them tried in order, e.g. cleandate's
   `YYYY-MM-DD` and q12's `YYYY/MM`), for a UDF that only serializes JSON (jpack) the type of
   `json.dumps`'s argument, and `hot_keys`: the keys a constant set/dict will mostly be asked for,
   each with its predicted share of all lookups (`{"the": 0.06, "of": 0.04, ...}`). `json.loads` /
-  `json.dumps` compile only with these annotations.
+  `json.dumps` compile only with these annotations. An LLM-backed predictor implements
+  `hipy.hints.HintPredictor` and gets `hipy.hints.prompt_input(features)`.
 * Hot keys: `hipy/opt/structure_specialization.py`'s `choose_hot` puts the top k keys by share
   in a small perfect hash table probed first, for the k with the largest `(sum of shares) * m - h` per
   lookup (`h`: the hot tier's probe, `m`: the main table's), and no hot tier if none gains. `h`
@@ -49,7 +59,7 @@ For DuckDB 2.0 (the main target), build against its source and load into `duckdb
   `<udf>_q<N>` is that UDF on query N's arguments where they differ, e.g. `cleandate_q12`);
   `profile_queries.py`: where each query's time goes, per operator.
 * Not compiled, so CPython in every variant: `addnoise` (registered without a signature); in the
-  generic and no_type variants also every UDF using `json.loads` / `json.dumps`.
+  `_hipy` variant also every UDF using `json.loads` / `json.dumps`.
 * q17 is left out of the measurements: it runs out of memory at the large scale with CPython's UDFs.
 * Loading needs Python's `duckdb` imported with `RTLD_GLOBAL` (done by `run_queries.py`): the
   extension resolves DuckDB's symbols against that module's.

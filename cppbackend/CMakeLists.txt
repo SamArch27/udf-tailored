@@ -5,22 +5,6 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_COMPILER_LAUNCHER ccache)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=native")
 
-# --- profiling support -------------------------------------------------
-# Enable with: cmake -B build-profile -DPROFILE_BUILD=ON ...
-# Keeps frame pointers + debug symbols so `perf record --call-graph` and
-# `perf annotate` produce usable output, without affecting normal
-# Release builds (this option defaults OFF).
-option(PROFILE_BUILD "Build with -fno-omit-frame-pointer -g for perf profiling" OFF)
-if(PROFILE_BUILD)
-    message(STATUS "PROFILE_BUILD enabled: adding -fno-omit-frame-pointer -g")
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fno-omit-frame-pointer -g")
-    # Force debug info even under Release-style optimization levels.
-    if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
-        set(CMAKE_BUILD_TYPE RelWithDebInfo)
-    endif()
-endif()
-# -------------------------------------------------------------------------
-
 execute_process(
 COMMAND ${PYTHON_EXECUTABLE} -c "import pyarrow as pa; print(pa.get_include())"
 OUTPUT_VARIABLE PATH_OUTPUT
@@ -78,19 +62,14 @@ else()
 set(DUCKDB_LIB "${CMAKE_CURRENT_SOURCE_DIR}/libduckdb.so")
 endif()
 
-add_executable(clean_bench ${CMAKE_CURRENT_SOURCE_DIR}/../benchmarking/UDFBench/clean_bench.cpp ${CMAKE_CURRENT_SOURCE_DIR}/simdjson.cpp)
-target_include_directories(clean_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PYARROW_INCLUDE_PATH})
-target_link_libraries(clean_bench PRIVATE ${DUCKDB_LIB})
-set_target_properties(clean_bench PROPERTIES BUILD_RPATH "${CMAKE_CURRENT_SOURCE_DIR}")
-# Generated per-UDF DuckDB benches (see benchmarking/UDFBench/dump_duckdb_benches.py):
-# every *_bench.cpp next to clean_bench.cpp becomes an opt-in target (EXCLUDE_FROM_ALL).
+# Generated per-UDF DuckDB benches (hipy.cppbackend.write_duckdb_bench; the differential tests in
+# test/differential write theirs as benchmarking/UDFBench/diff_*_bench.cpp): every *_bench.cpp
+# there becomes an opt-in target (EXCLUDE_FROM_ALL).
 file(GLOB HIPY_GENERATED_BENCHES ${CMAKE_CURRENT_SOURCE_DIR}/../benchmarking/UDFBench/*_bench.cpp)
 foreach(bench_src ${HIPY_GENERATED_BENCHES})
   get_filename_component(bench_name ${bench_src} NAME_WE)
-  if(NOT bench_name STREQUAL "clean_bench")
-    add_executable(${bench_name} EXCLUDE_FROM_ALL ${bench_src} ${CMAKE_CURRENT_SOURCE_DIR}/simdjson.cpp)
-    target_include_directories(${bench_name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PYARROW_INCLUDE_PATH})
-    target_link_libraries(${bench_name} PRIVATE pybind11::embed ${DUCKDB_LIB})
-    set_target_properties(${bench_name} PROPERTIES BUILD_RPATH "${CMAKE_CURRENT_SOURCE_DIR}")
-  endif()
+  add_executable(${bench_name} EXCLUDE_FROM_ALL ${bench_src} ${CMAKE_CURRENT_SOURCE_DIR}/simdjson.cpp)
+  target_include_directories(${bench_name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PYARROW_INCLUDE_PATH})
+  target_link_libraries(${bench_name} PRIVATE pybind11::embed ${DUCKDB_LIB})
+  set_target_properties(${bench_name} PROPERTIES BUILD_RPATH "${CMAKE_CURRENT_SOURCE_DIR}")
 endforeach()

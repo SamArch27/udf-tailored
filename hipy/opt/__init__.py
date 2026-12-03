@@ -100,9 +100,9 @@ import hipy.opt.peepholes as peepholes
 import hipy.opt.structure_specialization as structure_specialization
 from hipy import ir
 
-# Optimizations that can be switched off, for ablations (the DuckDB extension registers one
-# variant of a UDF per switched-off pass, see benchmarking/UDFBench/extension). The names are the
-# figure's passes:
+# Optimizations that can be switched off, one at a time (the DuckDB
+# extension registers one variant of a UDF per step, each turning on the next of these; see
+# benchmarking/UDFBench/extension/build_extension.py). Each name switches off:
 #   "pipelining"   -- list_patterns.fuse, peepholes, stream_producers.apply (producer/consumer
 #                     fusion: no intermediate list, string or record between two operations)
 #   "unboxing"     -- escape_analysis.apply_unboxing (containers that never escape live on the stack)
@@ -116,10 +116,9 @@ from hipy import ir
 #                     a constant set makes its lookups 8 at a time (builtin::string::filter_join_lookup)
 #   "bloom"        -- structure_specialization: a Bloom filter in front of a large set (MIN_BLOOM keys)
 PASSES = ("pipelining", "unboxing", "copy_elision", "structure", "regex", "batching", "bloom")
-# Finer switches within "structure", for the paper's progressive measurement only (no ablation
-# variant of their own): "perfect_hash" off -- the tables (and a hot tier) are ordinary hash sets
-# (builtin::phf::HashSetTable over string_set) instead of perfect hashes; "tries" off -- no suffix
-# tries. (benchmarking/UDFBench/extension/build_extension.py --variant-set progressive)
+# Finer switches within "structure": "perfect_hash" off -- the tables
+# (and a hot tier) are ordinary hash sets (builtin::phf::HashSetTable over string_set) instead of
+# perfect hashes; "tries" off -- no suffix tries.
 SUB_PASSES = ("perfect_hash", "tries")
 DISABLED = set()
 

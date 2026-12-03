@@ -6,22 +6,15 @@ variants, as one loadable DuckDB extension.
         [--out build-ext] [--predictions predictions.json] [--udf jsort --udf clean ...]
 
 For each scalar UDF UDFBench's DuckDB harness registers (engines/duckdb/queries/exec.py), taken
-from its own source (engines/duckdb/udfs/scalar/<name>.py, only the unused `self` dropped):
+from its own source (engines/duckdb/udfs/scalar/<name>.py, only the unused `self` dropped), and
+for QURE's and Zillow's UDFs (suites.py), this compiles the variants below from the UDF's hints.
+The hints come from hipy/hints: the AST extractor lists what in the
+UDF a hint can be about (json.loads / json.dumps calls, string arguments, constant sets, dicts
+and regexes), the hint predictor (--predictions, standing in for the LLM) predicts them, and the
+hints that fail validation are dropped; the manifest's notes say which and why.
 
-    <name>_generic      HiPy as it was: no prediction, no structure specialization, no regex compilation
-    <name>_tailored     everything: the predicted JSON types (compile_typed_multi), the predicted
-                        argument shapes (compile_shaped), structure specialization, every
-                        optimization pass
-    <name>_no_type      _tailored without the predicted JSON types
-    <name>_top1_type    _tailored with only the most likely JSON type (one typed body)
-    <name>_no_shape     _tailored without the predicted shapes
-    <name>_no_hot_keys  _tailored without the predicted hot keys (one table per constant set/dict)
-    <name>_no_hot_keys_bloom  _tailored without the hot keys and without the Bloom filter (the
-                        batched lookups probe the one perfect hash table directly)
-    <name>_no_<pass>    _tailored with one pass off (hipy/opt/__init__.py's PASSES)
-
-With --variant-set progressive, instead the paper's cumulative steps, in the architecture
-figure's order; each adds one optimization to the one before:
+The variants (--variant-set progressive, the default) are cumulative steps; each adds one
+optimization to the one before:
 
     <name>_hipy         every added optimization off, no prediction; a UDF that cannot be compiled
                         without its JSON type hands every row to CPython (the fallback flag)
@@ -50,9 +43,11 @@ A UDF has one kind of hint (or none), so a step of another kind leaves its code 
 progression is the steps that change it (the unboxing, copy elision and pipelining steps then
 being one "general passes" step for a UDF without a type).
 
-Every variant is built for every UDF (an ablation of something a UDF has no prediction for is
-the same code as _tailored), so that rewriting a query to one variant never leaves a UDF on
-CPython.
+With --variant-set sweep, only _hipy and _tailored (and, for a UDF with a shape or hot-key hint,
+_nohint: _tailored without that hint), for the hint-correctness sweep (paper_experiments.py).
+
+Every variant is built for every UDF (a step a UDF has no hint for is the same code as the step
+before), so that rewriting a query to one variant never leaves a UDF on CPython.
 
 UDFBench's own name (<name>, e.g. jsort) stays CPython: run_queries.py registers the original
 Python UDFs exactly as UDFBench does, so a query runs on CPython as written and on a compiled
@@ -98,6 +93,7 @@ import hipy.opt.list_views as hipy_list_views   # noqa: E402
 # (the DuckDB wrapper writes a UDF's result before the next row overwrites its arguments)
 hipy_list_views.ENTRY_ARGS_OUTLIVE_RESULT = True
 import hipy.speculative as speculative        # noqa: E402
+import hipy.hints as hints                    # noqa: E402
 from hipy.function import HLCFunction         # noqa: E402
 # HiPy's own versions of the standard modules the UDFs import (json, re, math, ...): registered
 # when imported, so import them all before compiling anything
@@ -152,7 +148,7 @@ def scalar_udfs(udfbench):
 def load_udf(udfbench, fn_name):
     """The UDF as a plain function (its `self` parameter dropped), defined in a module of its own
     whose source is registered with linecache, so HiPy's staging can read it back."""
-    path = os.path.join(udfbench, "engines", "duckdb", "udfs", "scalar", fn_name + ".py")
+    path = udf_path(udfbench, fn_name)
     tree = ast.parse(open(path, encoding="utf-8").read())
     for node in ast.walk(tree):
         if isinstance(node, ast.FunctionDef) and node.name == fn_name and node.args.args \
@@ -166,6 +162,21 @@ def load_udf(udfbench, fn_name):
     sys.modules[mod.__name__] = mod
     exec(compile(src, filename, "exec"), mod.__dict__)
     return getattr(mod, fn_name)
+
+
+def udf_path(udfbench, fn_name):
+    return os.path.join(udfbench, "engines", "duckdb", "udfs", "scalar", fn_name + ".py")
+
+
+def udf_hints(pyfunc, sql_name, arg_types, predictor, path=None):
+    """Hints for one UDF (hipy/hints): (its features, its validated hints, the rejected ones).
+    `path`: the file to read it from, comments included (load_udf's copy has none)."""
+    params = list(inspect.signature(pyfunc).parameters)
+    string_args = [p for p, t in zip(params, arg_types) if t == "VARCHAR"]
+    source = open(path, encoding="utf-8").read() if path else None
+    features = hints.extract(pyfunc, name=sql_name, string_args=string_args, source=source)
+    validated, rejected = hints.validate(features, predictor.predict(features))
+    return features, validated, rejected
 
 
 _DEFAULT = {"VARCHAR": '""', "BIGINT": "0", "DOUBLE": "0.0", "VARCHAR[]": '[""]', "BIGINT[]": "[0]", "DOUBLE[]": "[0.0]"}
@@ -421,8 +432,8 @@ def main():
     ap.add_argument("--duckdb-src", help="a DuckDB source checkout (e.g. v2.0.0) to build against; "
                                          "the extension then loads into that version")
     ap.add_argument("--duckdb-version", help="its version tag, e.g. v2.0.0 (with --duckdb-src)")
-    ap.add_argument("--variant-set", choices=("ablation", "progressive", "sweep"), default="ablation",
-                    help="ablation: generic, tailored and one-off variants; progressive: the cumulative steps; "
+    ap.add_argument("--variant-set", choices=("progressive", "sweep"), default="progressive",
+                    help="progressive: the cumulative steps; "
                          "sweep: hipy, tailored and (shape and hot-key UDFs) nohint, for the hint-correctness sweep")
     ap.add_argument("--sweep-hot-keys", help="JSON {udf: {pct: {key: share}}}: with --variant-set sweep, a variant "
                                              "hk<pct> per entry, its hot tier built from those keys (paper_experiments.py)")
@@ -435,35 +446,28 @@ def main():
         DUCKDB_SRC = os.path.abspath(args.duckdb_src)
         DUCKDB_VERSION = args.duckdb_version or DUCKDB_VERSION
     os.makedirs(args.out, exist_ok=True)
-    predictions = json.load(open(args.predictions))
+    predictor = hints.FilePredictor(args.predictions)      # (standing in for the LLM)
 
-    # (name, predicted types to use: "all" | "top1" | None, use the predicted shapes?, passes off,
-    # use the predicted hot keys?)
-    variants = [("generic", None, False, {"structure", "regex"}, False), ("tailored", "all", True, set(), True),
-                ("no_type", None, True, set(), True), ("top1_type", "top1", True, set(), True),
-                ("no_shape", "all", False, set(), True), ("no_hot_keys", "all", True, set(), False),
-                ("no_hot_keys_bloom", "all", True, {"bloom"}, False)]
-    variants += [(f"no_{p}", "all", True, {p}, True) for p in hipy_opt.PASSES]
-    if args.variant_set in ("progressive", "sweep"):
-        ALL = set(hipy_opt.PASSES) | set(hipy_opt.SUB_PASSES)
-        GENERAL = {"unboxing", "copy_elision", "pipelining"}
-        X = {"bloom", "batching", "regex", "tries"}         # (off at the first structure step)
-        variants = [("hipy", None, False, ALL, False),
-                    ("t_guard", "all", False, ALL, False),
-                    ("t_unbox", "all", False, ALL - {"unboxing"}, False),
-                    ("t_copy", "all", False, ALL - {"unboxing", "copy_elision"}, False),
-                    ("t_pipe", "all", False, ALL - GENERAL, False),
-                    ("s_guard", "all", True, ALL - GENERAL | {"shape_folding"}, False),
-                    ("s_fold", "all", True, ALL - GENERAL, False),
-                    ("x_phf", "all", True, X, False),
-                    ("x_bloom", "all", True, X - {"bloom"}, False),
-                    ("x_simd", "all", True, {"regex", "tries"}, False),
-                    ("x_hotcold", "all", True, {"regex", "tries"}, True),
-                    ("x_regex", "all", True, {"tries"}, True),
-                    ("x_tries", "all", True, set(), True),
-                    ("tailored", "all", True, set(), True)]
-        if args.variant_set == "sweep":
-            variants = [v for v in variants if v[0] in ("hipy", "tailored")]
+    # (name, use the predicted types?, use the predicted shapes?, passes off, use the predicted hot keys?)
+    ALL = set(hipy_opt.PASSES) | set(hipy_opt.SUB_PASSES)
+    GENERAL = {"unboxing", "copy_elision", "pipelining"}
+    X = {"bloom", "batching", "regex", "tries"}         # (off at the first structure step)
+    variants = [("hipy", False, False, ALL, False),
+                ("t_guard", True, False, ALL, False),
+                ("t_unbox", True, False, ALL - {"unboxing"}, False),
+                ("t_copy", True, False, ALL - {"unboxing", "copy_elision"}, False),
+                ("t_pipe", True, False, ALL - GENERAL, False),
+                ("s_guard", True, True, ALL - GENERAL | {"shape_folding"}, False),
+                ("s_fold", True, True, ALL - GENERAL, False),
+                ("x_phf", True, True, X, False),
+                ("x_bloom", True, True, X - {"bloom"}, False),
+                ("x_simd", True, True, {"regex", "tries"}, False),
+                ("x_hotcold", True, True, {"regex", "tries"}, True),
+                ("x_regex", True, True, {"tries"}, True),
+                ("x_tries", True, True, set(), True),
+                ("tailored", True, True, set(), True)]
+    if args.variant_set == "sweep":
+        variants = [v for v in variants if v[0] in ("hipy", "tailored")]
 
     sources, registrations, skipped, manifest, notes = [], [], {}, {}, {}
     import row_udfs
@@ -482,17 +486,22 @@ def main():
     for sql_name, fn_name, arg_types, ret, struct_fields, fallback_fn, suite in entries:
         if args.udf and sql_name not in args.udf:
             continue
-        pred = predictions.get(sql_name, {})
         try:
             pyfunc = getattr(row_udfs, fn_name) if fallback_fn is not None else load_udf(args.udfbench, fn_name) \
                 if suite == "udfbench" else suites.load(suite, fn_name)
         except Exception as e:
             skipped[sql_name] = f"cannot load: {e}"
             continue
+        # Hints: the AST extractor, the hint predictor and validation (hipy/hints)
+        features, pred, rejected = udf_hints(pyfunc, sql_name, arg_types, predictor,
+                                             udf_path(args.udfbench, fn_name) if suite == "udfbench"
+                                             and fallback_fn is None else None)
+        if rejected:
+            notes.setdefault(sql_name, {})["rejected_hints"] = rejected
         ret_logical = None if fallback_fn is None else \
             (struct_type(struct_fields) if struct_fields else logical_type(ret))
         code, regs, built = [], [], []
-        predicted = pred.get("types") or ([pred["type"]] if pred.get("type") else [])
+        predicted = pred.get("types", [])
         sweep_hk = json.load(open(args.sweep_hot_keys)).get(sql_name, {}) if args.sweep_hot_keys else {}
         sweep_extra = []
         if args.variant_set == "sweep":
@@ -500,17 +509,17 @@ def main():
             # predicted shapes or hot keys not used; a type-hinted UDF's is HiPy, which without
             # its type hands every row to CPython)
             if pred.get("shapes"):
-                sweep_extra = [("nohint", "all", False, set(), True, None)]
+                sweep_extra = [("nohint", True, False, set(), True, None)]
             elif pred.get("hot_keys"):
-                sweep_extra = [("nohint", "all", True, set(), False, None)]
+                sweep_extra = [("nohint", True, True, set(), False, None)]
         udf_variants = [v + (None,) for v in variants] + sweep_extra + \
-            [(f"hk{p}", "all", True, set(), True, hk) for p, hk in sorted(sweep_hk.items(), key=lambda kv: int(kv[0]))]
+            [(f"hk{p}", True, True, set(), True, hk) for p, hk in sorted(sweep_hk.items(), key=lambda kv: int(kv[0]))]
         for vname, use_types, use_shape, disabled, use_hot, hot_override in udf_variants:
             if not pred.get("hot_keys"):
                 # (the hash-table passes act on hinted tables only: without a structure hint a
                 # UDF's constant sets and dicts stay ordinary hash tables)
                 disabled = set(disabled) | {"structure", "perfect_hash", "bloom", "batching"}
-            json_types = predicted if use_types == "all" else predicted[:1] if use_types == "top1" else None
+            json_types = predicted if use_types else None
             shapes = pred.get("shapes") if use_shape else None
             try:
                 emit = lambda module, entry, fast=(), generic=None, ns=f"hipy_{sql_name}_{vname}", sn=f"{sql_name}_{vname}": \
@@ -526,7 +535,7 @@ def main():
                 if json_types and compiled_types != list(json_types):
                     notes.setdefault(sql_name, {})[vname] = f"types compiled: {compiled_types} of {list(json_types)}"
             except Exception as e:
-                if vname == "hipy" and args.variant_set in ("progressive", "sweep"):
+                if vname == "hipy":
                     # (the baseline every UDF has: HiPy with its fallback flag -- CPython answers
                     # each row a UDF HiPy cannot compile)
                     try:
@@ -562,6 +571,7 @@ def main():
                               "module": "row_udfs" if fallback_fn is not None else None if suite == "udfbench" else suite,
                               "suite": suite, "args": arg_types, "returns": ret,
                               "types": predicted, "shapes": pred.get("shapes"), "variants": built,
+                              "features": features.to_dict(max_keys=10),
                               "notes": notes.get(sql_name, {})}
         print(f"{sql_name}: {', '.join(built)}", flush=True)
 
